@@ -1,0 +1,28 @@
+actions:
+  - id: deploy-staging
+    name: "Deploy to Staging"
+    description: "Triggers the staging deployment pipeline"
+    gitlab_project_id: 123
+    gitlab_ref: "main"
+    gitlab_pipeline_variables: []
+
+  - id: deploy-production
+    name: "Deploy to Production"
+    description: "Triggers the production deployment pipeline"
+    gitlab_project_id: 123
+    gitlab_ref: "main"
+    gitlab_pipeline_variables:
+      - key: ENVIRONMENT
+        value: production
+
+# User passwords: use `node server.js --hash-password <password>` to generate hashes
+users:
+  - username: admin
+    # Password: admin123 (change this!)
+    password_hash: "$2b$10$rOzGQUNSRlmFdgBMz5YqZeH3xVKaFf7P7c5KpBJ4FqBdR9i.3eqAa"
+    allowed_actions: ["*"]
+
+  - username: developer
+    # Password: dev123 (change this!)
+    password_hash: "$2b$10$Dm5sVZh3p7y/OEVdKRKyXeWNsijKF0q.FVH.5ZYq7f3F5n4V85cSu"
+    allowed_actions: ["deploy-staging"]
