@@ -17,7 +17,14 @@
 
 # Node
 node_modules/
+backend/node_modules/
 dist/
+
+# SQLite
+*.db
+
+# Docker volume data
+audit-data/
 
 # Python
 __pycache__/
