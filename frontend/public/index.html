@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GitLab Pipeline Trigger</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="description" content="Trigger GitLab pipelines securely" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+
+  <!-- Login Section -->
+  <div id="login-section" class="hidden">
+    <div class="login-container">
+      <h1 class="login-title">GitLab Pipeline Trigger</h1>
+      <p class="login-subtitle">Sign in to trigger pipelines</p>
+      <form id="login-form" class="login-form" novalidate>
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input
+            type="text"
+            id="username"
+            name="username"
+            autocomplete="username"
+            required
+            placeholder="Enter username"
+          />
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input
+            type="password"
+            id="password"
+            name="password"
+            autocomplete="current-password"
+            required
+            placeholder="Enter password"
+          />
+        </div>
+        <div id="login-error" class="error-message hidden"></div>
+        <button type="submit" class="btn btn-primary btn-full" id="login-btn">
+          Sign In
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Dashboard Section -->
+  <div id="dashboard-section" class="hidden">
+    <header class="header">
+      <div class="header-inner">
+        <h1 class="header-title">GitLab Pipelines</h1>
+        <div class="header-user">
+          <span id="header-username"></span>
+          <button class="btn btn-danger btn-sm" id="logout-btn">Sign Out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main">
+      <div class="container">
+
+        <!-- Actions Grid -->
+        <section>
+          <h2 class="section-title">Pipeline Actions</h2>
+          <div id="actions-loading" class="loading-container hidden">
+            <div class="spinner"></div>
+            <span>Loading actions...</span>
+          </div>
+          <div id="actions-grid" class="actions-grid"></div>
+          <div id="actions-empty" class="empty-state hidden">
+            No pipeline actions are available for your account.
+          </div>
+        </section>
+
+        <!-- Audit Log (admin only) -->
+        <section id="audit-section" class="hidden">
+          <h2 class="section-title">Audit Log</h2>
+          <div class="table-wrapper">
+            <table class="audit-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>User</th>
+                  <th>Action</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody">
+                <tr>
+                  <td colspan="4" class="table-empty">Loading audit log...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Toast container -->
+  <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="/app.js"></script>
+  <script>
+    // Register service worker
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {
+          // SW registration failure is non-critical
+        });
+      });
+    }
+  </script>
+</body>
+</html>

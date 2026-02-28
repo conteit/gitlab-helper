@@ -1,0 +1,10 @@
+{
+  "name": "GitLab Pipeline Trigger",
+  "short_name": "GL Trigger",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "description": "Trigger GitLab pipelines securely without sharing your access token",
+  "icons": []
+}
