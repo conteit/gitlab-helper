@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Inbox } from 'lucide-react'
 import { ActionCard, type DashboardAction } from '../components/dashboard/ActionCard'
 import { ActionGroup } from '../components/dashboard/ActionGroup'
@@ -10,6 +10,7 @@ import {
   type SortMode,
 } from '../components/dashboard/DashboardControls'
 import { useActionStream } from '../hooks/useActionStream'
+import { maybeShowInstallPrompt } from '../hooks/useInstallPrompt'
 
 function sortActions(actions: DashboardAction[], sortBy: SortMode): DashboardAction[] {
   const statusOrder: Record<string, number> = {
@@ -77,6 +78,7 @@ export function DashboardPage() {
 
   const [actions, setActions] = useState<DashboardAction[]>([])
   const [loading, setLoading] = useState(true)
+  const hasTriggeredRef = useRef(false)
   const [triggeringIds, setTriggeringIds] = useState<Set<number>>(new Set())
   const [justFailedIds, setJustFailedIds] = useState<Map<number, ReturnType<typeof setTimeout>>>(new Map())
   const [groupBy, setGroupBy] = useState<GroupMode>(prefs.groupBy)
@@ -138,6 +140,11 @@ export function DashboardPage() {
             a.id === actionId ? { ...a, last_status: 'triggered' } : a,
           ),
         )
+        if (!hasTriggeredRef.current) {
+          hasTriggeredRef.current = true
+          // Small delay so the user sees trigger feedback first
+          setTimeout(() => maybeShowInstallPrompt(), 2000)
+        }
       } else {
         console.error(`Trigger failed for action ${actionId}: HTTP ${res.status}`)
       }
