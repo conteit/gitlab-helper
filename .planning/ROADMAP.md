@@ -62,13 +62,13 @@ Plans:
   3. A direct API call to trigger an action without the correct user session returns 403 — authorization is enforced server-side, not just in the UI
   4. User can trigger a permitted action; the action fires against GitLab and is recorded in the audit log with user, action, timestamp, and outcome
   5. Admin can view a paginated, filterable audit log showing all trigger events
-**Plans:** 5/6 plans executed
+**Plans:** 5/6 plans complete
 Plans:
 - [x] 03-01-PLAN.md — Backend foundation (migration, config, GitLab client, requireAdmin middleware)
-- [ ] 03-02-PLAN.md — Backend action CRUD, GitLab discovery proxy, and trigger proxy
+- [x] 03-02-PLAN.md — Backend action CRUD, GitLab discovery proxy, and trigger proxy
 - [x] 03-03-PLAN.md — Backend admin users, permissions, and audit log routes
-- [ ] 03-04-PLAN.md — Frontend admin layout, routing, and action management pages
-- [ ] 03-05-PLAN.md — Frontend admin users page, audit log page with infinite scroll
+- [x] 03-04-PLAN.md — Frontend admin layout, routing, and action management pages
+- [x] 03-05-PLAN.md — Frontend admin users page, audit log page with infinite scroll
 - [ ] 03-06-PLAN.md — Integration verification checkpoint (human-verify full Phase 3)
 
 ### Phase 4: Dashboard and Real-Time
@@ -92,5 +92,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Foundation | 3/3 | Complete   | 2026-03-01 |
 | 2. Auth and User Lifecycle | 5/5 | Complete   | 2026-03-01 |
-| 3. Pipeline Proxy and Admin | 5/6 | In Progress|  |
+| 3. Pipeline Proxy and Admin | 5/6 | In Progress |  |
 | 4. Dashboard and Real-Time | 0/TBD | Not started | - |
