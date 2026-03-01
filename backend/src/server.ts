@@ -8,6 +8,9 @@ import type { LdapService } from './auth/ldap.js';
 import type { SqliteSessionStore } from './auth/session-store.js';
 import { healthRoutes } from './routes/health.js';
 import { authRoutes } from './routes/auth.js';
+import { adminRoutes } from './routes/admin/index.js';
+import { actionRoutes } from './routes/actions.js';
+import { GitLabClient } from './gitlab/client.js';
 
 // Extend Fastify session type (active once @fastify/session is registered below)
 declare module 'fastify' {
@@ -24,7 +27,8 @@ export async function buildServer(
   config: AppConfig | undefined,
   authService: AuthService,
   ldapService: LdapService,
-  sessionStore: SqliteSessionStore
+  sessionStore: SqliteSessionStore,
+  gitLabClient?: GitLabClient
 ): Promise<FastifyInstance> {
   const fastify = Fastify({
     logger: {
@@ -82,6 +86,18 @@ export async function buildServer(
       sessionStore,
     });
   }
+
+  // Register admin routes (prefix /api/admin) — guarded by requireAdmin hook inside plugin
+  await fastify.register(adminRoutes, {
+    prefix: '/api/admin',
+    gitLabClient,
+  });
+
+  // Register user-facing action routes (prefix /api/actions) — guarded by requireAuth inside plugin
+  await fastify.register(actionRoutes, {
+    prefix: '/api/actions',
+    gitLabClient,
+  });
 
   return fastify;
 }

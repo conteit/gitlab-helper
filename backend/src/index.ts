@@ -8,6 +8,7 @@ import { eq } from 'drizzle-orm';
 import { AuthService } from './auth/service.js';
 import { LdapService } from './auth/ldap.js';
 import { SqliteSessionStore } from './auth/session-store.js';
+import { GitLabClient } from './gitlab/client.js';
 import type { AppConfig } from './config/schema.js';
 
 const PORT = parseInt(process.env.PORT ?? '3000', 10);
@@ -70,18 +71,26 @@ async function main(): Promise<void> {
     }
   }
 
-  // 2. Load GitLab token (graceful fallback in dev)
-  try {
-    loadGitLabToken();
-    // Token loaded successfully — do not log its value
-  } catch (err) {
-    if (process.env.NODE_ENV === 'production') {
-      console.error('FATAL: Failed to load GitLab token:', err);
-      process.exit(1);
-    } else {
-      console.warn(
-        'WARNING: GitLab token not available — set GITLAB_TOKEN_FILE or mount Docker secret'
-      );
+  // 2. Load GitLab token and create client (graceful fallback in dev)
+  let gitLabClient: GitLabClient | undefined;
+  if (config?.gitlab?.base_url) {
+    try {
+      const token = loadGitLabToken();
+      gitLabClient = new GitLabClient(config.gitlab.base_url, token);
+    } catch (err) {
+      if (process.env.NODE_ENV === 'production') {
+        console.error('FATAL: Failed to load GitLab token:', err);
+        process.exit(1);
+      } else {
+        console.warn(
+          'WARNING: GitLab token not available — set GITLAB_TOKEN_FILE or mount Docker secret'
+        );
+      }
+    }
+  } else {
+    // No gitlab config section — warn in dev, skip GitLab features
+    if (process.env.NODE_ENV !== 'production') {
+      console.warn('WARNING: No gitlab.base_url in config — GitLab features disabled');
     }
   }
 
@@ -102,7 +111,7 @@ async function main(): Promise<void> {
   }
 
   // 6. Start server
-  const server = await buildServer(config, authService, ldapService, sessionStore);
+  const server = await buildServer(config, authService, ldapService, sessionStore, gitLabClient);
   await server.listen({ port: PORT, host: HOST });
 
   // Suppress config in logs — only log the path, never the values
