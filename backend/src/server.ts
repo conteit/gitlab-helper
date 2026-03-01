@@ -1,22 +1,87 @@
+import crypto from 'crypto';
 import Fastify, { type FastifyInstance } from 'fastify';
+import fastifyCookie from '@fastify/cookie';
+import fastifySession from '@fastify/session';
+import type { AppConfig } from './config/schema.js';
+import type { AuthService } from './auth/service.js';
+import type { LdapService } from './auth/ldap.js';
+import type { SqliteSessionStore } from './auth/session-store.js';
 import { healthRoutes } from './routes/health.js';
+import { authRoutes } from './routes/auth.js';
 
-export async function buildServer(): Promise<FastifyInstance> {
+// Extend Fastify session type (active once @fastify/session is registered below)
+declare module 'fastify' {
+  interface Session {
+    user_id: number;
+    username: string;
+    is_admin: boolean;
+    auth_source: 'local' | 'ldap';
+    must_change_password: boolean;
+  }
+}
+
+export async function buildServer(
+  config: AppConfig | undefined,
+  authService: AuthService,
+  ldapService: LdapService,
+  sessionStore: SqliteSessionStore
+): Promise<FastifyInstance> {
   const fastify = Fastify({
     logger: {
-      level: process.env.LOG_LEVEL ?? 'info',
+      level: config?.app.log_level ?? process.env.LOG_LEVEL ?? 'info',
       // Redact sensitive fields so secrets never appear in logs
       redact: [
         'req.headers.authorization',
         'req.headers["x-gitlab-token"]',
         'req.body.password',
+        'req.body.current_password',
+        'req.body.new_password',
         'req.body.token',
       ],
     },
   });
 
-  // Register routes
+  // --- Session Middleware ---
+  // Must register @fastify/cookie before @fastify/session
+  await fastify.register(fastifyCookie);
+
+  // Determine session secret
+  let sessionSecret = process.env.SESSION_SECRET;
+  if (!sessionSecret) {
+    sessionSecret = crypto.randomBytes(32).toString('hex');
+    fastify.log.warn(
+      'SESSION_SECRET not set — using temporary secret. Sessions will not survive restart. ' +
+      'Set SESSION_SECRET in .env (min 32 chars, generate with: openssl rand -hex 32)'
+    );
+  }
+
+  const sessionDurationMs = (config?.session.duration_minutes ?? 120) * 60 * 1000;
+
+  await fastify.register(fastifySession, {
+    secret: sessionSecret,
+    rolling: true,         // Sliding expiry — resets timer on each request
+    cookieName: 'sid',
+    cookie: {
+      secure: false,       // HTTP only (nginx serves HTTP at port 80 — set 'auto' when HTTPS added)
+      httpOnly: true,
+      sameSite: 'lax',
+      maxAge: sessionDurationMs,
+    },
+    store: sessionStore,
+    saveUninitialized: false,
+  });
+
+  // --- Routes ---
   await fastify.register(healthRoutes);
+
+  if (config) {
+    await fastify.register(authRoutes, {
+      config,
+      authService,
+      ldapService,
+      sessionStore,
+    });
+  }
 
   return fastify;
 }
