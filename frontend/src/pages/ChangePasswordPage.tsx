@@ -10,7 +10,6 @@ export function ChangePasswordPage() {
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const isForced = user?.must_change_password === true
@@ -34,11 +33,7 @@ export function ChangePasswordPage() {
 
       if (res.ok) {
         await refetch()
-        setSuccess(true)
-        // If forced, navigate to dashboard now that password is changed
-        if (isForced) {
-          navigate('/', { replace: true })
-        }
+        navigate('/', { replace: true })
       } else {
         const data = await res.json() as { error?: string; message?: string }
         if (res.status === 401) {
@@ -74,15 +69,6 @@ export function ChangePasswordPage() {
             role="alert"
           >
             You must change your password before continuing.
-          </div>
-        )}
-
-        {success && !isForced && (
-          <div
-            className="rounded-md border border-green-500/50 bg-green-500/10 px-4 py-3 text-sm text-green-700 dark:text-green-400"
-            role="status"
-          >
-            Password changed successfully.
           </div>
         )}
 
@@ -153,7 +139,7 @@ export function ChangePasswordPage() {
         {!isForced && (
           <p className="text-center text-sm text-muted-foreground">
             <Link to="/" className="font-medium text-primary hover:underline">
-              Cancel
+              Back
             </Link>
           </p>
         )}

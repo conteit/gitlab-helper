@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: unknown
-last_updated: "2026-03-01T11:39:27.857Z"
+status: in-progress
+last_updated: "2026-03-01T12:40:51Z"
 progress:
-  total_phases: 2
-  completed_phases: 1
+  total_phases: 4
+  completed_phases: 2
   total_plans: 8
-  completed_plans: 7
+  completed_plans: 8
 ---
 
 # Project State
@@ -18,34 +18,34 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-01)
 
 **Core value:** Developers can safely trigger specific GitLab pipeline actions without needing elevated GitLab permissions, with full audit trail and access control.
-**Current focus:** Phase 2 complete — Ready for Phase 3
+**Current focus:** Phase 2 fully complete (human-verified) — Ready for Phase 3 (Pipeline Actions)
 
 ## Current Position
 
-Phase: 2 of 4 (Auth & User Lifecycle) — COMPLETE
-Plan: 4 of 4 completed in phase 2 (7 total plans done)
-Status: Phase 2 Plan 4 complete — AppLayout, UserMenu, ChangePasswordPage, DashboardPage
-Last activity: 2026-03-01 — Completed 02-04. AppLayout with sticky header and UserMenu, ChangePasswordPage with forced/voluntary flows, DashboardPage empty state, routes wired via nested AppLayout.
+Phase: 2 of 4 (Auth & User Lifecycle) — COMPLETE (human-verified)
+Plan: 5 of 5 completed in phase 2 (8 total plans done)
+Status: Phase 2 Plan 5 complete — End-to-end auth flow verified in Docker Compose. All 6 auth flows confirmed working.
+Last activity: 2026-03-01 — Completed 02-05. Docker Compose stack rebuilt with auth changes. TypeScript compilation fixed. All auth flows human-verified: admin bootstrap, forced password change, bypass prevention, self-registration, voluntary password change, logout/session invalidation.
 
-Progress: [███████░░░] 70%
+Progress: [████████░░] 80%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 6
+- Total plans completed: 8
 - Average duration: 7 min
-- Total execution time: 36 min
+- Total execution time: 51 min
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01-foundation | 3 | 18 min | 6 min |
-| 02-auth-and-user-lifecycle | 4 | 25 min | 6 min |
+| 02-auth-and-user-lifecycle | 5 | 33 min | 7 min |
 
 **Recent Trend:**
 - Last 5 plans: 7 min
-- Trend: —
+- Trend: stable
 
 *Updated after each plan completion*
 | Phase 01-foundation P01 | 6 | 2 tasks | 18 files |
@@ -56,6 +56,7 @@ Progress: [███████░░░] 70%
 | Phase 02-auth-and-user-lifecycle P02 | 5 | 2 tasks | 7 files |
 | Phase 02-auth-and-user-lifecycle P03 | 8 | 2 tasks | 5 files |
 | Phase 02-auth-and-user-lifecycle P04 | 7 | 2 tasks | 5 files |
+| Phase 02-auth-and-user-lifecycle P05 | 15 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -79,16 +80,17 @@ Recent decisions affecting current work:
 - [Phase 01-03]: Backend exposed only on Docker internal network (expose not ports) — nginx frontend is sole ingress at port 80
 - [Phase 02-01]: Zod v4 .default({}) does not apply field-level defaults — must provide fully-specified default objects when using outer .default() on object schemas
 - [Phase 02-01]: SqliteSessionStore extends EventEmitter (required by @fastify/session store interface); custom store needed for bulk invalidation via user_id column
-- [Phase 02-01]: Fastify Session type extension declared in src/types/fastify-session.d.ts now; active once @fastify/session registered in Plan 02-02
 - [Phase 02-auth]: authRoutes receives services via Fastify plugin options — no global state or decorations needed at this scale
 - [Phase 02-auth]: buildServer() signature updated to accept (config, authService, ldapService, sessionStore) — all dependencies explicit
 - [Phase 02-auth]: Session type declaration co-located with @fastify/session registration in server.ts
 - [Phase 02-03]: AuthProvider placed inside RootLayout (a router child) — not wrapping RouterProvider — so useNavigate is available for logout() redirect
 - [Phase 02-03]: react-router library mode (createBrowserRouter) chosen over framework mode — app is Vite SPA, not SSR
-- [Phase 02-03]: Placeholder DashboardPage and ChangePasswordPage defined inline in App.tsx — will be extracted in Plan 04
 - [Phase 02-04]: UserMenu uses relative-positioned div with click-outside handler instead of Radix dropdown — simpler, no new dependency
 - [Phase 02-04]: AppLayout as nested route under PrivateRoute so header only shown on protected pages
 - [Phase 02-04]: Placeholder DashboardPage and ChangePasswordPage extracted from App.tsx inline definitions into proper page components
+- [Phase 02-05]: Removed fastify-session.d.ts — ambient module declaration overrides rather than augments Fastify types; session augmentation must be co-located with plugin registration in server.ts
+- [Phase 02-05]: SqliteSessionStore uses Statement type from better-sqlite3 directly — ReturnType<Database['prepare']> resolves to unresolvable conditional type in declaration context
+- [Phase 02-05]: Forced password change header renders minimal UI only (plain text title + logout) — prevents nav-link bypass of forced change interstitial
 
 ### Pending Todos
 
@@ -101,5 +103,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 02-04-PLAN.md — AppLayout, UserMenu, ChangePasswordPage, DashboardPage. Build passing. Phase 2 complete. Ready for Phase 3.
+Stopped at: Completed 02-05-PLAN.md — Docker stack verified, all auth flows human-confirmed. Phase 2 fully complete. Ready for Phase 3 (Pipeline Actions).
 Resume file: None

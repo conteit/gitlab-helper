@@ -1,20 +1,42 @@
 import { Link, Outlet } from 'react-router'
+import { LogOut } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
 import { UserMenu } from './UserMenu'
 
 export function AppLayout() {
+  const { user, logout } = useAuth()
+  const isForced = user?.must_change_password === true
+
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
       {/* Header */}
       <header className="border-b border-border bg-background sticky top-0 z-40">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex h-14 items-center justify-between">
-            <Link
-              to="/"
-              className="text-sm font-semibold text-foreground hover:text-foreground/80 transition-colors"
-            >
-              GitLab Helper
-            </Link>
-            <UserMenu />
+            {isForced ? (
+              <>
+                <span className="text-sm font-semibold text-foreground">
+                  GitLab Helper
+                </span>
+                <button
+                  onClick={logout}
+                  className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  Log out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/"
+                  className="text-sm font-semibold text-foreground hover:text-foreground/80 transition-colors"
+                >
+                  GitLab Helper
+                </Link>
+                <UserMenu />
+              </>
+            )}
           </div>
         </div>
       </header>
