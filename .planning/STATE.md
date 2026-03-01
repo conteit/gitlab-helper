@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: in-progress
-last_updated: "2026-03-01T12:40:51Z"
+last_updated: "2026-03-01T16:03:30Z"
 progress:
   total_phases: 4
   completed_phases: 2
-  total_plans: 8
-  completed_plans: 8
+  total_plans: 12
+  completed_plans: 9
 ---
 
 # Project State
@@ -18,23 +18,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-01)
 
 **Core value:** Developers can safely trigger specific GitLab pipeline actions without needing elevated GitLab permissions, with full audit trail and access control.
-**Current focus:** Phase 2 fully complete (human-verified) — Ready for Phase 3 (Pipeline Actions)
+**Current focus:** Phase 3 in progress (Pipeline Actions) — Plan 01 complete
 
 ## Current Position
 
-Phase: 2 of 4 (Auth & User Lifecycle) — COMPLETE (human-verified)
-Plan: 5 of 5 completed in phase 2 (8 total plans done)
-Status: Phase 2 Plan 5 complete — End-to-end auth flow verified in Docker Compose. All 6 auth flows confirmed working.
-Last activity: 2026-03-01 — Completed 02-05. Docker Compose stack rebuilt with auth changes. TypeScript compilation fixed. All auth flows human-verified: admin bootstrap, forced password change, bypass prevention, self-registration, voluntary password change, logout/session invalidation.
+Phase: 3 of 4 (Pipeline Proxy & Admin) — IN PROGRESS
+Plan: 1 of 4 completed in phase 3 (9 total plans done)
+Status: Phase 3 Plan 1 complete — Backend foundation: migration, GitLab client, requireAdmin middleware.
+Last activity: 2026-03-01 — Completed 03-01. Schema migration 0004_phase3.sql, GitLabClient (native fetch, PRIVATE-TOKEN injection), requireAdmin middleware (3 tests pass), optional gitlab config section.
 
-Progress: [████████░░] 80%
+Progress: [█████████░] 90%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 8
-- Average duration: 7 min
-- Total execution time: 51 min
+- Total plans completed: 9
+- Average duration: 6 min
+- Total execution time: 53 min
 
 **By Phase:**
 
@@ -42,9 +42,10 @@ Progress: [████████░░] 80%
 |-------|-------|-------|----------|
 | 01-foundation | 3 | 18 min | 6 min |
 | 02-auth-and-user-lifecycle | 5 | 33 min | 7 min |
+| 03-pipeline-proxy-and-admin | 1 | 2 min | 2 min |
 
 **Recent Trend:**
-- Last 5 plans: 7 min
+- Last 5 plans: 6 min
 - Trend: stable
 
 *Updated after each plan completion*
@@ -57,6 +58,7 @@ Progress: [████████░░] 80%
 | Phase 02-auth-and-user-lifecycle P03 | 8 | 2 tasks | 5 files |
 | Phase 02-auth-and-user-lifecycle P04 | 7 | 2 tasks | 5 files |
 | Phase 02-auth-and-user-lifecycle P05 | 15 | 2 tasks | 2 files |
+| Phase 03-pipeline-proxy-and-admin P01 | 2 | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -91,6 +93,9 @@ Recent decisions affecting current work:
 - [Phase 02-05]: Removed fastify-session.d.ts — ambient module declaration overrides rather than augments Fastify types; session augmentation must be co-located with plugin registration in server.ts
 - [Phase 02-05]: SqliteSessionStore uses Statement type from better-sqlite3 directly — ReturnType<Database['prepare']> resolves to unresolvable conditional type in declaration context
 - [Phase 02-05]: Forced password change header renders minimal UI only (plain text title + logout) — prevents nav-link bypass of forced change interstitial
+- [Phase 03-01]: GitLabClient uses native fetch (Node 18+) — no additional HTTP library needed
+- [Phase 03-01]: requireAdmin composes requireAuth via reply.sent guard — single responsibility, no code duplication
+- [Phase 03-01]: gitlab config section is optional so dev setups without a GitLab instance don't need config changes
 
 ### Pending Todos
 
@@ -103,5 +108,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 02-05-PLAN.md — Docker stack verified, all auth flows human-confirmed. Phase 2 fully complete. Ready for Phase 3 (Pipeline Actions).
+Stopped at: Completed 03-01-PLAN.md — Backend foundation for Phase 3 complete. Migration, GitLab client, requireAdmin middleware all ready for plans 02-05.
 Resume file: None

@@ -64,7 +64,7 @@ Plans:
   5. Admin can view a paginated, filterable audit log showing all trigger events
 **Plans:** 6 plans
 Plans:
-- [ ] 03-01-PLAN.md — Backend foundation (migration, config, GitLab client, requireAdmin middleware)
+- [x] 03-01-PLAN.md — Backend foundation (migration, config, GitLab client, requireAdmin middleware)
 - [ ] 03-02-PLAN.md — Backend action CRUD, GitLab discovery proxy, and trigger proxy
 - [ ] 03-03-PLAN.md — Backend admin users, permissions, and audit log routes
 - [ ] 03-04-PLAN.md — Frontend admin layout, routing, and action management pages
@@ -92,5 +92,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Foundation | 3/3 | Complete   | 2026-03-01 |
 | 2. Auth and User Lifecycle | 5/5 | Complete   | 2026-03-01 |
-| 3. Pipeline Proxy and Admin | 0/6 | Not started | - |
+| 3. Pipeline Proxy and Admin | 1/6 | In progress | - |
 | 4. Dashboard and Real-Time | 0/TBD | Not started | - |
