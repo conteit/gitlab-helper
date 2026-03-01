@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Foundation** - Docker Compose, SQLite schema with WAL mode, secret management, and logging setup (completed 2026-03-01)
 - [x] **Phase 2: Auth and User Lifecycle** - Session-based login, LDAP integration, self-registration, and all password flows (completed 2026-03-01)
 - [x] **Phase 3: Pipeline Proxy and Admin** - GitLab action proxying with server-side permission enforcement and full admin UI (completed 2026-03-01)
-- [ ] **Phase 4: Dashboard and Real-Time** - Action card dashboard, SSE status updates, mobile layout, and PWA
+- [x] **Phase 4: Dashboard and Real-Time** - Action card dashboard, SSE status updates, mobile layout, and PWA (completed 2026-03-01)
 
 ## Phase Details
 
@@ -81,7 +81,7 @@ Plans:
   3. The trigger button on a card is disabled while the action is in-flight, and the card shows who last triggered it and when
   4. The dashboard is usable on a phone: cards have large tap targets, layout adapts to small screens, and actions are grouped by project in collapsible sections
   5. The app can be installed as a PWA on mobile and desktop; the service worker caches only static assets and never caches API responses
-**Plans:** 3/4 plans executed
+**Plans:** 4/4 plans complete
 Plans:
 - [x] 04-01-PLAN.md — Backend: DB migration, pipeline poller, SSE endpoint, nginx SSE config
 - [x] 04-02-PLAN.md — Frontend dashboard: ActionCard, grouping, density, controls, SSE hook
@@ -98,4 +98,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | 1. Foundation | 3/3 | Complete   | 2026-03-01 |
 | 2. Auth and User Lifecycle | 5/5 | Complete   | 2026-03-01 |
 | 3. Pipeline Proxy and Admin | 6/6 | Complete   | 2026-03-01 |
-| 4. Dashboard and Real-Time | 3/4 | In Progress|  |
+| 4. Dashboard and Real-Time | 4/4 | Complete   | 2026-03-01 |
