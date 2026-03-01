@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: in_progress
-last_updated: "2026-03-01T11:37:00Z"
+status: unknown
+last_updated: "2026-03-01T11:39:27.857Z"
 progress:
   total_phases: 2
   completed_phases: 1
   total_plans: 8
-  completed_plans: 6
+  completed_plans: 7
 ---
 
 # Project State
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-01)
 
 **Core value:** Developers can safely trigger specific GitLab pipeline actions without needing elevated GitLab permissions, with full audit trail and access control.
-**Current focus:** Phase 2 — Auth & User Lifecycle (plan 3 of 4 complete)
+**Current focus:** Phase 2 complete — Ready for Phase 3
 
 ## Current Position
 
-Phase: 2 of 4 (Auth & User Lifecycle) — IN PROGRESS
-Plan: 3 of 4 completed in phase 2 (6 total plans done)
-Status: Phase 2 Plan 3 complete — React Router v7, AuthContext, PrivateRoute, LoginPage, RegisterPage
-Last activity: 2026-03-01 — Completed 02-03. React Router v7 library mode, AuthContext with session check, PrivateRoute guard, LoginPage with conditional register link, RegisterPage with error handling.
+Phase: 2 of 4 (Auth & User Lifecycle) — COMPLETE
+Plan: 4 of 4 completed in phase 2 (7 total plans done)
+Status: Phase 2 Plan 4 complete — AppLayout, UserMenu, ChangePasswordPage, DashboardPage
+Last activity: 2026-03-01 — Completed 02-04. AppLayout with sticky header and UserMenu, ChangePasswordPage with forced/voluntary flows, DashboardPage empty state, routes wired via nested AppLayout.
 
-Progress: [██████░░░░] 55%
+Progress: [███████░░░] 70%
 
 ## Performance Metrics
 
@@ -41,7 +41,7 @@ Progress: [██████░░░░] 55%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01-foundation | 3 | 18 min | 6 min |
-| 02-auth-and-user-lifecycle | 3 | 18 min | 6 min |
+| 02-auth-and-user-lifecycle | 4 | 25 min | 6 min |
 
 **Recent Trend:**
 - Last 5 plans: 7 min
@@ -55,6 +55,7 @@ Progress: [██████░░░░] 55%
 | Phase 02-auth P01 | 10 | 2 tasks | 13 files |
 | Phase 02-auth-and-user-lifecycle P02 | 5 | 2 tasks | 7 files |
 | Phase 02-auth-and-user-lifecycle P03 | 8 | 2 tasks | 5 files |
+| Phase 02-auth-and-user-lifecycle P04 | 7 | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -85,6 +86,9 @@ Recent decisions affecting current work:
 - [Phase 02-03]: AuthProvider placed inside RootLayout (a router child) — not wrapping RouterProvider — so useNavigate is available for logout() redirect
 - [Phase 02-03]: react-router library mode (createBrowserRouter) chosen over framework mode — app is Vite SPA, not SSR
 - [Phase 02-03]: Placeholder DashboardPage and ChangePasswordPage defined inline in App.tsx — will be extracted in Plan 04
+- [Phase 02-04]: UserMenu uses relative-positioned div with click-outside handler instead of Radix dropdown — simpler, no new dependency
+- [Phase 02-04]: AppLayout as nested route under PrivateRoute so header only shown on protected pages
+- [Phase 02-04]: Placeholder DashboardPage and ChangePasswordPage extracted from App.tsx inline definitions into proper page components
 
 ### Pending Todos
 
@@ -97,5 +101,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 02-03-PLAN.md — React Router v7, AuthContext, PrivateRoute, LoginPage, RegisterPage. Build passing. Ready for Plan 02-04.
+Stopped at: Completed 02-04-PLAN.md — AppLayout, UserMenu, ChangePasswordPage, DashboardPage. Build passing. Phase 2 complete. Ready for Phase 3.
 Resume file: None
