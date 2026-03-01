@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: phase-complete
-last_updated: "2026-03-01T17:37:00Z"
+status: in-progress
+last_updated: "2026-03-01T18:40:31Z"
 progress:
-  total_phases: 3
+  total_phases: 4
   completed_phases: 3
-  total_plans: 14
-  completed_plans: 13
+  total_plans: 17
+  completed_plans: 14
 ---
 
 # Project State
@@ -18,23 +18,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-01)
 
 **Core value:** Developers can safely trigger specific GitLab pipeline actions without needing elevated GitLab permissions, with full audit trail and access control.
-**Current focus:** Phase 3 COMPLETE — Pipeline proxy, admin UI, permission management, and audit log human-verified end-to-end.
+**Current focus:** Phase 4 IN PROGRESS — Dashboard and real-time. Plan 01 complete (backend SSE infrastructure). Plans 02-04 remaining.
 
 ## Current Position
 
-Phase: 3 of 3 (Pipeline Proxy & Admin) — COMPLETE
-Plan: 6 of 6 completed in phase 3 (13 total plans done)
-Status: Phase 3 complete — All 6 plans executed and human-verified in Docker Compose.
-Last activity: 2026-03-01 — Completed 03-06. Integration verification: all Phase 3 flows confirmed working (admin CRUD, user management, permissions, trigger proxy, audit log).
+Phase: 4 of 4 (Dashboard and Real-Time) — IN PROGRESS
+Plan: 1 of 4 completed in phase 4 (14 total plans done)
+Status: Plan 04-01 complete — pipeline poller, SSE endpoint, DB migration, nginx SSE config done.
+Last activity: 2026-03-01 — Completed 04-01. Backend SSE streaming layer ready for frontend dashboard plan 04-02.
 
-Progress: [██████████] 100%
+Progress: [██████████] 82%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 9
+- Total plans completed: 14
 - Average duration: 6 min
-- Total execution time: 53 min
+- Total execution time: 57 min
 
 **By Phase:**
 
@@ -43,6 +43,7 @@ Progress: [██████████] 100%
 | 01-foundation | 3 | 18 min | 6 min |
 | 02-auth-and-user-lifecycle | 5 | 33 min | 7 min |
 | 03-pipeline-proxy-and-admin | 2 | 4 min | 2 min |
+| 04-dashboard-and-real-time | 1 | 4 min | 4 min |
 
 **Recent Trend:**
 - Last 5 plans: 6 min
@@ -64,6 +65,7 @@ Progress: [██████████] 100%
 | Phase 03-pipeline-proxy-and-admin P04 | 4 | 2 tasks | 8 files |
 | Phase 03-pipeline-proxy-and-admin P05 | 8 | 2 tasks | 3 files |
 | Phase 03-pipeline-proxy-and-admin P06 | 15 | 2 tasks | 2 files |
+| Phase 04-dashboard-and-real-time P01 | 4 | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -118,6 +120,10 @@ Recent decisions affecting current work:
 - [Phase 03-06]: Admin config-protected user cannot be demoted/deactivated via UI — enforced server-side to prevent lockout
 - [Phase 03-06]: Admin test-trigger endpoint (POST /api/admin/actions/:id/test) bypasses permission check — allows admins to test without self-permission grant
 - [Phase 03-06]: Action type enum unified: backend 'scheduled_pipeline'/'manual_job', frontend updated to match canonical values
+- [Phase 04-01]: @fastify/sse registered with `as any` cast — package type definition does not match Fastify plugin union type at TypeScript level despite correct runtime behavior
+- [Phase 04-01]: sseClients Map keyed by userId (not connectionId) — enables permission-filtered broadcast without user lookup at broadcast time
+- [Phase 04-01]: Pipeline poller uses setInterval not recursive setTimeout — simpler at 30s+ intervals where drift is acceptable
+- [Phase 04-01]: Rate-limit (429) from GitLab aborts remaining actions in current cycle — avoids hammering a rate-limited API further
 
 ### Pending Todos
 
@@ -125,10 +131,10 @@ Recent decisions affecting current work:
 
 ### Blockers/Concerns
 
-- [Phase 4]: Verify Fastify v5 SSE streaming pattern (`reply.raw` vs Express-style `res.write()`) before SSE implementation
+None
 
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 03-06-PLAN.md — Phase 3 complete. All flows human-verified in Docker Compose.
+Stopped at: Completed 04-01-PLAN.md — Pipeline poller, SSE endpoint at /api/actions/stream, DB migration 0005, nginx SSE proxy config complete.
 Resume file: None

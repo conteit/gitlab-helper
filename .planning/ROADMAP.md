@@ -69,7 +69,7 @@ Plans:
 - [x] 03-03-PLAN.md — Backend admin users, permissions, and audit log routes
 - [x] 03-04-PLAN.md — Frontend admin layout, routing, and action management pages
 - [x] 03-05-PLAN.md — Frontend admin users page, audit log page with infinite scroll
-- [ ] 03-06-PLAN.md — Integration verification checkpoint (human-verify full Phase 3)
+- [x] 03-06-PLAN.md — Integration verification checkpoint (human-verify full Phase 3)
 
 ### Phase 4: Dashboard and Real-Time
 **Goal**: Users see a card-based dashboard of their permitted actions with live pipeline status, can trigger actions from mobile, and can install the app as a PWA.
@@ -83,7 +83,7 @@ Plans:
   5. The app can be installed as a PWA on mobile and desktop; the service worker caches only static assets and never caches API responses
 **Plans:** 4 plans
 Plans:
-- [ ] 04-01-PLAN.md — Backend: DB migration, pipeline poller, SSE endpoint, nginx SSE config
+- [x] 04-01-PLAN.md — Backend: DB migration, pipeline poller, SSE endpoint, nginx SSE config
 - [ ] 04-02-PLAN.md — Frontend dashboard: ActionCard, grouping, density, controls, SSE hook
 - [ ] 04-03-PLAN.md — PWA: vite-plugin-pwa, offline page, icons, deferred install prompt
 - [ ] 04-04-PLAN.md — Integration verification checkpoint (human-verify full Phase 4)
@@ -98,4 +98,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | 1. Foundation | 3/3 | Complete   | 2026-03-01 |
 | 2. Auth and User Lifecycle | 5/5 | Complete   | 2026-03-01 |
 | 3. Pipeline Proxy and Admin | 6/6 | Complete   | 2026-03-01 |
-| 4. Dashboard and Real-Time | 0/4 | Not started | - |
+| 4. Dashboard and Real-Time | 1/4 | In progress | - |
