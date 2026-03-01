@@ -5,6 +5,7 @@ export const users = sqliteTable('users', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   username: text('username').unique().notNull(),
   password_hash: text('password_hash').notNull(),
+  display_name: text('display_name'),
   is_admin: integer('is_admin').notNull().default(0),
   must_change_password: integer('must_change_password').notNull().default(0),
   auth_source: text('auth_source').notNull().default('local'),
@@ -55,3 +56,10 @@ export const userActionPermissions = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.user_id, table.action_id] })]
 );
+
+export const sessions = sqliteTable('sessions', {
+  sid: text('sid').primaryKey(),
+  user_id: integer('user_id').references(() => users.id),
+  expires: text('expires').notNull(),
+  data: text('data').notNull(),
+});

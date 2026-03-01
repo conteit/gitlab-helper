@@ -7,6 +7,7 @@ const ldapSchema = z.object({
   bind_password: z.string().optional(),
   search_base: z.string().optional(),
   search_filter: z.string().optional(),
+  username_attribute: z.string().default('sAMAccountName'),
 });
 
 export const appConfigSchema = z.object({
@@ -19,12 +20,25 @@ export const appConfigSchema = z.object({
   admin: z.object({
     username: z.string().min(1, 'admin.username must not be empty'),
   }),
-  ldap: ldapSchema.default({ enabled: false }),
+  ldap: ldapSchema.default({ enabled: false, username_attribute: 'sAMAccountName' }),
   self_registration: z
     .object({
       enabled: z.boolean().default(true),
     })
     .default({ enabled: true }),
+  session: z
+    .object({
+      duration_minutes: z.number().min(5).default(120),
+    })
+    .default({ duration_minutes: 120 }),
+  password_policy: z
+    .object({
+      min_length: z.number().min(8).default(12),
+      require_uppercase: z.boolean().default(false),
+      require_digit: z.boolean().default(false),
+      require_special: z.boolean().default(false),
+    })
+    .default({ min_length: 12, require_uppercase: false, require_digit: false, require_special: false }),
 });
 
 export type AppConfig = z.infer<typeof appConfigSchema>;
