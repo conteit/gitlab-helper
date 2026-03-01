@@ -19,12 +19,12 @@ export const appConfigSchema = z.object({
   admin: z.object({
     username: z.string().min(1, 'admin.username must not be empty'),
   }),
-  ldap: ldapSchema.default({}),
+  ldap: ldapSchema.default({ enabled: false }),
   self_registration: z
     .object({
       enabled: z.boolean().default(true),
     })
-    .default({}),
+    .default({ enabled: true }),
 });
 
 export type AppConfig = z.infer<typeof appConfigSchema>;
