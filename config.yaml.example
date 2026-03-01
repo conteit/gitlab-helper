@@ -1,5 +1,6 @@
 # config.yaml.example — copy to config.yaml and customize.
 # Sensitive values (GitLab token) go in ./secrets/gitlab_token, NOT here.
+# SESSION_SECRET goes in .env (see backend/.env.example), NOT here.
 
 app:
   base_url: "http://localhost"
@@ -7,7 +8,17 @@ app:
 
 admin:
   username: "admin"
-  # Password is set on first run; admin is forced to change it on next login
+  # Password is auto-generated on first run and printed to server logs once.
+  # Admin is forced to change password on first login.
+
+session:
+  duration_minutes: 120  # Session expires after 120 minutes of inactivity (sliding)
+
+password_policy:
+  min_length: 12
+  require_uppercase: false
+  require_digit: false
+  require_special: false
 
 ldap:
   enabled: false
@@ -15,7 +26,8 @@ ldap:
   bind_dn: "cn=reader,dc=example,dc=com"
   bind_password: ""
   search_base: "dc=example,dc=com"
-  search_filter: "(uid={{username}})"
+  search_filter: "(sAMAccountName={{username}})"
+  username_attribute: "sAMAccountName"  # AD default; use "uid" for OpenLDAP, "mail" for email-based
 
 self_registration:
   enabled: true

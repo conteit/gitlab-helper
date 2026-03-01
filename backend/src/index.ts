@@ -1,9 +1,58 @@
+import crypto from 'crypto';
 import { buildServer } from './server.js';
 import { loadConfig, loadGitLabToken } from './config/index.js';
 import { runMigrations } from './db/migrate.js';
+import { db, sqlite } from './db/index.js';
+import { users } from './db/schema.js';
+import { eq } from 'drizzle-orm';
+import { AuthService } from './auth/service.js';
+import { LdapService } from './auth/ldap.js';
+import { SqliteSessionStore } from './auth/session-store.js';
+import type { AppConfig } from './config/schema.js';
 
 const PORT = parseInt(process.env.PORT ?? '3000', 10);
 const HOST = '0.0.0.0';
+
+/**
+ * Bootstrap the admin account on first startup.
+ * If config.admin.username does not exist in DB, creates it with a random password
+ * printed once to stdout (must_change_password=1).
+ * If the username changes in config, ensures the new username has is_admin=1.
+ */
+async function bootstrapAdmin(config: AppConfig, authService: AuthService): Promise<void> {
+  const adminUsername = config.admin.username.toLowerCase();
+
+  const existingAdmin = db
+    .select()
+    .from(users)
+    .where(eq(users.username, adminUsername))
+    .get();
+
+  if (!existingAdmin) {
+    const randomPassword = crypto.randomBytes(16).toString('hex');
+    const hash = await authService.hashPassword(randomPassword);
+
+    db.insert(users).values({
+      username: adminUsername,
+      password_hash: hash,
+      is_admin: 1,
+      must_change_password: 1,
+      auth_source: 'local',
+    }).run();
+
+    // Print once to stdout — matches Docker first-run credential pattern
+    console.log('\n>>> ADMIN BOOTSTRAP <<<');
+    console.log(`>>> username: "${adminUsername}"`);
+    console.log(`>>> password: "${randomPassword}"`);
+    console.log('>>> Change this password immediately after first login. <<<\n');
+  } else if (!existingAdmin.is_admin) {
+    // Promote to admin if config declares this username as admin but DB has is_admin=0
+    db.update(users)
+      .set({ is_admin: 1, updated_at: new Date().toISOString() })
+      .where(eq(users.username, adminUsername))
+      .run();
+  }
+}
 
 async function main(): Promise<void> {
   // 1. Load config (required — throws on invalid or missing file)
@@ -12,7 +61,6 @@ async function main(): Promise<void> {
     config = loadConfig();
   } catch (err) {
     // In development without a config.yaml, warn but continue
-    // config is not used for basic health checks in Phase 1
     if (process.env.NODE_ENV === 'production') {
       console.error('FATAL: Failed to load config.yaml:', err);
       process.exit(1);
@@ -40,8 +88,21 @@ async function main(): Promise<void> {
   // 3. Run database migrations
   await runMigrations();
 
-  // 4. Start server
-  const server = await buildServer();
+  // 4. Create service instances
+  const authService = new AuthService();
+  const ldapService = new LdapService(
+    config?.ldap ?? { enabled: false, username_attribute: 'sAMAccountName' },
+    authService
+  );
+  const sessionStore = new SqliteSessionStore(sqlite);
+
+  // 5. Bootstrap admin account (requires migrations to have run first)
+  if (config) {
+    await bootstrapAdmin(config, authService);
+  }
+
+  // 6. Start server
+  const server = await buildServer(config, authService, ldapService, sessionStore);
   await server.listen({ port: PORT, host: HOST });
 
   // Suppress config in logs — only log the path, never the values
