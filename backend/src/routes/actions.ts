@@ -1,9 +1,11 @@
 import type { FastifyInstance } from 'fastify';
+import fastifySSE from '@fastify/sse';
 import { eq, and, sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { actions, userActionPermissions, auditLog } from '../db/schema.js';
 import { GitLabClient, GitLabApiError } from '../gitlab/client.js';
 import { requireAuth } from '../middleware/require-auth.js';
+import { sseClients, broadcastStatusUpdate } from '../services/pipeline-poller.js';
 
 interface GitLabPipeline {
   id: number;
@@ -23,6 +25,10 @@ export async function actionRoutes(
   opts: { gitLabClient: GitLabClient | undefined }
 ): Promise<void> {
   const { gitLabClient } = opts;
+
+  // Register SSE plugin scoped to this plugin (consistent with Fastify scoped plugin pattern)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await fastify.register(fastifySSE as any);
 
   // All action routes require auth (but not admin)
   fastify.addHook('preHandler', requireAuth);
@@ -46,6 +52,8 @@ export async function actionRoutes(
         trigger_count: actions.trigger_count,
         last_status: actions.last_status,
         is_active: actions.is_active,
+        category: actions.category,
+        gitlab_project_name: actions.gitlab_project_name,
         created_at: actions.created_at,
         updated_at: actions.updated_at,
       })
@@ -61,6 +69,39 @@ export async function actionRoutes(
       .all();
 
     return reply.send(permitted);
+  });
+
+  // GET /api/actions/stream — SSE endpoint for real-time status updates
+  fastify.get('/stream', { sse: true }, async (request, reply) => {
+    const userId = request.session.user_id;
+
+    // Create a sender function for this connection
+    const sender = (data: string): void => {
+      if (!reply.sse.isConnected) return;
+      reply.sse.send({ data }).catch(() => {
+        // Connection closed — sender will be removed on close
+      });
+    };
+
+    // Register sender in the sseClients registry
+    if (!sseClients.has(userId)) {
+      sseClients.set(userId, new Set());
+    }
+    sseClients.get(userId)!.add(sender);
+
+    // Clean up on disconnect
+    reply.sse.onClose(() => {
+      const userSenders = sseClients.get(userId);
+      if (userSenders) {
+        userSenders.delete(sender);
+        if (userSenders.size === 0) {
+          sseClients.delete(userId);
+        }
+      }
+    });
+
+    // Keep the connection open (handler returns but connection stays alive)
+    reply.sse.keepAlive();
   });
 
   // POST /api/actions/:id/trigger — The core value endpoint
@@ -151,6 +192,9 @@ export async function actionRoutes(
         })
         .where(eq(actions.id, actionId))
         .run();
+
+      // Notify connected SSE clients of the immediate "triggered" status
+      broadcastStatusUpdate(actionId, 'triggered', now);
 
       return reply.send({ ok: true });
     } catch (err) {
