@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-01)
 
 **Core value:** Developers can safely trigger specific GitLab pipeline actions without needing elevated GitLab permissions, with full audit trail and access control.
-**Current focus:** Phase 3 in progress (Pipeline Actions) — Plans 01 and 03 complete
+**Current focus:** Phase 3 in progress (Pipeline Actions) — Plans 01, 02, 03, and 04 complete
 
 ## Current Position
 
 Phase: 3 of 4 (Pipeline Proxy & Admin) — IN PROGRESS
-Plan: 3 of 6 completed in phase 3 (10 total plans done)
-Status: Phase 3 Plan 03 complete — Admin user management, permission grant/revoke, and audit log routes.
-Last activity: 2026-03-01 — Completed 03-03. User management routes (list/get/patch), permission routes (per-user/per-action/grant/revoke/bulk), audit log route with cursor pagination and filters.
+Plan: 4 of 6 completed in phase 3 (11 total plans done)
+Status: Phase 3 Plan 04 complete — Admin frontend layout, actions list, and action create/edit form with GitLab discovery.
+Last activity: 2026-03-01 — Completed 03-04. Admin route guard, AdminLayout sidebar, AppLayout Admin link, AdminActionsPage with usage stats, AdminActionFormPage with debounced project search and test trigger.
 
-Progress: [█████████░] 90%
+Progress: [█████████░] 92%
 
 ## Performance Metrics
 
@@ -61,6 +61,7 @@ Progress: [█████████░] 90%
 | Phase 03-pipeline-proxy-and-admin P01 | 2 | 2 tasks | 7 files |
 | Phase 03-pipeline-proxy-and-admin P03 | 2 | 2 tasks | 3 files |
 | Phase 03-pipeline-proxy-and-admin P02 | 3 | 2 tasks | 6 files |
+| Phase 03-pipeline-proxy-and-admin P04 | 4 | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -105,6 +106,10 @@ Recent decisions affecting current work:
 - [Phase 03-02]: Permission check (userActionPermissions query) happens BEFORE GitLab API call — prevents any info leakage on 403
 - [Phase 03-02]: Manual job trigger is multi-step: create pipeline, find job by name, play — 409 returned if job not yet visible (retry semantics)
 - [Phase 03-02]: gitLabClient passed as optional to buildServer — undefined when no gitlab config, routes registered but return 503
+- [Phase 03-04]: AdminRoute checks isLoading before redirecting — avoids flash redirect while auth state resolves
+- [Phase 03-04]: AdminLayout uses hidden lg:flex sidebar pattern with hamburger toggle — responsive without JS framework
+- [Phase 03-04]: Job deduplication by name in AdminActionFormPage — GitLab returns multiple job records per name across refs
+- [Phase 03-04]: Test trigger only available in edit mode — action must be saved first to have ID for POST /api/actions/:id/trigger
 
 ### Pending Todos
 
@@ -117,5 +122,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 03-02-PLAN.md — Admin action CRUD, GitLab discovery proxy, and user trigger endpoint complete.
+Stopped at: Completed 03-04-PLAN.md — Admin frontend layout, actions list, and action form with GitLab discovery complete.
 Resume file: None
