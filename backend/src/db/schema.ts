@@ -42,6 +42,8 @@ export const actions = sqliteTable('actions', {
   trigger_count: integer('trigger_count').notNull().default(0),
   last_status: text('last_status'),
   is_active: integer('is_active').notNull().default(1),
+  category: text('category'),
+  gitlab_project_name: text('gitlab_project_name'),
   created_at: text('created_at')
     .notNull()
     .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),

@@ -13,6 +13,8 @@ const createActionSchema = z.object({
   gitlab_ref: z.string().min(1),
   gitlab_job_name: z.string().optional(),
   pipeline_schedule_id: z.number().int().positive().optional(),
+  category: z.string().optional(),
+  gitlab_project_name: z.string().optional(),
 }).superRefine((data, ctx) => {
   if (data.type === 'scheduled_pipeline' && !data.pipeline_schedule_id) {
     ctx.addIssue({
@@ -39,6 +41,8 @@ const updateActionSchema = z.object({
   gitlab_job_name: z.string().optional(),
   pipeline_schedule_id: z.number().int().positive().optional(),
   is_active: z.number().int().min(0).max(1).optional(),
+  category: z.string().optional(),
+  gitlab_project_name: z.string().optional(),
 });
 
 interface GitLabPipeline {
@@ -99,6 +103,8 @@ export async function actionAdminRoutes(
         gitlab_ref: data.gitlab_ref,
         gitlab_job_name: data.gitlab_job_name,
         pipeline_schedule_id: data.pipeline_schedule_id,
+        category: data.category,
+        gitlab_project_name: data.gitlab_project_name,
       })
       .returning()
       .all();

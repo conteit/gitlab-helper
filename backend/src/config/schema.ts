@@ -21,6 +21,7 @@ export const appConfigSchema = z.object({
   gitlab: z
     .object({
       base_url: z.string().url('gitlab.base_url must be a valid URL'),
+      polling_interval_seconds: z.number().min(10).default(30),
     })
     .optional(),
   admin: z.object({
