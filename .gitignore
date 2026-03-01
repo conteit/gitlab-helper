@@ -22,6 +22,13 @@ dist/
 
 # SQLite
 *.db
+*.db-shm
+*.db-wal
+data/
+
+# Docker secrets (never commit real secrets)
+secrets/
+!secrets/.gitkeep
 
 # Docker volume data
 audit-data/

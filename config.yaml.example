@@ -1,0 +1,23 @@
+# config.yaml.example — Bootstrap configuration
+# Copy this file to config.yaml and customize for your environment.
+# Sensitive values (GitLab token) go in ./secrets/gitlab_token, NOT here.
+# Mount config.yaml into the container as a Docker volume (not baked into image).
+
+app:
+  base_url: "http://localhost:3000"
+  log_level: "info"   # trace | debug | info | warn | error | fatal
+
+admin:
+  username: "admin"
+  # Initial password is set on first run and must be changed on next login.
+
+ldap:
+  enabled: false
+  url: "ldap://your-ldap-server:389"
+  bind_dn: "cn=reader,dc=example,dc=com"
+  bind_password: ""         # Can be set here or via a Docker secret
+  search_base: "dc=example,dc=com"
+  search_filter: "(uid={{username}})"
+
+self_registration:
+  enabled: true
