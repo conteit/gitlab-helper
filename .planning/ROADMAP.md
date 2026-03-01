@@ -81,11 +81,11 @@ Plans:
   3. The trigger button on a card is disabled while the action is in-flight, and the card shows who last triggered it and when
   4. The dashboard is usable on a phone: cards have large tap targets, layout adapts to small screens, and actions are grouped by project in collapsible sections
   5. The app can be installed as a PWA on mobile and desktop; the service worker caches only static assets and never caches API responses
-**Plans:** 2/4 plans executed
+**Plans:** 3/4 plans executed
 Plans:
 - [x] 04-01-PLAN.md — Backend: DB migration, pipeline poller, SSE endpoint, nginx SSE config
-- [ ] 04-02-PLAN.md — Frontend dashboard: ActionCard, grouping, density, controls, SSE hook
-- [ ] 04-03-PLAN.md — PWA: vite-plugin-pwa, offline page, icons, deferred install prompt
+- [x] 04-02-PLAN.md — Frontend dashboard: ActionCard, grouping, density, controls, SSE hook
+- [x] 04-03-PLAN.md — PWA: vite-plugin-pwa, offline page, icons, deferred install prompt
 - [ ] 04-04-PLAN.md — Integration verification checkpoint (human-verify full Phase 4)
 
 ## Progress
@@ -98,4 +98,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | 1. Foundation | 3/3 | Complete   | 2026-03-01 |
 | 2. Auth and User Lifecycle | 5/5 | Complete   | 2026-03-01 |
 | 3. Pipeline Proxy and Admin | 6/6 | Complete   | 2026-03-01 |
-| 4. Dashboard and Real-Time | 2/4 | In Progress|  |
+| 4. Dashboard and Real-Time | 3/4 | In Progress|  |

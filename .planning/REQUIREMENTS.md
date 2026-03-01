@@ -33,7 +33,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **DASH-03**: Real-time status updates via SSE (per-user, permission-filtered)
 - [x] **DASH-04**: Actions grouped by project/category with collapsible sections
 - [x] **DASH-05**: Mobile-responsive card layout with large tap targets
-- [ ] **DASH-06**: PWA with manifest.json and service worker for installability
+- [x] **DASH-06**: PWA with manifest.json and service worker for installability
 
 ### Admin
 
@@ -115,7 +115,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DASH-03 | Phase 4 | Complete |
 | DASH-04 | Phase 4 | Complete |
 | DASH-05 | Phase 4 | Complete |
-| DASH-06 | Phase 4 | Pending |
+| DASH-06 | Phase 4 | Complete |
 
 **Coverage:**
 - v1 requirements: 27 total
