@@ -1,6 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import fastifySSE from '@fastify/sse';
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, sql, isNull } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { actions, userActionPermissions, auditLog } from '../db/schema.js';
 import { GitLabClient, GitLabApiError } from '../gitlab/client.js';
@@ -26,15 +25,54 @@ export async function actionRoutes(
 ): Promise<void> {
   const { gitLabClient } = opts;
 
-  // Register SSE plugin scoped to this plugin (consistent with Fastify scoped plugin pattern)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await fastify.register(fastifySSE as any);
+  // Backfill gitlab_project_name for actions created before Phase 4.
+  // Runs once on first request, resolves project names from GitLab API and caches in DB.
+  let projectNameBackfillDone = false;
+  async function backfillProjectNames(): Promise<void> {
+    if (projectNameBackfillDone || !gitLabClient) return;
+    projectNameBackfillDone = true;
+
+    const missing = db.select({ id: actions.id, gitlab_project_id: actions.gitlab_project_id })
+      .from(actions)
+      .where(isNull(actions.gitlab_project_name))
+      .all();
+
+    if (missing.length === 0) return;
+
+    // Deduplicate project IDs
+    const projectIds = [...new Set(missing.map((a) => a.gitlab_project_id))];
+    const nameMap = new Map<number, string>();
+
+    for (const pid of projectIds) {
+      try {
+        const project = await gitLabClient.get<{ name_with_namespace?: string; path_with_namespace?: string }>(
+          `/projects/${pid}`
+        );
+        nameMap.set(pid, project.name_with_namespace ?? project.path_with_namespace ?? `Project ${pid}`);
+      } catch {
+        nameMap.set(pid, `Project ${pid}`);
+      }
+    }
+
+    for (const action of missing) {
+      const name = nameMap.get(action.gitlab_project_id);
+      if (name) {
+        db.update(actions)
+          .set({ gitlab_project_name: name })
+          .where(eq(actions.id, action.id))
+          .run();
+      }
+    }
+
+    console.log(`[actions] Backfilled gitlab_project_name for ${missing.length} action(s)`);
+  }
 
   // All action routes require auth (but not admin)
   fastify.addHook('preHandler', requireAuth);
 
   // GET /api/actions — List actions the current user has permission to trigger
   fastify.get('/', async (request, reply) => {
+    await backfillProjectNames();
     const userId = request.session.user_id;
 
     const permitted = db
@@ -72,25 +110,46 @@ export async function actionRoutes(
   });
 
   // GET /api/actions/stream — SSE endpoint for real-time status updates
-  fastify.get('/stream', { sse: true }, async (request, reply) => {
+  // Uses raw Node.js response (reply.hijack) to avoid Fastify response handling
+  // interfering with the long-lived stream.
+  fastify.get('/stream', async (request, reply) => {
     const userId = request.session.user_id;
+    const raw = reply.raw;
 
-    // Create a sender function for this connection
+    // Take over the response — Fastify won't touch it after this
+    reply.hijack();
+
+    // Send SSE headers immediately so the browser's EventSource fires onopen
+    raw.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+    raw.write(':ok\n\n');
+
+    // Heartbeat every 30s to keep proxies/load balancers from closing idle connections
+    const heartbeat = setInterval(() => {
+      if (!raw.destroyed) {
+        raw.write(':heartbeat\n\n');
+      }
+    }, 30_000);
+
+    // Sender function for the SSE client registry
     const sender = (data: string): void => {
-      if (!reply.sse.isConnected) return;
-      reply.sse.send({ data }).catch(() => {
-        // Connection closed — sender will be removed on close
-      });
+      if (raw.destroyed) return;
+      raw.write(`data: ${data}\n\n`);
     };
 
-    // Register sender in the sseClients registry
+    // Register in the global sseClients map
     if (!sseClients.has(userId)) {
       sseClients.set(userId, new Set());
     }
     sseClients.get(userId)!.add(sender);
 
     // Clean up on disconnect
-    reply.sse.onClose(() => {
+    raw.on('close', () => {
+      clearInterval(heartbeat);
       const userSenders = sseClients.get(userId);
       if (userSenders) {
         userSenders.delete(sender);
@@ -99,9 +158,6 @@ export async function actionRoutes(
         }
       }
     });
-
-    // Keep the connection open (handler returns but connection stays alive)
-    reply.sse.keepAlive();
   });
 
   // POST /api/actions/:id/trigger — The core value endpoint

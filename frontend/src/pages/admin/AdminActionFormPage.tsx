@@ -33,6 +33,8 @@ interface ActionFormData {
   pipeline_schedule_id: number | null
   gitlab_job_name: string
   gitlab_ref: string
+  category: string
+  gitlab_project_name: string
 }
 
 interface SavedAction extends ActionFormData {
@@ -247,6 +249,8 @@ export function AdminActionFormPage() {
     pipeline_schedule_id: null,
     gitlab_job_name: '',
     gitlab_ref: 'main',
+    category: '',
+    gitlab_project_name: '',
   })
   const [projectLabel, setProjectLabel] = useState('')
   const [schedules, setSchedules] = useState<GitLabSchedule[]>([])
@@ -282,8 +286,10 @@ export function AdminActionFormPage() {
           pipeline_schedule_id: data.pipeline_schedule_id,
           gitlab_job_name: data.gitlab_job_name ?? '',
           gitlab_ref: data.gitlab_ref ?? 'main',
+          category: data.category ?? '',
+          gitlab_project_name: data.gitlab_project_name ?? '',
         })
-        setProjectLabel(`Project ID: ${data.gitlab_project_id}`)
+        setProjectLabel(data.gitlab_project_name || `Project ID: ${data.gitlab_project_id}`)
       })
       .catch((err: unknown) => {
         setSaveError(err instanceof Error ? err.message : 'Failed to load action')
@@ -346,6 +352,7 @@ export function AdminActionFormPage() {
     setForm((prev) => ({
       ...prev,
       gitlab_project_id: projectId || null,
+      gitlab_project_name: label || '',
       pipeline_schedule_id: null,
       gitlab_job_name: '',
     }))
@@ -379,6 +386,8 @@ export function AdminActionFormPage() {
         type: form.type,
         gitlab_project_id: form.gitlab_project_id,
         gitlab_ref: form.gitlab_ref,
+        category: form.category.trim() || undefined,
+        gitlab_project_name: form.gitlab_project_name.trim() || undefined,
       }
       if (form.type === 'scheduled_pipeline') {
         body.pipeline_schedule_id = form.pipeline_schedule_id
@@ -487,6 +496,22 @@ export function AdminActionFormPage() {
             rows={2}
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
           />
+        </div>
+
+        {/* Category */}
+        <div className="space-y-1">
+          <label htmlFor="category" className="block text-sm font-medium text-foreground">
+            Category
+          </label>
+          <input
+            id="category"
+            type="text"
+            value={form.category}
+            onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
+            placeholder="e.g., Deployments, CI/CD, Infrastructure"
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          />
+          <p className="text-xs text-muted-foreground">Used to group actions on the dashboard.</p>
         </div>
 
         {/* Action Type */}

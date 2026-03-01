@@ -73,7 +73,29 @@
     </div>
     <h1>You're offline</h1>
     <p>Check your internet connection and try again.</p>
-    <button onclick="window.location.reload()">Try again</button>
+    <button id="retry">Try again</button>
+    <script>
+      document.getElementById('retry').addEventListener('click', async function () {
+        try {
+          // Bypass service worker cache to check if server is actually reachable
+          const res = await fetch('/', { cache: 'no-store' });
+          if (res.ok) {
+            // Server is back — unregister stale SW and do a hard reload
+            if ('serviceWorker' in navigator) {
+              const regs = await navigator.serviceWorker.getRegistrations();
+              await Promise.all(regs.map(r => r.unregister()));
+            }
+            window.location.replace('/');
+            return;
+          }
+        } catch {
+          // Still offline
+        }
+        // Visual feedback that we tried but are still offline
+        this.textContent = 'Still offline — try again';
+        setTimeout(() => { this.textContent = 'Try again'; }, 2000);
+      });
+    </script>
   </div>
 </body>
 </html>

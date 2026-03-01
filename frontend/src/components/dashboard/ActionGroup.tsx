@@ -28,18 +28,11 @@ function saveGroupState(state: Record<string, boolean>): void {
 }
 
 export function ActionGroup({ groupId, groupName, children, actionCount }: ActionGroupProps) {
-  // Groups with a single action are flattened — per locked decision
-  if (actionCount <= 1) {
-    return <>{children}</>
-  }
-
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   const [expanded, setExpanded] = useState<boolean>(() => {
     const state = loadGroupState()
     return state[groupId] !== undefined ? state[groupId] : true // default: expanded
   })
 
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   useEffect(() => {
     const state = loadGroupState()
     state[groupId] = expanded

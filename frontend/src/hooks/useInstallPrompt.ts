@@ -1,26 +1,53 @@
-// Module-level deferred install prompt (BeforeInstallPromptEvent is not in standard TS lib)
+import { useState, useEffect, useCallback } from 'react'
+
+// Module-level deferred prompt — captured before any component mounts
 let deferredPrompt: Event | null = null
+const listeners: Array<() => void> = []
 
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault()
   deferredPrompt = e
+  listeners.forEach((fn) => fn())
 })
 
-/**
- * Imperatively show the install prompt if available.
- * Can only be shown once per session — clears deferredPrompt after calling.
- */
-export function maybeShowInstallPrompt(): void {
-  if (deferredPrompt !== null) {
-    ;(deferredPrompt as any).prompt()
-    deferredPrompt = null
-  }
-}
+const DISMISSED_KEY = 'pwa-install-dismissed'
 
 /**
- * React hook that returns whether the app install prompt is available.
- * Use maybeShowInstallPrompt() to actually trigger the prompt imperatively.
+ * React hook for PWA install banner.
+ * Returns whether to show the banner, plus install/dismiss handlers.
+ * Once dismissed, the banner won't show again for this browser.
  */
-export function useInstallPrompt(): { canInstall: boolean } {
-  return { canInstall: deferredPrompt !== null }
+export function useInstallPrompt(): {
+  showBanner: boolean
+  install: () => void
+  dismiss: () => void
+} {
+  const [available, setAvailable] = useState(deferredPrompt !== null)
+  const [dismissed, setDismissed] = useState(() => {
+    try { return localStorage.getItem(DISMISSED_KEY) === '1' } catch { return false }
+  })
+
+  useEffect(() => {
+    const update = () => setAvailable(deferredPrompt !== null)
+    listeners.push(update)
+    return () => {
+      const idx = listeners.indexOf(update)
+      if (idx >= 0) listeners.splice(idx, 1)
+    }
+  }, [])
+
+  const install = useCallback(() => {
+    if (deferredPrompt) {
+      ;(deferredPrompt as any).prompt()
+      deferredPrompt = null
+      setAvailable(false)
+    }
+  }, [])
+
+  const dismiss = useCallback(() => {
+    setDismissed(true)
+    try { localStorage.setItem(DISMISSED_KEY, '1') } catch { /* ok */ }
+  }, [])
+
+  return { showBanner: available && !dismissed, install, dismiss }
 }

@@ -17,8 +17,9 @@ interface StatusUpdateEvent {
  */
 export function useActionStream(
   onUpdate: (actionId: number, status: string, updatedAt: string) => void,
-): { connected: boolean } {
+): { connected: boolean; hasConnected: boolean } {
   const [connected, setConnected] = useState(false)
+  const [hasConnected, setHasConnected] = useState(false)
 
   // Keep onUpdate current via ref so the EventSource message handler never goes stale
   const onUpdateRef = useRef(onUpdate)
@@ -30,6 +31,7 @@ export function useActionStream(
     const eventSource = new EventSource('/api/actions/stream')
 
     eventSource.onopen = () => {
+      setHasConnected(true)
       setConnected(true)
     }
 
@@ -52,5 +54,5 @@ export function useActionStream(
     }
   }, []) // One EventSource per mount — onUpdate captured via ref
 
-  return { connected }
+  return { connected, hasConnected }
 }

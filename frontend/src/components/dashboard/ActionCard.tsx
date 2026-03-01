@@ -1,5 +1,5 @@
 import { ExternalLink, Play } from 'lucide-react'
-import { relativeTime } from '../../lib/relative-time'
+import { useRelativeTime } from '../../hooks/useRelativeTime'
 
 export interface DashboardAction {
   id: number
@@ -50,6 +50,8 @@ function statusBarClass(status: string | null): string {
 }
 
 export function ActionCard({ action, compact, onTrigger, isTriggering, justFailed }: ActionCardProps) {
+  const triggeredAgo = useRelativeTime(action.last_triggered_at)
+
   const animationClass = isTriggering
     ? 'animate-[card-pulse_2s_ease-in-out_infinite]'
     : justFailed
@@ -111,8 +113,8 @@ export function ActionCard({ action, compact, onTrigger, isTriggering, justFaile
 
         {/* Last triggered */}
         <p className="text-xs text-muted-foreground mt-auto">
-          {action.last_triggered_at
-            ? `Triggered ${relativeTime(action.last_triggered_at)}`
+          {triggeredAgo
+            ? `Triggered ${triggeredAgo}`
             : 'Never triggered'}
         </p>
       </div>

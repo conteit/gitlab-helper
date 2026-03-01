@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Inbox } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Inbox, X } from 'lucide-react'
 import { ActionCard, type DashboardAction } from '../components/dashboard/ActionCard'
 import { ActionGroup } from '../components/dashboard/ActionGroup'
 import { ConnectionBanner } from '../components/dashboard/ConnectionBanner'
@@ -10,7 +10,7 @@ import {
   type SortMode,
 } from '../components/dashboard/DashboardControls'
 import { useActionStream } from '../hooks/useActionStream'
-import { maybeShowInstallPrompt } from '../hooks/useInstallPrompt'
+import { useInstallPrompt } from '../hooks/useInstallPrompt'
 
 function sortActions(actions: DashboardAction[], sortBy: SortMode): DashboardAction[] {
   const statusOrder: Record<string, number> = {
@@ -64,13 +64,30 @@ function groupActions(
     map.set(key, group)
   }
 
-  return Array.from(map.entries())
+  // Merge single-item groups into "Other"
+  const multiGroups: Array<[string, DashboardAction[]]> = []
+  const otherItems: DashboardAction[] = []
+  for (const [name, items] of map) {
+    if (items.length === 1) {
+      otherItems.push(...items)
+    } else {
+      multiGroups.push([name, items])
+    }
+  }
+
+  const result = multiGroups
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([name, items]) => ({
       groupId: `${groupBy}-${name}`,
       groupName: name,
       items,
     }))
+
+  if (otherItems.length > 0) {
+    result.push({ groupId: `${groupBy}-_other`, groupName: 'Other', items: otherItems })
+  }
+
+  return result
 }
 
 export function DashboardPage() {
@@ -78,7 +95,7 @@ export function DashboardPage() {
 
   const [actions, setActions] = useState<DashboardAction[]>([])
   const [loading, setLoading] = useState(true)
-  const hasTriggeredRef = useRef(false)
+  const { showBanner: showInstallBanner, install: installPwa, dismiss: dismissInstallBanner } = useInstallPrompt()
   const [triggeringIds, setTriggeringIds] = useState<Set<number>>(new Set())
   const [justFailedIds, setJustFailedIds] = useState<Map<number, ReturnType<typeof setTimeout>>>(new Map())
   const [groupBy, setGroupBy] = useState<GroupMode>(prefs.groupBy)
@@ -102,9 +119,12 @@ export function DashboardPage() {
   // SSE status update handler — stabilized with useCallback so useActionStream doesn't re-subscribe
   const handleStatusUpdate = useCallback((actionId: number, status: string, updatedAt: string) => {
     setActions((prev) =>
-      prev.map((a) =>
-        a.id === actionId ? { ...a, last_status: status, updated_at: updatedAt } : a,
-      ),
+      prev.map((a) => {
+        if (a.id !== actionId) return a
+        const update: Partial<typeof a> = { last_status: status, updated_at: updatedAt }
+        if (status === 'triggered') update.last_triggered_at = updatedAt
+        return { ...a, ...update }
+      }),
     )
 
     if (status === 'failed' || status === 'canceled') {
@@ -127,7 +147,7 @@ export function DashboardPage() {
     }
   }, [])
 
-  const { connected } = useActionStream(handleStatusUpdate)
+  const { connected, hasConnected } = useActionStream(handleStatusUpdate)
 
   // Trigger handler
   async function handleTrigger(actionId: number) {
@@ -140,11 +160,6 @@ export function DashboardPage() {
             a.id === actionId ? { ...a, last_status: 'triggered' } : a,
           ),
         )
-        if (!hasTriggeredRef.current) {
-          hasTriggeredRef.current = true
-          // Small delay so the user sees trigger feedback first
-          setTimeout(() => maybeShowInstallPrompt(), 2000)
-        }
       } else {
         console.error(`Trigger failed for action ${actionId}: HTTP ${res.status}`)
       }
@@ -188,7 +203,31 @@ export function DashboardPage() {
   return (
     <div className="space-y-4">
       {/* SSE connection banner */}
-      <ConnectionBanner connected={connected} />
+      {hasConnected && <ConnectionBanner connected={connected} />}
+
+      {/* PWA install banner */}
+      {showInstallBanner && (
+        <div className="flex items-center justify-between gap-3 rounded-md border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm text-blue-800">
+          <span>Install GitLab Helper for quick access from your home screen.</span>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={installPwa}
+              className="rounded-md bg-blue-600 px-3 py-1 text-xs font-medium text-white hover:bg-blue-700 transition-colors"
+            >
+              Install
+            </button>
+            <button
+              type="button"
+              onClick={dismissInstallBanner}
+              className="text-blue-400 hover:text-blue-600 transition-colors"
+              aria-label="Dismiss"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Controls bar */}
       <DashboardControls
