@@ -96,6 +96,9 @@ export async function authRoutes(
       .get();
 
     if (localUser && localUser.auth_source === 'local') {
+      if (!localUser.is_active) {
+        return reply.status(401).send({ error: 'Invalid username or password' });
+      }
       const valid = await authService.verifyPassword(localUser.password_hash, password);
       if (valid) {
         authenticatedUser = localUser;
@@ -142,6 +145,11 @@ export async function authRoutes(
               detail: JSON.stringify({ username: ldapUsername }),
             }).run();
           }
+        }
+
+        // Reject login if the local account for this LDAP user is deactivated
+        if (ldapUser && !ldapUser.is_active) {
+          return reply.status(401).send({ error: 'Invalid username or password' });
         }
 
         authenticatedUser = ldapUser ?? null;

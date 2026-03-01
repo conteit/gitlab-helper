@@ -92,6 +92,7 @@ export async function buildServer(
     prefix: '/api/admin',
     gitLabClient,
     protectedAdminUsername: config?.admin.username,
+    sessionStore,
   });
 
   // Register user-facing action routes (prefix /api/actions) — guarded by requireAuth inside plugin

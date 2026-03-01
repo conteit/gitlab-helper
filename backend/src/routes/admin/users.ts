@@ -2,7 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import { eq, asc, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../../db/index.js';
-import { users, userActionPermissions, auditLog, sessions } from '../../db/schema.js';
+import { users, userActionPermissions, auditLog } from '../../db/schema.js';
+import type { SqliteSessionStore } from '../../auth/session-store.js';
 
 const patchUserSchema = z.object({
   is_admin: z.boolean().optional(),
@@ -11,9 +12,10 @@ const patchUserSchema = z.object({
 
 export async function userAdminRoutes(
   fastify: FastifyInstance,
-  opts: { protectedAdminUsername: string | undefined }
+  opts: { protectedAdminUsername: string | undefined; sessionStore: SqliteSessionStore }
 ): Promise<void> {
   const protectedUsername = opts.protectedAdminUsername;
+  const { sessionStore } = opts;
 
   /**
    * GET /api/admin/users — List all users with permission count
@@ -163,7 +165,7 @@ export async function userAdminRoutes(
 
     // When deactivating, invalidate all active sessions for that user
     if (is_active === false) {
-      await db.delete(sessions).where(eq(sessions.user_id, userId));
+      sessionStore.destroyByUserId(userId);
     }
 
     // Audit log

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { requireAdmin } from '../../middleware/require-admin.js';
 import { GitLabClient } from '../../gitlab/client.js';
+import type { SqliteSessionStore } from '../../auth/session-store.js';
 import { actionAdminRoutes } from './actions.js';
 import { gitlabProxyRoutes } from './gitlab-proxy.js';
 import { userAdminRoutes } from './users.js';
@@ -9,7 +10,7 @@ import { auditLogRoutes } from './audit-log.js';
 
 export async function adminRoutes(
   fastify: FastifyInstance,
-  opts: { gitLabClient: GitLabClient | undefined; protectedAdminUsername: string | undefined }
+  opts: { gitLabClient: GitLabClient | undefined; protectedAdminUsername: string | undefined; sessionStore: SqliteSessionStore }
 ): Promise<void> {
   // All sub-routes automatically require admin via plugin-level hook
   fastify.addHook('preHandler', requireAdmin);
@@ -32,6 +33,7 @@ export async function adminRoutes(
   await fastify.register(userAdminRoutes, {
     prefix: '/users',
     protectedAdminUsername: opts.protectedAdminUsername,
+    sessionStore: opts.sessionStore,
   });
 
   // Permission management routes at /api/admin/permissions
