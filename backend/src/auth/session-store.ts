@@ -1,15 +1,19 @@
-import type { Database } from 'better-sqlite3';
+import type { Database, Statement } from 'better-sqlite3';
 import { EventEmitter } from 'events';
 
-type SessionData = Record<string, unknown>;
+// Use the same callback types as @fastify/session expects
 type Callback = (err?: Error) => void;
+// The session parameter type is intentionally loose for JSON serialization compatibility
+// @fastify/session will validate the actual session structure
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type SessionData = any;
 type GetCallback = (err: Error | null, session: SessionData | null) => void;
 
 export class SqliteSessionStore extends EventEmitter {
-  private set_stmt: ReturnType<Database['prepare']>;
-  private get_stmt: ReturnType<Database['prepare']>;
-  private destroy_stmt: ReturnType<Database['prepare']>;
-  private destroy_by_user_stmt: ReturnType<Database['prepare']>;
+  private set_stmt: Statement;
+  private get_stmt: Statement;
+  private destroy_stmt: Statement;
+  private destroy_by_user_stmt: Statement;
 
   constructor(db: Database) {
     super();
@@ -32,12 +36,14 @@ export class SqliteSessionStore extends EventEmitter {
 
   set(sid: string, session: SessionData, callback: Callback): void {
     try {
-      const cookieExpires = (session.cookie as { _expires?: Date } | undefined)?._expires;
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+      const cookieExpires = session?.cookie?._expires as Date | undefined;
       const expires = cookieExpires instanceof Date
         ? cookieExpires.toISOString()
         : new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
 
-      const userId = (session as { user_id?: number | null }).user_id ?? null;
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+      const userId = (session?.user_id as number | null) ?? null;
       this.set_stmt.run(sid, userId, expires, JSON.stringify(session));
       callback();
     } catch (err) {
