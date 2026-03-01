@@ -66,7 +66,7 @@ Plans:
 Plans:
 - [x] 03-01-PLAN.md — Backend foundation (migration, config, GitLab client, requireAdmin middleware)
 - [ ] 03-02-PLAN.md — Backend action CRUD, GitLab discovery proxy, and trigger proxy
-- [ ] 03-03-PLAN.md — Backend admin users, permissions, and audit log routes
+- [x] 03-03-PLAN.md — Backend admin users, permissions, and audit log routes
 - [ ] 03-04-PLAN.md — Frontend admin layout, routing, and action management pages
 - [ ] 03-05-PLAN.md — Frontend admin users page, audit log page with infinite scroll
 - [ ] 03-06-PLAN.md — Integration verification checkpoint (human-verify full Phase 3)
@@ -92,5 +92,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Foundation | 3/3 | Complete   | 2026-03-01 |
 | 2. Auth and User Lifecycle | 5/5 | Complete   | 2026-03-01 |
-| 3. Pipeline Proxy and Admin | 1/6 | In progress | - |
+| 3. Pipeline Proxy and Admin | 2/6 | In progress | - |
 | 4. Dashboard and Real-Time | 0/TBD | Not started | - |

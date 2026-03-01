@@ -39,10 +39,10 @@ Requirements for initial release. Each maps to roadmap phases.
 
 - [ ] **ADMN-01**: Admin can create, edit, and delete action configurations
 - [ ] **ADMN-02**: Admin can set custom display name and description for each action
-- [ ] **ADMN-03**: Admin can list users and manage their accounts
-- [ ] **ADMN-04**: Admin can assign and revoke per-action permissions for users
-- [ ] **ADMN-05**: Admin can view paginated audit log with filters (user, date, action)
-- [ ] **ADMN-06**: Admin can grant or revoke admin role for any user
+- [x] **ADMN-03**: Admin can list users and manage their accounts
+- [x] **ADMN-04**: Admin can assign and revoke per-action permissions for users
+- [x] **ADMN-05**: Admin can view paginated audit log with filters (user, date, action)
+- [x] **ADMN-06**: Admin can grant or revoke admin role for any user
 
 ### Infrastructure
 
@@ -106,10 +106,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PIPE-05 | Phase 3 | Pending |
 | ADMN-01 | Phase 3 | Pending |
 | ADMN-02 | Phase 3 | Pending |
-| ADMN-03 | Phase 3 | Pending |
-| ADMN-04 | Phase 3 | Pending |
-| ADMN-05 | Phase 3 | Pending |
-| ADMN-06 | Phase 3 | Pending |
+| ADMN-03 | Phase 3 | Complete |
+| ADMN-04 | Phase 3 | Complete |
+| ADMN-05 | Phase 3 | Complete |
+| ADMN-06 | Phase 3 | Complete |
 | DASH-01 | Phase 4 | Pending |
 | DASH-02 | Phase 4 | Pending |
 | DASH-03 | Phase 4 | Pending |

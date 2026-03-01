@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: in-progress
-last_updated: "2026-03-01T16:03:30Z"
+status: unknown
+last_updated: "2026-03-01T16:09:49.535Z"
 progress:
-  total_phases: 4
+  total_phases: 3
   completed_phases: 2
-  total_plans: 12
-  completed_plans: 9
+  total_plans: 14
+  completed_plans: 11
 ---
 
 # Project State
@@ -18,14 +18,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-01)
 
 **Core value:** Developers can safely trigger specific GitLab pipeline actions without needing elevated GitLab permissions, with full audit trail and access control.
-**Current focus:** Phase 3 in progress (Pipeline Actions) — Plan 01 complete
+**Current focus:** Phase 3 in progress (Pipeline Actions) — Plans 01 and 03 complete
 
 ## Current Position
 
 Phase: 3 of 4 (Pipeline Proxy & Admin) — IN PROGRESS
-Plan: 1 of 4 completed in phase 3 (9 total plans done)
-Status: Phase 3 Plan 1 complete — Backend foundation: migration, GitLab client, requireAdmin middleware.
-Last activity: 2026-03-01 — Completed 03-01. Schema migration 0004_phase3.sql, GitLabClient (native fetch, PRIVATE-TOKEN injection), requireAdmin middleware (3 tests pass), optional gitlab config section.
+Plan: 3 of 6 completed in phase 3 (10 total plans done)
+Status: Phase 3 Plan 03 complete — Admin user management, permission grant/revoke, and audit log routes.
+Last activity: 2026-03-01 — Completed 03-03. User management routes (list/get/patch), permission routes (per-user/per-action/grant/revoke/bulk), audit log route with cursor pagination and filters.
 
 Progress: [█████████░] 90%
 
@@ -42,7 +42,7 @@ Progress: [█████████░] 90%
 |-------|-------|-------|----------|
 | 01-foundation | 3 | 18 min | 6 min |
 | 02-auth-and-user-lifecycle | 5 | 33 min | 7 min |
-| 03-pipeline-proxy-and-admin | 1 | 2 min | 2 min |
+| 03-pipeline-proxy-and-admin | 2 | 4 min | 2 min |
 
 **Recent Trend:**
 - Last 5 plans: 6 min
@@ -59,6 +59,8 @@ Progress: [█████████░] 90%
 | Phase 02-auth-and-user-lifecycle P04 | 7 | 2 tasks | 5 files |
 | Phase 02-auth-and-user-lifecycle P05 | 15 | 2 tasks | 2 files |
 | Phase 03-pipeline-proxy-and-admin P01 | 2 | 2 tasks | 7 files |
+| Phase 03-pipeline-proxy-and-admin P03 | 2 | 2 tasks | 3 files |
+| Phase 03-pipeline-proxy-and-admin P02 | 3 | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -96,6 +98,13 @@ Recent decisions affecting current work:
 - [Phase 03-01]: GitLabClient uses native fetch (Node 18+) — no additional HTTP library needed
 - [Phase 03-01]: requireAdmin composes requireAuth via reply.sent guard — single responsibility, no code duplication
 - [Phase 03-01]: gitlab config section is optional so dev setups without a GitLab instance don't need config changes
+- [Phase 03-03]: SQL subquery for permission_count in user list avoids GROUP BY complexity with drizzle's sql<number> tagged template
+- [Phase 03-03]: Cursor pagination on auditLog.id (integer) avoids timestamp collisions and is stable under concurrent inserts
+- [Phase 03-03]: Bulk permission operations use sequential per-row inserts/deletes — acceptable at admin-only volume
+- [Phase 03-02]: adminRoutes plugin applies requireAdmin as preHandler hook — all sub-routes auto-guarded without per-route decoration
+- [Phase 03-02]: Permission check (userActionPermissions query) happens BEFORE GitLab API call — prevents any info leakage on 403
+- [Phase 03-02]: Manual job trigger is multi-step: create pipeline, find job by name, play — 409 returned if job not yet visible (retry semantics)
+- [Phase 03-02]: gitLabClient passed as optional to buildServer — undefined when no gitlab config, routes registered but return 503
 
 ### Pending Todos
 
@@ -108,5 +117,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 03-01-PLAN.md — Backend foundation for Phase 3 complete. Migration, GitLab client, requireAdmin middleware all ready for plans 02-05.
+Stopped at: Completed 03-03-PLAN.md — Admin user management, permission grant/revoke, and audit log routes complete. Ready for plan 02 (adminRoutes plugin registration).
 Resume file: None
