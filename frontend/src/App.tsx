@@ -1,11 +1,17 @@
 import { createBrowserRouter, RouterProvider, Outlet } from 'react-router'
 import { AuthProvider } from './context/AuthContext'
 import { PrivateRoute } from './components/PrivateRoute'
+import { AdminRoute } from './components/AdminRoute'
 import { AppLayout } from './components/layout/AppLayout'
+import { AdminLayout } from './pages/admin/AdminLayout'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { ChangePasswordPage } from './pages/ChangePasswordPage'
+import { AdminActionsPage } from './pages/admin/AdminActionsPage'
+import { AdminActionFormPage } from './pages/admin/AdminActionFormPage'
+import { AdminUsersPage } from './pages/admin/AdminUsersPage'
+import { AdminAuditLogPage } from './pages/admin/AdminAuditLogPage'
 
 // Root layout: wraps all routes in AuthProvider (inside Router context so useNavigate works)
 function RootLayout() {
@@ -41,6 +47,36 @@ const router = createBrowserRouter([
               {
                 path: '/change-password',
                 element: <ChangePasswordPage />,
+              },
+              {
+                element: <AdminRoute />,
+                children: [
+                  {
+                    element: <AdminLayout />,
+                    children: [
+                      {
+                        path: '/admin',
+                        element: <AdminActionsPage />,
+                      },
+                      {
+                        path: '/admin/actions/new',
+                        element: <AdminActionFormPage />,
+                      },
+                      {
+                        path: '/admin/actions/:id/edit',
+                        element: <AdminActionFormPage />,
+                      },
+                      {
+                        path: '/admin/users',
+                        element: <AdminUsersPage />,
+                      },
+                      {
+                        path: '/admin/audit-log',
+                        element: <AdminAuditLogPage />,
+                      },
+                    ],
+                  },
+                ],
               },
             ],
           },

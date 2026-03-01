@@ -1,5 +1,5 @@
 import { Link, Outlet } from 'react-router'
-import { LogOut } from 'lucide-react'
+import { LogOut, Shield } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { UserMenu } from './UserMenu'
 
@@ -34,7 +34,18 @@ export function AppLayout() {
                 >
                   GitLab Helper
                 </Link>
-                <UserMenu />
+                <div className="flex items-center gap-3">
+                  {user?.is_admin && (
+                    <Link
+                      to="/admin"
+                      className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      <Shield className="h-4 w-4" aria-hidden="true" />
+                      Admin
+                    </Link>
+                  )}
+                  <UserMenu />
+                </div>
               </>
             )}
           </div>
