@@ -20,9 +20,9 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Pipeline Actions
 
-- [ ] **PIPE-01**: User can trigger a pre-configured scheduled pipeline via server-side proxy
-- [ ] **PIPE-02**: User can play a pre-configured manual job via server-side proxy
-- [ ] **PIPE-03**: Per-action permission check enforced server-side on every request
+- [x] **PIPE-01**: User can trigger a pre-configured scheduled pipeline via server-side proxy
+- [x] **PIPE-02**: User can play a pre-configured manual job via server-side proxy
+- [x] **PIPE-03**: Per-action permission check enforced server-side on every request
 - [ ] **PIPE-04**: Trigger button disabled while action is in-flight (duplicate prevention)
 - [ ] **PIPE-05**: Last triggered timestamp and triggered-by user shown on action card
 
@@ -37,8 +37,8 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Admin
 
-- [ ] **ADMN-01**: Admin can create, edit, and delete action configurations
-- [ ] **ADMN-02**: Admin can set custom display name and description for each action
+- [x] **ADMN-01**: Admin can create, edit, and delete action configurations
+- [x] **ADMN-02**: Admin can set custom display name and description for each action
 - [x] **ADMN-03**: Admin can list users and manage their accounts
 - [x] **ADMN-04**: Admin can assign and revoke per-action permissions for users
 - [x] **ADMN-05**: Admin can view paginated audit log with filters (user, date, action)
@@ -99,13 +99,13 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AUTH-06 | Phase 2 | Complete |
 | AUTH-07 | Phase 2 | Complete |
 | AUTH-08 | Phase 2 | Complete |
-| PIPE-01 | Phase 3 | Pending |
-| PIPE-02 | Phase 3 | Pending |
-| PIPE-03 | Phase 3 | Pending |
+| PIPE-01 | Phase 3 | Complete |
+| PIPE-02 | Phase 3 | Complete |
+| PIPE-03 | Phase 3 | Complete |
 | PIPE-04 | Phase 3 | Pending |
 | PIPE-05 | Phase 3 | Pending |
-| ADMN-01 | Phase 3 | Pending |
-| ADMN-02 | Phase 3 | Pending |
+| ADMN-01 | Phase 3 | Complete |
+| ADMN-02 | Phase 3 | Complete |
 | ADMN-03 | Phase 3 | Complete |
 | ADMN-04 | Phase 3 | Complete |
 | ADMN-05 | Phase 3 | Complete |
