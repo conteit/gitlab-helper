@@ -117,7 +117,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-None yet.
+1. **Admin users bypass action permissions** (api) — Admins should have implicit access to all actions without manual permission grants
 
 ### Blockers/Concerns
 
