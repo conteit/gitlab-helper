@@ -9,14 +9,14 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Authentication
 
-- [ ] **AUTH-01**: User can log in with username and password and maintain a server-side session
-- [ ] **AUTH-02**: User can log out from any page
-- [ ] **AUTH-03**: User can change their own password (local accounts only)
-- [ ] **AUTH-04**: Admin can reset any local user's password to a temporary one
-- [ ] **AUTH-05**: User is forced to change password on next login after admin reset
-- [ ] **AUTH-06**: User can log in via LDAP/AD credentials (auto-creates account on first login)
-- [ ] **AUTH-07**: New local user can self-register (feature can be disabled via config)
-- [ ] **AUTH-08**: Newly registered or LDAP-first-login users start with zero action permissions
+- [x] **AUTH-01**: User can log in with username and password and maintain a server-side session
+- [x] **AUTH-02**: User can log out from any page
+- [x] **AUTH-03**: User can change their own password (local accounts only)
+- [x] **AUTH-04**: Admin can reset any local user's password to a temporary one
+- [x] **AUTH-05**: User is forced to change password on next login after admin reset
+- [x] **AUTH-06**: User can log in via LDAP/AD credentials (auto-creates account on first login)
+- [x] **AUTH-07**: New local user can self-register (feature can be disabled via config)
+- [x] **AUTH-08**: Newly registered or LDAP-first-login users start with zero action permissions
 
 ### Pipeline Actions
 
@@ -91,14 +91,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 |-------------|-------|--------|
 | INFR-01 | Phase 1 | Complete |
 | INFR-02 | Phase 1 | Complete |
-| AUTH-01 | Phase 2 | Pending |
-| AUTH-02 | Phase 2 | Pending |
-| AUTH-03 | Phase 2 | Pending |
-| AUTH-04 | Phase 2 | Pending |
-| AUTH-05 | Phase 2 | Pending |
-| AUTH-06 | Phase 2 | Pending |
-| AUTH-07 | Phase 2 | Pending |
-| AUTH-08 | Phase 2 | Pending |
+| AUTH-01 | Phase 2 | Complete |
+| AUTH-02 | Phase 2 | Complete |
+| AUTH-03 | Phase 2 | Complete |
+| AUTH-04 | Phase 2 | Complete |
+| AUTH-05 | Phase 2 | Complete |
+| AUTH-06 | Phase 2 | Complete |
+| AUTH-07 | Phase 2 | Complete |
+| AUTH-08 | Phase 2 | Complete |
 | PIPE-01 | Phase 3 | Pending |
 | PIPE-02 | Phase 3 | Pending |
 | PIPE-03 | Phase 3 | Pending |

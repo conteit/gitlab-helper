@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: in_progress
-last_updated: "2026-03-01T11:20:00.000Z"
+status: unknown
+last_updated: "2026-03-01T11:27:55.801Z"
 progress:
-  total_phases: 4
+  total_phases: 2
   completed_phases: 1
-  total_plans: 11
-  completed_plans: 4
+  total_plans: 8
+  completed_plans: 5
 ---
 
 # Project State
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-01)
 
 **Core value:** Developers can safely trigger specific GitLab pipeline actions without needing elevated GitLab permissions, with full audit trail and access control.
-**Current focus:** Phase 2 — Auth & User Lifecycle (plan 1 of 4 complete)
+**Current focus:** Phase 2 — Auth & User Lifecycle (plan 2 of 4 complete)
 
 ## Current Position
 
 Phase: 2 of 4 (Auth & User Lifecycle) — IN PROGRESS
-Plan: 1 of 4 completed in phase 2 (4 total plans done)
-Status: Phase 2 Plan 1 complete — auth infrastructure (session store, auth service, middleware) built and tested
-Last activity: 2026-03-01 — Completed 02-01. Config schema extended, migration created, SqliteSessionStore, AuthService, requireAuth middleware all implemented with 32 tests.
+Plan: 2 of 4 completed in phase 2 (5 total plans done)
+Status: Phase 2 Plan 2 complete — auth routes, LDAP service, session wiring, admin bootstrap complete
+Last activity: 2026-03-01 — Completed 02-02. Auth routes (login/logout/register/change-password/reset-password/me), LdapService, admin bootstrap, @fastify/session wired.
 
-Progress: [████░░░░░░] 37%
+Progress: [█████░░░░░] 45%
 
 ## Performance Metrics
 
@@ -53,6 +53,7 @@ Progress: [████░░░░░░] 37%
 | Phase 01-foundation P03 | 9 | 1 task | 4 files |
 | Phase 01-foundation P03 | 15 | 2 tasks | 4 files |
 | Phase 02-auth P01 | 10 | 2 tasks | 13 files |
+| Phase 02-auth-and-user-lifecycle P02 | 5 | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -77,6 +78,9 @@ Recent decisions affecting current work:
 - [Phase 02-01]: Zod v4 .default({}) does not apply field-level defaults — must provide fully-specified default objects when using outer .default() on object schemas
 - [Phase 02-01]: SqliteSessionStore extends EventEmitter (required by @fastify/session store interface); custom store needed for bulk invalidation via user_id column
 - [Phase 02-01]: Fastify Session type extension declared in src/types/fastify-session.d.ts now; active once @fastify/session registered in Plan 02-02
+- [Phase 02-auth]: authRoutes receives services via Fastify plugin options — no global state or decorations needed at this scale
+- [Phase 02-auth]: buildServer() signature updated to accept (config, authService, ldapService, sessionStore) — all dependencies explicit
+- [Phase 02-auth]: Session type declaration co-located with @fastify/session registration in server.ts
 
 ### Pending Todos
 
@@ -84,11 +88,10 @@ None yet.
 
 ### Blockers/Concerns
 
-- [Phase 2]: Validate `ldapts` v8 connection pooling API against current docs before LDAP implementation
 - [Phase 4]: Verify Fastify v5 SSE streaming pattern (`reply.raw` vs Express-style `res.write()`) before SSE implementation
 
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 02-01-PLAN.md — Auth infrastructure (session store, auth service, requireAuth middleware) complete. 32 tests passing. Ready for Plan 02-02.
+Stopped at: Completed 02-02-PLAN.md — Auth routes, LDAP service, session wiring, admin bootstrap complete. 32 tests passing. Ready for Plan 02-03.
 Resume file: None
