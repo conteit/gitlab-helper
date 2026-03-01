@@ -105,13 +105,13 @@ function AuditLogRow({ item }: { item: AuditLogItem }) {
                   !expanded && 'line-clamp-1',
                 )}
               >
-                {parsedDetail
+                {parsedDetail != null
                   ? expanded
                     ? JSON.stringify(parsedDetail, null, 2)
                     : detailText.split('\n')[0]
                   : detailText}
               </p>
-              {(detailText.length > 80 || parsedDetail) && (
+              {(detailText.length > 80 || parsedDetail != null) && (
                 <button
                   onClick={() => setExpanded((v) => !v)}
                   className="mt-0.5 shrink-0 text-muted-foreground hover:text-foreground"
@@ -127,7 +127,7 @@ function AuditLogRow({ item }: { item: AuditLogItem }) {
             </div>
           )}
 
-          {expanded && parsedDetail && (
+          {expanded && parsedDetail != null && (
             <pre className="mt-1 overflow-x-auto rounded bg-muted px-3 py-2 text-xs text-foreground">
               {JSON.stringify(parsedDetail, null, 2)}
             </pre>
