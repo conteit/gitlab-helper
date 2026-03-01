@@ -91,7 +91,7 @@ async function main(): Promise<void> {
   // 4. Create service instances
   const authService = new AuthService();
   const ldapService = new LdapService(
-    config?.ldap ?? { enabled: false, username_attribute: 'sAMAccountName' },
+    config?.ldap ?? { enabled: false, username_attribute: 'sAMAccountName', display_name_attribute: 'cn' },
     authService
   );
   const sessionStore = new SqliteSessionStore(sqlite);

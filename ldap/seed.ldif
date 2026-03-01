@@ -1,0 +1,31 @@
+# Org unit for people
+dn: ou=people,dc=example,dc=com
+objectClass: organizationalUnit
+ou: people
+
+# Bind/reader account for LDAP searches
+dn: cn=reader,dc=example,dc=com
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: reader
+userPassword: reader_pass
+
+# Test user: John Doe
+dn: uid=jdoe,ou=people,dc=example,dc=com
+objectClass: inetOrgPerson
+uid: jdoe
+cn: John Doe
+sn: Doe
+givenName: John
+mail: jdoe@example.com
+userPassword: Test1234!pass
+
+# Test user: Jane Smith
+dn: uid=jsmith,ou=people,dc=example,dc=com
+objectClass: inetOrgPerson
+uid: jsmith
+cn: Jane Smith
+sn: Smith
+givenName: Jane
+mail: jsmith@example.com
+userPassword: Test1234!pass

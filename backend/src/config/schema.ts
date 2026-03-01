@@ -3,11 +3,12 @@ import { z } from 'zod';
 const ldapSchema = z.object({
   enabled: z.boolean().default(false),
   url: z.string().optional(),
-  bind_dn: z.string().optional(),
-  bind_password: z.string().optional(),
+  bind_dn: z.string().optional(),       // overridden by LDAP_BIND_DN env var
+  bind_password: z.string().optional(),  // overridden by LDAP_BIND_PASSWORD env var
   search_base: z.string().optional(),
   search_filter: z.string().optional(),
   username_attribute: z.string().default('sAMAccountName'),
+  display_name_attribute: z.string().default('cn'),
 });
 
 export const appConfigSchema = z.object({
@@ -20,7 +21,7 @@ export const appConfigSchema = z.object({
   admin: z.object({
     username: z.string().min(1, 'admin.username must not be empty'),
   }),
-  ldap: ldapSchema.default({ enabled: false, username_attribute: 'sAMAccountName' }),
+  ldap: ldapSchema.default({ enabled: false, username_attribute: 'sAMAccountName', display_name_attribute: 'cn' }),
   self_registration: z
     .object({
       enabled: z.boolean().default(true),

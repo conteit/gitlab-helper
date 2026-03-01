@@ -36,6 +36,7 @@ export class LdapService {
       search_base,
       search_filter,
       username_attribute,
+      display_name_attribute,
     } = this.config;
 
     // All fields are required when enabled
@@ -60,7 +61,7 @@ export class LdapService {
       const { searchEntries } = await client.search(search_base, {
         scope: 'sub',
         filter,
-        attributes: ['dn', username_attribute, 'cn', 'displayName'],
+        attributes: ['dn', username_attribute, display_name_attribute],
       });
 
       if (searchEntries.length === 0) return null;
@@ -73,7 +74,7 @@ export class LdapService {
 
       return {
         username: String(entry[username_attribute] ?? username),
-        displayName: String(entry['displayName'] ?? entry['cn'] ?? username),
+        displayName: String(entry[display_name_attribute] ?? username),
       };
     } catch {
       // Return null for all errors — invalid credentials, connection errors, etc.

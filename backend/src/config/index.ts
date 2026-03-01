@@ -49,7 +49,17 @@ export function loadConfig(configPath?: string): AppConfig {
     throw new Error(`Invalid config.yaml at ${usedPath}:\n${issues}`);
   }
 
-  return result.data;
+  const config = result.data;
+
+  // Override LDAP bind credentials from env vars (secrets should not live in config.yaml)
+  if (process.env.LDAP_BIND_DN) {
+    config.ldap.bind_dn = process.env.LDAP_BIND_DN;
+  }
+  if (process.env.LDAP_BIND_PASSWORD) {
+    config.ldap.bind_password = process.env.LDAP_BIND_PASSWORD;
+  }
+
+  return config;
 }
 
 /**
