@@ -1,22 +1,63 @@
-# GitLab Helper - Project State
+# Project State
 
-Last activity: 2026-02-28 - Completed quick task 1: Minimal dockerized webapp to trigger GitLab pipeline actions via super user impersonation
+## Project Reference
 
-### Current Phase
-Phase 1: Initial Setup (pending)
+See: .planning/PROJECT.md (updated 2026-03-01)
 
-### Quick Tasks Completed
+**Core value:** Developers can safely trigger specific GitLab pipeline actions without needing elevated GitLab permissions, with full audit trail and access control.
+**Current focus:** Phase 1 — Foundation
 
-| # | Description | Date | Commit | Directory |
-|---|-------------|------|--------|-----------|
-| 1 | Minimal dockerized webapp to trigger GitLab pipeline actions via super user impersonation | 2026-02-28 | b351cf7 | [1-minimal-dockerized-webapp-to-trigger-git](./quick/1-minimal-dockerized-webapp-to-trigger-git/) |
+## Current Position
 
-### Decisions Made
-- JWT stored in httpOnly cookies to prevent XSS token theft
-- SQLite chosen for audit log — minimal ops overhead, no separate DB service
-- Backend container not exposed externally — only reachable via nginx proxy on docker network
-- config.yaml tracked in git — contains bcrypt hashes (not plaintext), safe to commit
-- Wildcard "*" allowed_actions pattern enables simple admin designation
+Phase: 1 of 4 (Foundation)
+Plan: 0 of TBD in current phase
+Status: Ready to plan
+Last activity: 2026-03-01 — Roadmap created; 27 v1 requirements mapped across 4 phases
+
+Progress: [░░░░░░░░░░] 0%
+
+## Performance Metrics
+
+**Velocity:**
+- Total plans completed: 0
+- Average duration: —
+- Total execution time: —
+
+**By Phase:**
+
+| Phase | Plans | Total | Avg/Plan |
+|-------|-------|-------|----------|
+| - | - | - | - |
+
+**Recent Trend:**
+- Last 5 plans: —
+- Trend: —
+
+*Updated after each plan completion*
+
+## Accumulated Context
+
+### Decisions
+
+Decisions are logged in PROJECT.md Key Decisions table.
+Recent decisions affecting current work:
+
+- [Pre-Phase 1]: Use server-side sessions (not stateless JWTs) — required for instant session invalidation on password reset and permission revocation
+- [Pre-Phase 1]: GitLab API token isolated to PipelineService only — never exposed to client or other modules
+- [Pre-Phase 1]: SQLite WAL mode mandatory from database open — prevents SQLITE_BUSY under concurrent writes
+
+### Pending Todos
+
+None yet.
 
 ### Blockers/Concerns
-None
+
+- [Phase 2]: Verify `fastify-session-better-sqlite3-store` maintenance status before implementing; fallback is a custom ~50-line better-sqlite3 session store
+- [Phase 2]: Validate `ldapts` v8 connection pooling API against current docs before LDAP implementation
+- [Phase 4]: Verify Fastify v5 SSE streaming pattern (`reply.raw` vs Express-style `res.write()`) before SSE implementation
+
+## Session Continuity
+
+Last session: 2026-03-01
+Stopped at: Roadmap created and written to disk. Ready to begin planning Phase 1.
+Resume file: None
