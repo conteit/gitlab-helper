@@ -91,6 +91,7 @@ export async function buildServer(
   await fastify.register(adminRoutes, {
     prefix: '/api/admin',
     gitLabClient,
+    protectedAdminUsername: config?.admin.username,
   });
 
   // Register user-facing action routes (prefix /api/actions) — guarded by requireAuth inside plugin

@@ -23,7 +23,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **PIPE-01**: User can trigger a pre-configured scheduled pipeline via server-side proxy
 - [x] **PIPE-02**: User can play a pre-configured manual job via server-side proxy
 - [x] **PIPE-03**: Per-action permission check enforced server-side on every request
-- [ ] **PIPE-04**: Trigger button disabled while action is in-flight (duplicate prevention)
+- [x] **PIPE-04**: Trigger button disabled while action is in-flight (duplicate prevention)
 - [x] **PIPE-05**: Last triggered timestamp and triggered-by user shown on action card
 
 ### Dashboard
@@ -102,7 +102,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PIPE-01 | Phase 3 | Complete |
 | PIPE-02 | Phase 3 | Complete |
 | PIPE-03 | Phase 3 | Complete |
-| PIPE-04 | Phase 3 | Pending |
+| PIPE-04 | Phase 3 | Complete |
 | PIPE-05 | Phase 3 | Complete |
 | ADMN-01 | Phase 3 | Complete |
 | ADMN-02 | Phase 3 | Complete |

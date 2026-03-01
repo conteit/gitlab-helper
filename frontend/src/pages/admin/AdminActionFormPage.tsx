@@ -28,7 +28,7 @@ interface GitLabJob {
 interface ActionFormData {
   name: string
   description: string
-  type: 'schedule' | 'manual_job'
+  type: 'scheduled_pipeline' | 'manual_job'
   gitlab_project_id: number | null
   pipeline_schedule_id: number | null
   gitlab_job_name: string
@@ -242,7 +242,7 @@ export function AdminActionFormPage() {
   const [form, setForm] = useState<ActionFormData>({
     name: '',
     description: '',
-    type: 'schedule',
+    type: 'scheduled_pipeline',
     gitlab_project_id: null,
     pipeline_schedule_id: null,
     gitlab_job_name: '',
@@ -334,7 +334,7 @@ export function AdminActionFormPage() {
 
   useEffect(() => {
     if (!form.gitlab_project_id) return
-    if (form.type === 'schedule') {
+    if (form.type === 'scheduled_pipeline') {
       void fetchSchedules(form.gitlab_project_id)
     } else {
       void fetchJobs(form.gitlab_project_id)
@@ -357,7 +357,7 @@ export function AdminActionFormPage() {
     const errors: Record<string, string> = {}
     if (!form.name.trim()) errors.name = 'Name is required'
     if (!form.gitlab_project_id) errors.gitlab_project_id = 'GitLab project is required'
-    if (form.type === 'schedule' && !form.pipeline_schedule_id) {
+    if (form.type === 'scheduled_pipeline' && !form.pipeline_schedule_id) {
       errors.pipeline_schedule_id = 'Pipeline schedule is required'
     }
     if (form.type === 'manual_job' && !form.gitlab_job_name.trim()) {
@@ -373,14 +373,17 @@ export function AdminActionFormPage() {
     setIsSaving(true)
     setSaveError(null)
     try {
-      const body = {
+      const body: Record<string, unknown> = {
         name: form.name.trim(),
-        description: form.description.trim() || null,
+        description: form.description.trim() || undefined,
         type: form.type,
         gitlab_project_id: form.gitlab_project_id,
-        pipeline_schedule_id: form.type === 'schedule' ? form.pipeline_schedule_id : null,
-        gitlab_job_name: form.type === 'manual_job' ? form.gitlab_job_name : null,
-        gitlab_ref: form.type === 'manual_job' ? form.gitlab_ref : null,
+        gitlab_ref: form.gitlab_ref,
+      }
+      if (form.type === 'scheduled_pipeline') {
+        body.pipeline_schedule_id = form.pipeline_schedule_id
+      } else {
+        body.gitlab_job_name = form.gitlab_job_name
       }
 
       const res = await fetch(
@@ -410,7 +413,7 @@ export function AdminActionFormPage() {
     setIsTesting(true)
     setTestResult(null)
     try {
-      const res = await fetch(`/api/actions/${id}/trigger`, { method: 'POST' })
+      const res = await fetch(`/api/admin/actions/${id}/test`, { method: 'POST' })
       if (res.ok) {
         setTestResult({ ok: true, message: 'Test trigger successful — pipeline queued.' })
       } else {
@@ -495,7 +498,7 @@ export function AdminActionFormPage() {
             id="type"
             value={form.type}
             onChange={(e) => {
-              const t = e.target.value as 'schedule' | 'manual_job'
+              const t = e.target.value as 'scheduled_pipeline' | 'manual_job'
               setForm((p) => ({
                 ...p,
                 type: t,
@@ -507,7 +510,7 @@ export function AdminActionFormPage() {
             }}
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           >
-            <option value="schedule">Scheduled Pipeline</option>
+            <option value="scheduled_pipeline">Scheduled Pipeline</option>
             <option value="manual_job">Manual Job</option>
           </select>
         </div>
@@ -528,7 +531,7 @@ export function AdminActionFormPage() {
         </div>
 
         {/* Scheduled Pipeline: schedule picker */}
-        {form.type === 'schedule' && form.gitlab_project_id && (
+        {form.type === 'scheduled_pipeline' && form.gitlab_project_id && (
           <div className="space-y-1">
             <label htmlFor="schedule" className="block text-sm font-medium text-foreground">
               Pipeline Schedule <span className="text-destructive">*</span>
@@ -553,12 +556,15 @@ export function AdminActionFormPage() {
               <select
                 id="schedule"
                 value={form.pipeline_schedule_id ?? ''}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const scheduleId = e.target.value ? parseInt(e.target.value, 10) : null
+                  const schedule = schedules.find((s) => s.id === scheduleId)
                   setForm((p) => ({
                     ...p,
-                    pipeline_schedule_id: e.target.value ? parseInt(e.target.value, 10) : null,
+                    pipeline_schedule_id: scheduleId,
+                    gitlab_ref: schedule?.ref ?? p.gitlab_ref,
                   }))
-                }
+                }}
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               >
                 <option value="">Select a schedule…</option>

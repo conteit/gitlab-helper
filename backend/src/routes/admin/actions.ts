@@ -1,8 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, sql } from 'drizzle-orm';
 import { db } from '../../db/index.js';
 import { actions, userActionPermissions, auditLog } from '../../db/schema.js';
+import { GitLabClient, GitLabApiError } from '../../gitlab/client.js';
 
 const createActionSchema = z.object({
   name: z.string().min(1),
@@ -40,7 +41,23 @@ const updateActionSchema = z.object({
   is_active: z.number().int().min(0).max(1).optional(),
 });
 
-export async function actionAdminRoutes(fastify: FastifyInstance): Promise<void> {
+interface GitLabPipeline {
+  id: number;
+  [key: string]: unknown;
+}
+
+interface GitLabJobItem {
+  id: number;
+  name: string;
+  status: string;
+  [key: string]: unknown;
+}
+
+export async function actionAdminRoutes(
+  fastify: FastifyInstance,
+  opts: { gitLabClient: GitLabClient | undefined }
+): Promise<void> {
+  const { gitLabClient } = opts;
   // GET /api/admin/actions — List all actions with usage stats
   fastify.get('/', async (_request, reply) => {
     const allActions = db.select().from(actions).all();
@@ -161,5 +178,69 @@ export async function actionAdminRoutes(fastify: FastifyInstance): Promise<void>
     }).run();
 
     return reply.status(204).send();
+  });
+
+  // POST /api/admin/actions/:id/test — Admin test trigger (no permission check)
+  fastify.post<{ Params: { id: string } }>('/:id/test', async (request, reply) => {
+    if (!gitLabClient) {
+      return reply.status(503).send({ error: 'GitLab integration not configured' });
+    }
+
+    const id = parseInt(request.params.id, 10);
+    if (isNaN(id)) {
+      return reply.status(400).send({ error: 'Invalid action ID' });
+    }
+
+    const action = db.select().from(actions).where(eq(actions.id, id)).get();
+    if (!action) {
+      return reply.status(404).send({ error: 'Action not found' });
+    }
+
+    const now = new Date().toISOString();
+
+    try {
+      if (action.type === 'scheduled_pipeline') {
+        await gitLabClient.post(
+          `/projects/${action.gitlab_project_id}/pipeline_schedules/${action.pipeline_schedule_id}/play`
+        );
+      } else {
+        const pipeline = await gitLabClient.post<GitLabPipeline>(
+          `/projects/${action.gitlab_project_id}/pipeline`,
+          { ref: action.gitlab_ref }
+        );
+        const jobs = await gitLabClient.get<GitLabJobItem[]>(
+          `/projects/${action.gitlab_project_id}/pipelines/${pipeline.id}/jobs?scope=manual`
+        );
+        const job = jobs.find((j) => j.name === action.gitlab_job_name);
+        if (!job) {
+          return reply.status(409).send({ error: 'Manual job not ready — retry in a few seconds' });
+        }
+        await gitLabClient.post(`/projects/${action.gitlab_project_id}/jobs/${job.id}/play`);
+      }
+
+      db.insert(auditLog).values({
+        user_id: request.session.user_id,
+        action: 'action.triggered',
+        detail: JSON.stringify({ action_id: id, action_name: action.name, outcome: 'success', test: true }),
+        occurred_at: now,
+      }).run();
+
+      db.update(actions)
+        .set({
+          last_triggered_at: now,
+          last_triggered_by: request.session.user_id,
+          trigger_count: sql`${actions.trigger_count} + 1`,
+          last_status: 'triggered',
+          updated_at: now,
+        })
+        .where(eq(actions.id, id))
+        .run();
+
+      return reply.send({ ok: true });
+    } catch (err) {
+      const errorMessage = err instanceof GitLabApiError ? err.message : 'Unexpected error';
+      const status = err instanceof GitLabApiError ? err.status : 502;
+      return reply.status(502).send({ error: errorMessage, gitlab_status: status });
+    }
   });
 }

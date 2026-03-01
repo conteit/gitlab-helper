@@ -33,7 +33,7 @@ export function AdminLayout() {
         {/* Sidebar header with Admin accent */}
         <div className="flex items-center gap-2 border-b border-border px-4 py-3 border-t-2 border-t-primary">
           <Shield className="h-4 w-4 text-primary" aria-hidden="true" />
-          <span className="text-sm font-semibold text-foreground">Admin</span>
+          <span className="text-sm font-semibold text-foreground">Admin Area</span>
           <button
             className="ml-auto lg:hidden"
             onClick={() => setSidebarOpen(false)}
@@ -76,7 +76,7 @@ export function AdminLayout() {
           >
             <Menu className="h-5 w-5" />
           </button>
-          <span className="text-sm font-medium text-foreground">Admin</span>
+          <span className="text-sm font-medium text-foreground">Admin Area</span>
         </div>
 
         <main className="flex-1 p-6">

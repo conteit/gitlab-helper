@@ -20,7 +20,7 @@ export async function permissionRoutes(fastify: FastifyInstance): Promise<void> 
    * GET /api/admin/permissions/user/:userId — Get all action permissions for a user
    */
   fastify.get<{ Params: { userId: string } }>(
-    '/api/admin/permissions/user/:userId',
+    '/user/:userId',
     async (request, reply) => {
       const userId = parseInt(request.params.userId, 10);
       if (isNaN(userId)) {
@@ -46,7 +46,7 @@ export async function permissionRoutes(fastify: FastifyInstance): Promise<void> 
    * GET /api/admin/permissions/action/:actionId — Get all user permissions for an action
    */
   fastify.get<{ Params: { actionId: string } }>(
-    '/api/admin/permissions/action/:actionId',
+    '/action/:actionId',
     async (request, reply) => {
       const actionId = parseInt(request.params.actionId, 10);
       if (isNaN(actionId)) {
@@ -71,7 +71,7 @@ export async function permissionRoutes(fastify: FastifyInstance): Promise<void> 
   /**
    * POST /api/admin/permissions — Grant permission (idempotent)
    */
-  fastify.post('/api/admin/permissions', async (request, reply) => {
+  fastify.post('/', async (request, reply) => {
     const parsed = grantRevokeSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'Invalid request body', details: parsed.error.issues });
@@ -96,7 +96,7 @@ export async function permissionRoutes(fastify: FastifyInstance): Promise<void> 
   /**
    * DELETE /api/admin/permissions — Revoke permission
    */
-  fastify.delete('/api/admin/permissions', async (request, reply) => {
+  fastify.delete('/', async (request, reply) => {
     const parsed = grantRevokeSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'Invalid request body', details: parsed.error.issues });
@@ -125,7 +125,7 @@ export async function permissionRoutes(fastify: FastifyInstance): Promise<void> 
   /**
    * POST /api/admin/permissions/bulk — Bulk assign or revoke permissions
    */
-  fastify.post('/api/admin/permissions/bulk', async (request, reply) => {
+  fastify.post('/bulk', async (request, reply) => {
     const parsed = bulkSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'Invalid request body', details: parsed.error.issues });

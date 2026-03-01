@@ -9,11 +9,16 @@ const patchUserSchema = z.object({
   is_active: z.boolean().optional(),
 });
 
-export async function userAdminRoutes(fastify: FastifyInstance): Promise<void> {
+export async function userAdminRoutes(
+  fastify: FastifyInstance,
+  opts: { protectedAdminUsername: string | undefined }
+): Promise<void> {
+  const protectedUsername = opts.protectedAdminUsername;
+
   /**
    * GET /api/admin/users — List all users with permission count
    */
-  fastify.get('/api/admin/users', async (_request, reply) => {
+  fastify.get('/', async (_request, reply) => {
     const rows = await db
       .select({
         id: users.id,
@@ -31,13 +36,19 @@ export async function userAdminRoutes(fastify: FastifyInstance): Promise<void> {
       .from(users)
       .orderBy(asc(users.username));
 
-    return reply.send(rows);
+    // Mark the config-protected admin so the frontend can disable controls
+    const result = rows.map((row) => ({
+      ...row,
+      is_protected: protectedUsername != null && row.username === protectedUsername,
+    }));
+
+    return reply.send(result);
   });
 
   /**
    * GET /api/admin/users/:id — Get single user with their permissions
    */
-  fastify.get<{ Params: { id: string } }>('/api/admin/users/:id', async (request, reply) => {
+  fastify.get<{ Params: { id: string } }>('/:id', async (request, reply) => {
     const userId = parseInt(request.params.id, 10);
     if (isNaN(userId)) {
       return reply.status(400).send({ error: 'Invalid user id' });
@@ -69,6 +80,7 @@ export async function userAdminRoutes(fastify: FastifyInstance): Promise<void> {
 
     return reply.send({
       ...user,
+      is_protected: protectedUsername != null && user.username === protectedUsername,
       action_ids: permissions.map((p) => p.action_id),
     });
   });
@@ -76,7 +88,7 @@ export async function userAdminRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * PATCH /api/admin/users/:id — Update user (is_admin and/or is_active)
    */
-  fastify.patch<{ Params: { id: string } }>('/api/admin/users/:id', async (request, reply) => {
+  fastify.patch<{ Params: { id: string } }>('/:id', async (request, reply) => {
     const userId = parseInt(request.params.id, 10);
     if (isNaN(userId)) {
       return reply.status(400).send({ error: 'Invalid user id' });
@@ -92,6 +104,23 @@ export async function userAdminRoutes(fastify: FastifyInstance): Promise<void> {
     // Prevent admin from deactivating themselves
     if (is_active === false && userId === request.session.user_id) {
       return reply.status(400).send({ error: 'Cannot deactivate your own account' });
+    }
+
+    // Protect config-defined admin: cannot demote or deactivate
+    if (protectedUsername) {
+      const [targetUser] = await db
+        .select({ username: users.username })
+        .from(users)
+        .where(eq(users.id, userId));
+
+      if (targetUser?.username === protectedUsername) {
+        if (is_admin === false) {
+          return reply.status(403).send({ error: 'Cannot remove admin role from the config-protected admin account' });
+        }
+        if (is_active === false) {
+          return reply.status(403).send({ error: 'Cannot deactivate the config-protected admin account' });
+        }
+      }
     }
 
     if (is_admin === undefined && is_active === undefined) {

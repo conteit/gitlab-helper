@@ -6,7 +6,7 @@ interface AdminAction {
   id: number
   name: string
   description: string | null
-  type: 'schedule' | 'manual_job'
+  type: 'scheduled_pipeline' | 'manual_job'
   gitlab_project_id: number
   pipeline_schedule_id: number | null
   gitlab_job_name: string | null
@@ -53,14 +53,14 @@ function StatusBadge({ status }: { status: string | null }) {
   )
 }
 
-function TypeBadge({ type }: { type: 'schedule' | 'manual_job' }) {
+function TypeBadge({ type }: { type: 'scheduled_pipeline' | 'manual_job' }) {
   return (
     <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium ${
-      type === 'schedule'
+      type === 'scheduled_pipeline'
         ? 'bg-purple-100 text-purple-800'
         : 'bg-orange-100 text-orange-800'
     }`}>
-      {type === 'schedule' ? 'Schedule' : 'Manual Job'}
+      {type === 'scheduled_pipeline' ? 'Schedule' : 'Manual Job'}
     </span>
   )
 }

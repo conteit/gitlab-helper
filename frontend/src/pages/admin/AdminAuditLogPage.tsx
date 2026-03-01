@@ -9,7 +9,7 @@ interface AuditLogItem {
   user_id: number | null
   username: string | null
   action: string
-  detail: string | null
+  detail: unknown
 }
 
 interface AuditLogResponse {
@@ -71,12 +71,17 @@ function AuditLogRow({ item }: { item: AuditLogItem }) {
   const [expanded, setExpanded] = useState(false)
   const Icon = actionIcon(item.action)
 
+  // detail may arrive as a pre-parsed object or a JSON string
   let parsedDetail: unknown = null
-  let detailText = item.detail ?? ''
-  try {
-    if (item.detail) parsedDetail = JSON.parse(item.detail)
-  } catch {
-    // not JSON — show as plain text
+  let detailText = ''
+  if (item.detail != null) {
+    if (typeof item.detail === 'string') {
+      detailText = item.detail
+      try { parsedDetail = JSON.parse(item.detail) } catch { /* plain text */ }
+    } else {
+      parsedDetail = item.detail
+      detailText = JSON.stringify(item.detail)
+    }
   }
 
   return (

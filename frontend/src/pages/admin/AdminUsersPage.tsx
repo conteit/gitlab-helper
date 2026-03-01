@@ -11,6 +11,7 @@ interface AdminUser {
   auth_source: 'local' | 'ldap'
   created_at: string
   permission_count: number
+  is_protected: boolean
 }
 
 interface Action {
@@ -409,43 +410,47 @@ export function AdminUsersPage() {
                           )}
                         </button>
 
-                        <button
-                          onClick={() => void handleToggle(user.id, 'is_admin', user.is_admin)}
-                          disabled={isToggling}
-                          title={user.is_admin ? 'Remove admin role' : 'Grant admin role'}
-                          className={cn(
-                            'rounded-md border px-2 py-1.5 text-xs font-medium transition-colors disabled:opacity-50',
-                            user.is_admin
-                              ? 'border-primary/30 text-primary hover:bg-primary/10'
-                              : 'border-border text-muted-foreground hover:bg-accent',
-                          )}
-                        >
-                          {user.is_admin ? (
-                            <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
-                          ) : (
-                            <Shield className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                        </button>
+                        {!user.is_protected && (
+                          <button
+                            onClick={() => void handleToggle(user.id, 'is_admin', user.is_admin)}
+                            disabled={isToggling}
+                            title={user.is_admin ? 'Remove admin role' : 'Grant admin role'}
+                            className={cn(
+                              'rounded-md border px-2 py-1.5 text-xs font-medium transition-colors disabled:opacity-50',
+                              user.is_admin
+                                ? 'border-primary/30 text-primary hover:bg-primary/10'
+                                : 'border-border text-muted-foreground hover:bg-accent',
+                            )}
+                          >
+                            {user.is_admin ? (
+                              <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
+                            ) : (
+                              <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                          </button>
+                        )}
 
-                        <button
-                          onClick={() =>
-                            void handleToggle(user.id, 'is_active', user.is_active)
-                          }
-                          disabled={isToggling}
-                          title={user.is_active ? 'Deactivate user' : 'Activate user'}
-                          className={cn(
-                            'rounded-md border px-2 py-1.5 text-xs font-medium transition-colors disabled:opacity-50',
-                            user.is_active
-                              ? 'border-green-300 text-green-700 hover:bg-green-50 dark:border-green-800 dark:text-green-400 dark:hover:bg-green-900/20'
-                              : 'border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/20',
-                          )}
-                        >
-                          {user.is_active ? (
-                            <UserX className="h-3.5 w-3.5" aria-hidden="true" />
-                          ) : (
-                            <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                        </button>
+                        {!user.is_protected && (
+                          <button
+                            onClick={() =>
+                              void handleToggle(user.id, 'is_active', user.is_active)
+                            }
+                            disabled={isToggling}
+                            title={user.is_active ? 'Deactivate user' : 'Activate user'}
+                            className={cn(
+                              'rounded-md border px-2 py-1.5 text-xs font-medium transition-colors disabled:opacity-50',
+                              user.is_active
+                                ? 'border-green-300 text-green-700 hover:bg-green-50 dark:border-green-800 dark:text-green-400 dark:hover:bg-green-900/20'
+                                : 'border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/20',
+                            )}
+                          >
+                            {user.is_active ? (
+                              <UserX className="h-3.5 w-3.5" aria-hidden="true" />
+                            ) : (
+                              <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>,

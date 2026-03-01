@@ -18,7 +18,7 @@ export async function auditLogRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * GET /api/admin/audit-log — Paginated, filterable audit log with cursor-based pagination
    */
-  fastify.get('/api/admin/audit-log', async (request, reply) => {
+  fastify.get('/', async (request, reply) => {
     const parsed = querySchema.safeParse(request.query);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'Invalid query parameters', details: parsed.error.issues });

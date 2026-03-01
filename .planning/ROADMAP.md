@@ -14,7 +14,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Foundation** - Docker Compose, SQLite schema with WAL mode, secret management, and logging setup (completed 2026-03-01)
 - [x] **Phase 2: Auth and User Lifecycle** - Session-based login, LDAP integration, self-registration, and all password flows (completed 2026-03-01)
-- [ ] **Phase 3: Pipeline Proxy and Admin** - GitLab action proxying with server-side permission enforcement and full admin UI
+- [x] **Phase 3: Pipeline Proxy and Admin** - GitLab action proxying with server-side permission enforcement and full admin UI (completed 2026-03-01)
 - [ ] **Phase 4: Dashboard and Real-Time** - Action card dashboard, SSE status updates, mobile layout, and PWA
 
 ## Phase Details
@@ -62,7 +62,7 @@ Plans:
   3. A direct API call to trigger an action without the correct user session returns 403 — authorization is enforced server-side, not just in the UI
   4. User can trigger a permitted action; the action fires against GitLab and is recorded in the audit log with user, action, timestamp, and outcome
   5. Admin can view a paginated, filterable audit log showing all trigger events
-**Plans:** 5/6 plans complete
+**Plans:** 6/6 plans complete
 Plans:
 - [x] 03-01-PLAN.md — Backend foundation (migration, config, GitLab client, requireAdmin middleware)
 - [x] 03-02-PLAN.md — Backend action CRUD, GitLab discovery proxy, and trigger proxy
@@ -92,5 +92,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Foundation | 3/3 | Complete   | 2026-03-01 |
 | 2. Auth and User Lifecycle | 5/5 | Complete   | 2026-03-01 |
-| 3. Pipeline Proxy and Admin | 5/6 | In Progress |  |
+| 3. Pipeline Proxy and Admin | 6/6 | Complete   | 2026-03-01 |
 | 4. Dashboard and Real-Time | 0/TBD | Not started | - |
