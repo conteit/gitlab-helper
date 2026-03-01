@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: unknown
-last_updated: "2026-03-01T10:19:40.166Z"
+status: in_progress
+last_updated: "2026-03-01T11:20:00.000Z"
 progress:
-  total_phases: 1
+  total_phases: 4
   completed_phases: 1
-  total_plans: 3
-  completed_plans: 3
+  total_plans: 11
+  completed_plans: 4
 ---
 
 # Project State
@@ -18,32 +18,33 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-01)
 
 **Core value:** Developers can safely trigger specific GitLab pipeline actions without needing elevated GitLab permissions, with full audit trail and access control.
-**Current focus:** Phase 2 — Auth & Pipeline API (ready to begin)
+**Current focus:** Phase 2 — Auth & User Lifecycle (plan 1 of 4 complete)
 
 ## Current Position
 
-Phase: 1 of 4 (Foundation) — COMPLETE
-Plan: 3 of 3 completed (all plans done)
-Status: Phase 1 complete — full-stack Docker Compose deployment verified by user
-Last activity: 2026-03-01 — Completed 01-03 Task 2 (human-verify checkpoint approved). Phase 1 Foundation fully complete.
+Phase: 2 of 4 (Auth & User Lifecycle) — IN PROGRESS
+Plan: 1 of 4 completed in phase 2 (4 total plans done)
+Status: Phase 2 Plan 1 complete — auth infrastructure (session store, auth service, middleware) built and tested
+Last activity: 2026-03-01 — Completed 02-01. Config schema extended, migration created, SqliteSessionStore, AuthService, requireAuth middleware all implemented with 32 tests.
 
-Progress: [███░░░░░░░] 30%
+Progress: [████░░░░░░] 37%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 3
-- Average duration: 6 min
-- Total execution time: 18 min
+- Total plans completed: 4
+- Average duration: 7 min
+- Total execution time: 28 min
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01-foundation | 3 | 18 min | 6 min |
+| 02-auth-and-user-lifecycle | 1 | 10 min | 10 min |
 
 **Recent Trend:**
-- Last 5 plans: 6 min
+- Last 5 plans: 7 min
 - Trend: —
 
 *Updated after each plan completion*
@@ -51,6 +52,7 @@ Progress: [███░░░░░░░] 30%
 | Phase 01-foundation P02 | 3 | 2 tasks | 9 files |
 | Phase 01-foundation P03 | 9 | 1 task | 4 files |
 | Phase 01-foundation P03 | 15 | 2 tasks | 4 files |
+| Phase 02-auth P01 | 10 | 2 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -72,6 +74,9 @@ Recent decisions affecting current work:
 - [Phase 01-foundation]: Fastify buildServer() factory pattern — async factory for testability, not module-level singleton
 - [Phase 01-03]: Use 127.0.0.1 not localhost in Docker healthchecks — Alpine musl wget resolves localhost to ::1 (IPv6) first, causing connection refused on IPv4-bound servers
 - [Phase 01-03]: Backend exposed only on Docker internal network (expose not ports) — nginx frontend is sole ingress at port 80
+- [Phase 02-01]: Zod v4 .default({}) does not apply field-level defaults — must provide fully-specified default objects when using outer .default() on object schemas
+- [Phase 02-01]: SqliteSessionStore extends EventEmitter (required by @fastify/session store interface); custom store needed for bulk invalidation via user_id column
+- [Phase 02-01]: Fastify Session type extension declared in src/types/fastify-session.d.ts now; active once @fastify/session registered in Plan 02-02
 
 ### Pending Todos
 
@@ -79,12 +84,11 @@ None yet.
 
 ### Blockers/Concerns
 
-- [Phase 2]: Verify `fastify-session-better-sqlite3-store` maintenance status before implementing; fallback is a custom ~50-line better-sqlite3 session store
 - [Phase 2]: Validate `ldapts` v8 connection pooling API against current docs before LDAP implementation
 - [Phase 4]: Verify Fastify v5 SSE streaming pattern (`reply.raw` vs Express-style `res.write()`) before SSE implementation
 
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 01-03-PLAN.md — Phase 1 Foundation fully complete. Human-verify checkpoint approved. Ready for Phase 2.
+Stopped at: Completed 02-01-PLAN.md — Auth infrastructure (session store, auth service, requireAuth middleware) complete. 32 tests passing. Ready for Plan 02-02.
 Resume file: None
