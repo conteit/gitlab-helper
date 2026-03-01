@@ -31,3 +31,6 @@ ldap:
 
 self_registration:
   enabled: true
+
+gitlab:
+  base_url: https://gitlab.example.com

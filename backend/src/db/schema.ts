@@ -9,6 +9,7 @@ export const users = sqliteTable('users', {
   is_admin: integer('is_admin').notNull().default(0),
   must_change_password: integer('must_change_password').notNull().default(0),
   auth_source: text('auth_source').notNull().default('local'),
+  is_active: integer('is_active').notNull().default(1),
   created_at: text('created_at')
     .notNull()
     .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
@@ -36,6 +37,11 @@ export const actions = sqliteTable('actions', {
   gitlab_ref: text('gitlab_ref').notNull().default('main'),
   gitlab_job_name: text('gitlab_job_name'),
   pipeline_schedule_id: integer('pipeline_schedule_id'),
+  last_triggered_at: text('last_triggered_at'),
+  last_triggered_by: integer('last_triggered_by').references(() => users.id),
+  trigger_count: integer('trigger_count').notNull().default(0),
+  last_status: text('last_status'),
+  is_active: integer('is_active').notNull().default(1),
   created_at: text('created_at')
     .notNull()
     .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),

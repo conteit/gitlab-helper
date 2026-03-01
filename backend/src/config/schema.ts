@@ -18,6 +18,11 @@ export const appConfigSchema = z.object({
       .enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal'])
       .default('info'),
   }),
+  gitlab: z
+    .object({
+      base_url: z.string().url('gitlab.base_url must be a valid URL'),
+    })
+    .optional(),
   admin: z.object({
     username: z.string().min(1, 'admin.username must not be empty'),
   }),
