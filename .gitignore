@@ -1,3 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build output
+backend/dist/
+frontend/dist/
+
+# Data
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Secrets — NEVER commit
+secrets/
+!secrets/.gitkeep
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Config (user-specific)
+config.yaml
+
 # macOS
 .DS_Store
 ._*
@@ -9,32 +34,5 @@
 .idea/
 *.iml
 
-# Environment
-.env
-.env.*
-!.env.example
-.local
-
-# Node
-node_modules/
-backend/node_modules/
-dist/
-
-# SQLite
-*.db
-*.db-shm
-*.db-wal
-data/
-
-# Docker secrets (never commit real secrets)
-secrets/
-!secrets/.gitkeep
-
-# Docker volume data
-audit-data/
-
-# Python
-__pycache__/
-*.pyc
-venv/
-.venv/
+# Logs
+*.log
