@@ -30,9 +30,9 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. The audit log table is append-only: insert succeeds, update and delete are rejected at the schema level
 **Plans:** 3 plans
 Plans:
-- [ ] 01-01-PLAN.md — Backend infrastructure (Fastify, SQLite/WAL, Drizzle, config, secrets, Dockerfile)
-- [ ] 01-02-PLAN.md — Frontend infrastructure (React, Vite, Tailwind v4, shadcn/ui, nginx, Dockerfile)
-- [ ] 01-03-PLAN.md — Docker Compose integration (compose file, .env, config.yaml, .gitignore, full-stack verification)
+- [x] 01-01-PLAN.md — Backend infrastructure (Fastify, SQLite/WAL, Drizzle, config, secrets, Dockerfile)
+- [x] 01-02-PLAN.md — Frontend infrastructure (React, Vite, Tailwind v4, shadcn/ui, nginx, Dockerfile)
+- [x] 01-03-PLAN.md — Docker Compose integration (compose file, .env, config.yaml, .gitignore, full-stack verification)
 
 ### Phase 2: Auth and User Lifecycle
 **Goal**: Every user can authenticate and access only what they should — local or LDAP credentials work, password flows are complete, and new users arrive with zero permissions until an admin grants them.
@@ -77,7 +77,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation | 0/3 | Planning complete | - |
+| 1. Foundation | 3/3 | Awaiting human-verify | 2026-03-01 |
 | 2. Auth and User Lifecycle | 0/TBD | Not started | - |
 | 3. Pipeline Proxy and Admin | 0/TBD | Not started | - |
 | 4. Dashboard and Real-Time | 0/TBD | Not started | - |

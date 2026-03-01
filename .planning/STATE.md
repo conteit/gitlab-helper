@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: unknown
-last_updated: "2026-03-01T09:23:56.194Z"
+status: in_progress
+last_updated: "2026-03-01T09:34:30Z"
 progress:
-  total_phases: 1
+  total_phases: 4
   completed_phases: 0
   total_plans: 3
-  completed_plans: 2
+  completed_plans: 3
 ---
 
 # Project State
@@ -18,36 +18,38 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-01)
 
 **Core value:** Developers can safely trigger specific GitLab pipeline actions without needing elevated GitLab permissions, with full audit trail and access control.
-**Current focus:** Phase 1 — Foundation
+**Current focus:** Phase 1 — Foundation (complete, pending human verification)
 
 ## Current Position
 
 Phase: 1 of 4 (Foundation)
-Plan: 2 of 3 in current phase
-Status: In progress
-Last activity: 2026-03-01 — Completed 01-02 (frontend scaffold: React + Vite + Tailwind v4 + shadcn/ui + nginx Docker)
+Plan: 3 of 3 in current phase (awaiting human-verify checkpoint)
+Status: Checkpoint — awaiting human verification of full-stack Docker Compose deployment
+Last activity: 2026-03-01 — Completed 01-03 Task 1 (Docker Compose orchestration, config templates, .gitignore). Reached human-verify checkpoint.
 
-Progress: [██░░░░░░░░] 20%
+Progress: [███░░░░░░░] 30%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0
-- Average duration: —
-- Total execution time: —
+- Total plans completed: 3
+- Average duration: 6 min
+- Total execution time: 18 min
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01-foundation | 1 | 3 min | 3 min |
+| 01-foundation | 3 | 18 min | 6 min |
 
 **Recent Trend:**
-- Last 5 plans: 3 min
+- Last 5 plans: 6 min
 - Trend: —
 
 *Updated after each plan completion*
 | Phase 01-foundation P01 | 6 | 2 tasks | 18 files |
+| Phase 01-foundation P02 | 3 | 2 tasks | 9 files |
+| Phase 01-foundation P03 | 9 | 1 task | 4 files |
 
 ## Accumulated Context
 
@@ -67,6 +69,8 @@ Recent decisions affecting current work:
 - [Phase 01-foundation]: Custom migration runner over drizzle-kit migrate — triggers require manual SQL DDL that drizzle-kit cannot generate
 - [Phase 01-foundation]: SQLite BEFORE triggers with RAISE(ABORT) for append-only audit_log — DB-level enforcement beats application code checks
 - [Phase 01-foundation]: Fastify buildServer() factory pattern — async factory for testability, not module-level singleton
+- [Phase 01-03]: Use 127.0.0.1 not localhost in Docker healthchecks — Alpine musl wget resolves localhost to ::1 (IPv6) first, causing connection refused on IPv4-bound servers
+- [Phase 01-03]: Backend exposed only on Docker internal network (expose not ports) — nginx frontend is sole ingress at port 80
 
 ### Pending Todos
 
@@ -81,5 +85,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 01-01-PLAN.md — backend infrastructure (Fastify, SQLite WAL, Drizzle ORM, config, Dockerfile). Next: 01-03-PLAN.md (Docker Compose composition).
+Stopped at: 01-03-PLAN.md Task 2 (human-verify checkpoint) — full Docker Compose stack built and verified automated. Awaiting human visual confirmation at http://localhost.
 Resume file: None
