@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: unknown
-last_updated: "2026-03-01T11:27:55.801Z"
+status: in_progress
+last_updated: "2026-03-01T11:37:00Z"
 progress:
   total_phases: 2
   completed_phases: 1
   total_plans: 8
-  completed_plans: 5
+  completed_plans: 6
 ---
 
 # Project State
@@ -18,30 +18,30 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-01)
 
 **Core value:** Developers can safely trigger specific GitLab pipeline actions without needing elevated GitLab permissions, with full audit trail and access control.
-**Current focus:** Phase 2 — Auth & User Lifecycle (plan 2 of 4 complete)
+**Current focus:** Phase 2 — Auth & User Lifecycle (plan 3 of 4 complete)
 
 ## Current Position
 
 Phase: 2 of 4 (Auth & User Lifecycle) — IN PROGRESS
-Plan: 2 of 4 completed in phase 2 (5 total plans done)
-Status: Phase 2 Plan 2 complete — auth routes, LDAP service, session wiring, admin bootstrap complete
-Last activity: 2026-03-01 — Completed 02-02. Auth routes (login/logout/register/change-password/reset-password/me), LdapService, admin bootstrap, @fastify/session wired.
+Plan: 3 of 4 completed in phase 2 (6 total plans done)
+Status: Phase 2 Plan 3 complete — React Router v7, AuthContext, PrivateRoute, LoginPage, RegisterPage
+Last activity: 2026-03-01 — Completed 02-03. React Router v7 library mode, AuthContext with session check, PrivateRoute guard, LoginPage with conditional register link, RegisterPage with error handling.
 
-Progress: [█████░░░░░] 45%
+Progress: [██████░░░░] 55%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 4
+- Total plans completed: 6
 - Average duration: 7 min
-- Total execution time: 28 min
+- Total execution time: 36 min
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01-foundation | 3 | 18 min | 6 min |
-| 02-auth-and-user-lifecycle | 1 | 10 min | 10 min |
+| 02-auth-and-user-lifecycle | 3 | 18 min | 6 min |
 
 **Recent Trend:**
 - Last 5 plans: 7 min
@@ -54,6 +54,7 @@ Progress: [█████░░░░░] 45%
 | Phase 01-foundation P03 | 15 | 2 tasks | 4 files |
 | Phase 02-auth P01 | 10 | 2 tasks | 13 files |
 | Phase 02-auth-and-user-lifecycle P02 | 5 | 2 tasks | 7 files |
+| Phase 02-auth-and-user-lifecycle P03 | 8 | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -81,6 +82,9 @@ Recent decisions affecting current work:
 - [Phase 02-auth]: authRoutes receives services via Fastify plugin options — no global state or decorations needed at this scale
 - [Phase 02-auth]: buildServer() signature updated to accept (config, authService, ldapService, sessionStore) — all dependencies explicit
 - [Phase 02-auth]: Session type declaration co-located with @fastify/session registration in server.ts
+- [Phase 02-03]: AuthProvider placed inside RootLayout (a router child) — not wrapping RouterProvider — so useNavigate is available for logout() redirect
+- [Phase 02-03]: react-router library mode (createBrowserRouter) chosen over framework mode — app is Vite SPA, not SSR
+- [Phase 02-03]: Placeholder DashboardPage and ChangePasswordPage defined inline in App.tsx — will be extracted in Plan 04
 
 ### Pending Todos
 
@@ -93,5 +97,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 02-02-PLAN.md — Auth routes, LDAP service, session wiring, admin bootstrap complete. 32 tests passing. Ready for Plan 02-03.
+Stopped at: Completed 02-03-PLAN.md — React Router v7, AuthContext, PrivateRoute, LoginPage, RegisterPage. Build passing. Ready for Plan 02-04.
 Resume file: None

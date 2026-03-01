@@ -44,11 +44,11 @@ Plans:
   3. User can log out from any page and the session is immediately invalidated server-side
   4. New accounts (local self-registered or LDAP first login) have zero action permissions until admin grants them
   5. Admin can reset a local user's password; that user is forced to set a new password on their next login before accessing any page
-**Plans:** 2/5 plans executed
+**Plans:** 3/5 plans executed
 Plans:
 - [x] 02-01-PLAN.md — Backend auth core (session store, config extensions, migration, auth service, middleware)
-- [ ] 02-02-PLAN.md — Backend auth routes + LDAP service + admin bootstrap
-- [ ] 02-03-PLAN.md — Frontend auth (React Router, AuthContext, PrivateRoute, login, register)
+- [x] 02-02-PLAN.md — Backend auth routes + LDAP service + admin bootstrap
+- [x] 02-03-PLAN.md — Frontend auth (React Router, AuthContext, PrivateRoute, login, register)
 - [ ] 02-04-PLAN.md — Frontend app shell (AppLayout, UserMenu, change password, dashboard empty state)
 - [ ] 02-05-PLAN.md — Integration verification checkpoint (human-verify full auth flow)
 
@@ -84,6 +84,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 3/3 | Complete   | 2026-03-01 |
-| 2. Auth and User Lifecycle | 2/5 | In Progress|  |
+| 2. Auth and User Lifecycle | 3/5 | In Progress|  |
 | 3. Pipeline Proxy and Admin | 0/TBD | Not started | - |
 | 4. Dashboard and Real-Time | 0/TBD | Not started | - |
