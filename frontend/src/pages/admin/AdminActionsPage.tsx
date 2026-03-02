@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router'
 import { Plus, Pencil, Trash2, Zap, Users, ChevronDown, ChevronUp } from 'lucide-react'
 import { relativeTime } from '../../lib/relative-time'
@@ -93,36 +93,46 @@ function ActionPermissionPanel({ actionId, onClose, onCountChange, onCountSet }:
   const [error, setError] = useState<string | null>(null)
   const [userSearch, setUserSearch] = useState('')
 
-  const loadData = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const [usersRes, granteesRes] = await Promise.all([
-        fetch('/api/admin/users'),
-        fetch(`/api/admin/permissions/action/${actionId}`),
-      ])
-
-      if (!usersRes.ok || !granteesRes.ok) {
-        throw new Error('Failed to load permissions data')
-      }
-
-      const users = (await usersRes.json()) as AdminUser[]
-      const grantees = (await granteesRes.json()) as ActionGrantee[]
-
-      setAllUsers(users)
-      const granted = new Set(grantees.map((g) => g.user_id))
-      setGrantedIds(granted)
-      onCountSet(granted.size)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load')
-    } finally {
-      setLoading(false)
-    }
-  }, [actionId, onCountSet])
+  const onCountSetRef = useRef(onCountSet)
+  onCountSetRef.current = onCountSet
 
   useEffect(() => {
+    let cancelled = false
+    async function loadData() {
+      setLoading(true)
+      setError(null)
+      try {
+        const [usersRes, granteesRes] = await Promise.all([
+          fetch('/api/admin/users'),
+          fetch(`/api/admin/permissions/action/${actionId}`),
+        ])
+
+        if (!usersRes.ok || !granteesRes.ok) {
+          throw new Error('Failed to load permissions data')
+        }
+
+        const users = (await usersRes.json()) as AdminUser[]
+        const grantees = (await granteesRes.json()) as ActionGrantee[]
+
+        if (!cancelled) {
+          setAllUsers(users)
+          const granted = new Set(grantees.map((g) => g.user_id))
+          setGrantedIds(granted)
+          onCountSetRef.current(granted.size)
+        }
+      } catch (e) {
+        if (!cancelled) {
+          setError(e instanceof Error ? e.message : 'Failed to load')
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      }
+    }
     void loadData()
-  }, [loadData])
+    return () => { cancelled = true }
+  }, [actionId])
 
   const handleToggle = async (userId: number, currentlyGranted: boolean) => {
     setSavingId(userId)
@@ -194,7 +204,7 @@ function ActionPermissionPanel({ actionId, onClose, onCountChange, onCountSet }:
     : allUsers
 
   return (
-    <div className="rounded-lg border border-border bg-muted/30 p-4">
+    <div className="rounded-lg border border-border bg-muted/30 p-4 min-h-[120px]">
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-sm font-semibold text-foreground">User Permissions</h3>
         <button
@@ -212,10 +222,12 @@ function ActionPermissionPanel({ actionId, onClose, onCountChange, onCountSet }:
       )}
 
       {loading ? (
-        <div className="space-y-2">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-8 animate-pulse rounded bg-muted" />
-          ))}
+        <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+          <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+          </svg>
+          Loading permissions…
         </div>
       ) : allUsers.length === 0 ? (
         <p className="text-sm text-muted-foreground">No users found</p>
