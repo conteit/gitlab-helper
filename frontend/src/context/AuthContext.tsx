@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router'
 
 interface AuthUser {
@@ -13,6 +13,7 @@ interface AuthUser {
 interface AuthContextType {
   user: AuthUser | null
   isLoading: boolean
+  isLoggingOut: React.RefObject<boolean>
   login: (username: string, password: string) => Promise<{ ok: boolean; error?: string }>
   logout: () => Promise<void>
   refetch: () => Promise<void>
@@ -23,6 +24,7 @@ const AuthContext = createContext<AuthContextType | null>(null)
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const isLoggingOut = useRef(false)
   const navigate = useNavigate()
 
   const fetchMe = useCallback(async () => {
@@ -63,6 +65,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const logout = useCallback(async () => {
+    isLoggingOut.current = true
     try {
       await fetch('/api/auth/logout', { method: 'POST' })
     } finally {
@@ -76,7 +79,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [fetchMe])
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout, refetch }}>
+    <AuthContext.Provider value={{ user, isLoading, isLoggingOut, login, logout, refetch }}>
       {children}
     </AuthContext.Provider>
   )

@@ -3,7 +3,7 @@ import { Outlet, Navigate, useLocation } from 'react-router'
 import { useAuth } from '../context/AuthContext'
 
 export function PrivateRoute() {
-  const { user, isLoading } = useAuth()
+  const { user, isLoading, isLoggingOut } = useAuth()
   const location = useLocation()
 
   // Track whether user was previously logged in so we can show a flash message
@@ -22,7 +22,7 @@ export function PrivateRoute() {
   }
 
   if (!user) {
-    const wasLoggedIn = prevUserRef.current !== null
+    const wasLoggedIn = prevUserRef.current !== null && !isLoggingOut.current
     return (
       <Navigate
         to="/login"
