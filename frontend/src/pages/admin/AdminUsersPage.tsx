@@ -528,7 +528,7 @@ export function AdminUsersPage() {
               <th className="px-4 py-3 text-left font-medium text-muted-foreground">Role</th>
               <th className="px-4 py-3 text-left font-medium text-muted-foreground">Status</th>
               <th className="px-4 py-3 text-left font-medium text-muted-foreground">Permissions</th>
-              <th className="px-4 py-3 text-left font-medium text-muted-foreground">Actions</th>
+              <th className="px-4 py-3 text-right font-medium text-muted-foreground">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -589,8 +589,8 @@ export function AdminUsersPage() {
                         user.permission_count
                       )}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1.5">
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
                         {!user.is_admin && (
                         <button
                           onClick={() => setExpandedUserId(isExpanded ? null : user.id)}
