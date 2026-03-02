@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { sqlite } from '../db/index.js';
 
+const APP_VERSION = process.env.APP_VERSION ?? 'dev';
+
 export async function healthRoutes(fastify: FastifyInstance): Promise<void> {
   fastify.get('/api/health', async (_request, reply) => {
     // Verify DB connectivity with a lightweight query
@@ -18,6 +20,7 @@ export async function healthRoutes(fastify: FastifyInstance): Promise<void> {
     return reply.send({
       status: 'ok',
       timestamp: new Date().toISOString(),
+      version: APP_VERSION,
     });
   });
 }

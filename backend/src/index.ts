@@ -13,6 +13,7 @@ import type { AppConfig } from './config/schema.js';
 
 const PORT = parseInt(process.env.PORT ?? '3000', 10);
 const HOST = '0.0.0.0';
+const APP_VERSION = process.env.APP_VERSION ?? 'dev';
 
 /**
  * Bootstrap the admin account on first startup.
@@ -118,6 +119,7 @@ async function main(): Promise<void> {
   if (config) {
     server.log.info({ base_url: config.app.base_url }, 'Config loaded');
   }
+  server.log.info({ version: APP_VERSION }, 'App version');
 
   // Graceful shutdown
   const shutdown = async (signal: string): Promise<void> => {
