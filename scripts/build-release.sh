@@ -70,9 +70,8 @@ TAG="${TAG:-${APP_VERSION}}"
 ARCHIVE_NAME="gitlab-helper-${APP_VERSION}"
 ZIP_PATH="${PROJECT_ROOT}/dist/${ARCHIVE_NAME}.zip"
 
-PLATFORM_FLAG=""
 if [[ -n "$PLATFORM" ]]; then
-  PLATFORM_FLAG="--platform ${PLATFORM}"
+  export DOCKER_DEFAULT_PLATFORM="${PLATFORM}"
 fi
 
 echo ""
@@ -91,7 +90,7 @@ IMAGE_BACKEND="${REGISTRY}/gitlab-helper-backend:${TAG}"
 IMAGE_FRONTEND="${REGISTRY}/gitlab-helper-frontend:${TAG}"
 
 echo "--- Building Docker images ---"
-IMAGE_BACKEND="${IMAGE_BACKEND}" IMAGE_FRONTEND="${IMAGE_FRONTEND}" APP_VERSION="${TAG}" docker compose build ${PLATFORM_FLAG}
+IMAGE_BACKEND="${IMAGE_BACKEND}" IMAGE_FRONTEND="${IMAGE_FRONTEND}" APP_VERSION="${TAG}" docker compose build
 echo "Built: ${IMAGE_BACKEND}"
 echo "Built: ${IMAGE_FRONTEND}"
 
