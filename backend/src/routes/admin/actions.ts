@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, sql, isNotNull } from 'drizzle-orm';
 import { db } from '../../db/index.js';
 import { actions, userActionPermissions, auditLog } from '../../db/schema.js';
 import { GitLabClient, GitLabApiError } from '../../gitlab/client.js';
@@ -66,6 +66,21 @@ export async function actionAdminRoutes(
   fastify.get('/', async (_request, reply) => {
     const allActions = db.select().from(actions).all();
     return reply.send(allActions);
+  });
+
+  // GET /api/admin/actions/categories — Distinct non-null category strings for combobox
+  // MUST be registered before /:id to avoid Fastify matching 'categories' as a param
+  fastify.get('/categories', async (_request, reply) => {
+    const rows = db
+      .selectDistinct({ category: actions.category })
+      .from(actions)
+      .where(isNotNull(actions.category))
+      .all();
+    const categories = rows
+      .map((r) => r.category as string)
+      .filter(Boolean)
+      .sort();
+    return reply.send(categories);
   });
 
   // GET /api/admin/actions/:id — Get single action
