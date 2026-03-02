@@ -473,6 +473,10 @@ export function AdminUsersPage() {
       if (!res.ok) throw new Error('Failed to update user')
       const updated = (await res.json()) as AdminUser
       setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, ...updated } : u)))
+      // Collapse the permission panel if the user was just promoted to admin
+      if (field === 'is_admin' && newValue === true) {
+        setExpandedUserId((prev) => (prev === userId ? null : prev))
+      }
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Failed to update user')
     } finally {
@@ -571,10 +575,15 @@ export function AdminUsersPage() {
                       </Badge>
                     </td>
                     <td className="px-4 py-3 tabular-nums text-muted-foreground">
-                      {user.permission_count}
+                      {user.is_admin ? (
+                        <span className="text-xs font-medium text-primary/80">All (admin)</span>
+                      ) : (
+                        user.permission_count
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5">
+                        {!user.is_admin && (
                         <button
                           onClick={() => setExpandedUserId(isExpanded ? null : user.id)}
                           className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-accent transition-colors"
@@ -588,6 +597,7 @@ export function AdminUsersPage() {
                             <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                           )}
                         </button>
+                        )}
 
                         {user.auth_source === 'local' && (
                           <button

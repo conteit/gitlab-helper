@@ -261,6 +261,21 @@ function ActionPermissionPanel({ actionId, onClose, onCountChange, onCountSet }:
           </div>
 
           <div className="max-h-64 overflow-y-auto space-y-1">
+            {/* Pinned "All admin users" row — always visible, never affected by search */}
+            <div className="flex items-center gap-3 rounded-md px-3 py-2 text-sm opacity-75 cursor-not-allowed">
+              <input
+                type="checkbox"
+                checked={true}
+                disabled={true}
+                readOnly
+                className="h-4 w-4 rounded border-border accent-primary"
+              />
+              <span className="flex-1 text-foreground">All admin users</span>
+              <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-primary/10 text-primary">
+                Admin
+              </span>
+            </div>
+
             {filteredUsers.length === 0 ? (
               <p className="text-sm text-muted-foreground px-3 py-2">No users match your search</p>
             ) : (
