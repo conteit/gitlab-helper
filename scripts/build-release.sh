@@ -2,8 +2,9 @@
 set -euo pipefail
 
 # build-release.sh — Full release pipeline: Docker image build/tag/push + deployment ZIP generation.
-# Usage: scripts/build-release.sh [--registry REGISTRY] [--tag TAG] [--port PORT]
+# Usage: scripts/build-release.sh [--registry REGISTRY] [--tag TAG]
 # Produces: dist/gitlab-helper-<version>.zip
+# Note: host port is a deployment-time concern; set PORT=<n> when running docker compose.
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
@@ -12,19 +13,16 @@ PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # ---------------------------------------------------------------------------
 REGISTRY=""
 TAG=""
-PORT="80"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --registry) REGISTRY="$2"; shift 2 ;;
     --tag)      TAG="$2";      shift 2 ;;
-    --port)     PORT="$2";     shift 2 ;;
     --help|-h)
-      echo "Usage: $(basename "$0") [--registry REGISTRY] [--tag TAG] [--port PORT]"
+      echo "Usage: $(basename "$0") [--registry REGISTRY] [--tag TAG]"
       echo ""
       echo "  --registry  Docker registry (e.g. registry.example.com/myorg)  [required]"
-      echo "  --tag       Docker image tag to use                             [required]"
-      echo "  --port      Host port to publish frontend on (default: 80)      [optional]"
+      echo "  --tag       Docker image tag (default: computed from git describe)"
       exit 0
       ;;
     *) echo "ERROR: Unknown flag: $1" >&2; exit 1 ;;
@@ -37,15 +35,6 @@ if [[ -z "$REGISTRY" ]]; then
     read -r -p "Docker registry (e.g. registry.example.com/myorg): " REGISTRY
   else
     echo "ERROR: --registry is required in non-interactive mode" >&2
-    exit 1
-  fi
-fi
-
-if [[ -z "$TAG" ]]; then
-  if [[ -t 0 ]]; then
-    read -r -p "Docker image tag (e.g. v1.1.0): " TAG
-  else
-    echo "ERROR: --tag is required in non-interactive mode" >&2
     exit 1
   fi
 fi
@@ -72,6 +61,9 @@ else
   APP_VERSION="dev"
 fi
 
+# TAG defaults to the computed version; --tag overrides for custom tagging scenarios
+TAG="${TAG:-${APP_VERSION}}"
+
 ARCHIVE_NAME="gitlab-helper-${APP_VERSION}"
 ZIP_PATH="${PROJECT_ROOT}/dist/${ARCHIVE_NAME}.zip"
 
@@ -80,7 +72,6 @@ echo "=== GitLab Helper Release Pipeline ==="
 echo "  Version : ${APP_VERSION}"
 echo "  Registry: ${REGISTRY}"
 echo "  Tag     : ${TAG}"
-echo "  Port    : ${PORT}"
 echo "  Archive : ${ZIP_PATH}"
 echo ""
 
@@ -128,7 +119,7 @@ services:
     image: ${REGISTRY}/gitlab-helper-frontend:${TAG}
     restart: unless-stopped
     ports:
-      - "${PORT}:80"
+      - "\${PORT:-80}:80"
     depends_on:
       - backend
     deploy:
@@ -258,8 +249,12 @@ chmod 600 secrets/gitlab_token
 docker compose up -d
 ```
 
-The application will be available at `http://your-server-ip` (or the port configured
-in the compose file).
+The application will be available at `http://your-server-ip` on port 80 (default).
+To use a different host port, set the `PORT` environment variable before starting:
+
+```bash
+PORT=8080 docker compose up -d
+```
 
 On first startup, an admin password is printed to the logs:
 
@@ -491,7 +486,6 @@ echo "=== Release Complete ==="
 echo "  Version : ${APP_VERSION}"
 echo "  Registry: ${REGISTRY}"
 echo "  Tag     : ${TAG}"
-echo "  Port    : ${PORT}"
 echo "  Archive : ${ZIP_PATH} (${ZIP_SIZE})"
 echo ""
 echo "Next steps:"
