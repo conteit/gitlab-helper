@@ -169,7 +169,7 @@ function PermissionPanel({ user, onClose, onPermissionCountChange }: PermissionP
 
   return (
     <tr>
-      <td colSpan={7} className="px-4 pb-4 pt-0">
+      <td colSpan={7} className="px-4 pb-4 pt-2">
         <div className="rounded-lg border border-border bg-muted/30 p-4">
           <div className="mb-3 flex items-center justify-between">
             <h3 className="text-sm font-semibold text-foreground">

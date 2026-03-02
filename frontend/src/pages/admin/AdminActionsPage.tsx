@@ -489,7 +489,7 @@ export function AdminActionsPage() {
                 if (isExpanded) {
                   rows.push(
                     <tr key={`perm-${action.id}`}>
-                      <td colSpan={7} className="px-4 pb-4 pt-0">
+                      <td colSpan={7} className="px-4 pb-4 pt-2">
                         <ActionPermissionPanel
                           actionId={action.id}
                           onClose={() => setExpandedActionId(null)}
