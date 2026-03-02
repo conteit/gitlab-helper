@@ -3,7 +3,7 @@
 ## Milestones
 
 - ✅ **v1.0 MVP** — Phases 1-5 (shipped 2026-03-02)
-- 🚧 **v1.1 Hardening** — Phases 6-8 (in progress)
+- 🚧 **v1.1 Hardening** — Phases 6-9 (in progress)
 
 ## Phases
 
@@ -24,7 +24,8 @@
 
 - [x] **Phase 6: Admin Permission Bypass** - Admins can trigger any action and see all actions without manual permission grants; demotion invalidates sessions immediately
 - [x] **Phase 7: Version Display** - App version is injected at build time and shown in the footer, with correct format for tagged and non-tagged commits
-- [ ] **Phase 8: Production Deployment ZIP** - Bash generator produces a clean, secret-free deployment archive with configurable port and image references
+- [x] **Phase 8: Production Deployment ZIP** - Bash generator produces a clean, secret-free deployment archive with configurable port and image references
+- [ ] **Phase 9: v1.1 Polish** - Fix ADMIN-06 UX cosmetic gap, sync ROADMAP state tracking, backfill SUMMARY frontmatter
 
 ## Phase Details
 
@@ -69,10 +70,20 @@ Plans:
   3. The script accepts port and image tag/registry parameters and reflects them in the generated compose
   4. The ZIP contains an example `config.yml` and a secrets skeleton with no real credentials
   5. The script fails with a non-zero exit code if the zipinfo check detects any secrets-like paths in the archive
-**Plans:** 1 plan
+**Plans:** 1/1 plans complete
 
 Plans:
-- [ ] 08-01-PLAN.md — Release pipeline script (build-release.sh) with Docker build/tag/push, deployment ZIP generation, and safety guardrails
+- [x] 08-01-PLAN.md — Release pipeline script (build-release.sh) with Docker build/tag/push, deployment ZIP generation, and safety guardrails
+
+### Phase 9: v1.1 Polish
+**Goal**: Close cosmetic and documentation gaps from milestone audit — filter admin users from action permission panel, fix ROADMAP state tracking, backfill SUMMARY frontmatter
+**Depends on**: Phase 8
+**Requirements**: ADMIN-06 (cosmetic fix)
+**Gap Closure**: Closes gaps from v1.1 milestone audit
+**Success Criteria** (what must be TRUE):
+  1. Admin users do not appear as individually-toggleable rows in the action permission panel on AdminActionsPage
+  2. Phase 6 SUMMARY frontmatter contains correct `requirements_completed` entries
+**Plans:** 0 plans
 
 ## Progress
 
@@ -84,5 +95,6 @@ Plans:
 | 4. Dashboard and Real-Time | v1.0 | 4/4 | Complete | 2026-03-01 |
 | 5. Gap Closure | v1.0 | 3/3 | Complete | 2026-03-02 |
 | 6. Admin Permission Bypass | v1.1 | 2/2 | Complete | 2026-03-02 |
-| 7. Version Display | 2/2 | Complete   | 2026-03-02 | 2026-03-02 |
-| 8. Production Deployment ZIP | v1.1 | 0/1 | Not started | - |
+| 7. Version Display | v1.1 | 2/2 | Complete | 2026-03-02 |
+| 8. Production Deployment ZIP | v1.1 | 1/1 | Complete | 2026-03-02 |
+| 9. v1.1 Polish | v1.1 | 0/0 | Not started | - |
