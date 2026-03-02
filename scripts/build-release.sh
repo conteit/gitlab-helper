@@ -78,19 +78,13 @@ echo ""
 # ---------------------------------------------------------------------------
 # 4. Docker build, tag, push
 # ---------------------------------------------------------------------------
-echo "--- Building Docker images ---"
-APP_VERSION="${TAG}" docker compose build
-
-echo ""
-echo "--- Tagging images ---"
 IMAGE_BACKEND="${REGISTRY}/gitlab-helper-backend:${TAG}"
 IMAGE_FRONTEND="${REGISTRY}/gitlab-helper-frontend:${TAG}"
 
-docker tag gitlab-helper-backend:latest "${IMAGE_BACKEND}"
-echo "Tagged: ${IMAGE_BACKEND}"
-
-docker tag gitlab-helper-frontend:latest "${IMAGE_FRONTEND}"
-echo "Tagged: ${IMAGE_FRONTEND}"
+echo "--- Building Docker images ---"
+IMAGE_BACKEND="${IMAGE_BACKEND}" IMAGE_FRONTEND="${IMAGE_FRONTEND}" APP_VERSION="${TAG}" docker compose build
+echo "Built: ${IMAGE_BACKEND}"
+echo "Built: ${IMAGE_FRONTEND}"
 
 echo ""
 echo "--- Pushing images ---"

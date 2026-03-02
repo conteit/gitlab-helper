@@ -1,5 +1,6 @@
 services:
   backend:
+    image: ${IMAGE_BACKEND:-gitlab-helper-backend:latest}
     build:
       context: ./backend
       args:
@@ -23,6 +24,7 @@ services:
       start_period: 10s
 
   frontend:
+    image: ${IMAGE_FRONTEND:-gitlab-helper-frontend:latest}
     build:
       context: ./frontend
       args:
