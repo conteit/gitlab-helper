@@ -100,8 +100,11 @@ Plans:
   3. SSE status updates are only delivered to users who have permission for that action — no action ID leakage
   4. Admin can reset a user's password from the Admin Users page via a button (not just curl)
   5. AdminActionsPage imports `relativeTime` from the shared utility instead of defining its own copy
+**Plans:** 3 plans
 Plans:
-- [ ] 05-01-PLAN.md — Gap closure: backend fixes (action CRUD category fields, SSE permission filter) + frontend fixes (password reset UI, navigateFallback, relativeTime import)
+- [ ] 05-01-PLAN.md — Backend: SSE permission filtering + categories endpoint
+- [ ] 05-02-PLAN.md — Frontend: PWA navigateFallback fix, relativeTime dedup, category combobox
+- [ ] 05-03-PLAN.md — Frontend: password reset dialog, badge contrast, action-side PermissionPanel, SSE permissions-changed handler
 
 ## Progress
 
@@ -114,4 +117,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 | 2. Auth and User Lifecycle | 5/5 | Complete   | 2026-03-01 |
 | 3. Pipeline Proxy and Admin | 6/6 | Complete   | 2026-03-01 |
 | 4. Dashboard and Real-Time | 4/4 | Complete   | 2026-03-01 |
-| 5. Gap Closure | 0/1 | Pending   | — |
+| 5. Gap Closure | 0/3 | Pending   | — |
