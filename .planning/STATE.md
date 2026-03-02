@@ -1,14 +1,14 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.0
-milestone_name: MVP
-status: shipped
-last_updated: "2026-03-02T09:00:00.000Z"
+milestone: v1.1
+milestone_name: Hardening
+status: defining_requirements
+last_updated: "2026-03-02T10:00:00.000Z"
 progress:
-  total_phases: 5
-  completed_phases: 5
-  total_plans: 21
-  completed_plans: 21
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
 ---
 
 # Project State
@@ -18,14 +18,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-02)
 
 **Core value:** Developers can safely trigger specific GitLab pipeline actions without needing elevated GitLab permissions, with full audit trail and access control.
-**Current focus:** v1.0 shipped — planning next milestone
+**Current focus:** v1.1 Hardening — admin bypass, production deployment, version display
 
 ## Current Position
 
-Milestone: v1.0 MVP — SHIPPED 2026-03-02
-Status: All 5 phases, 21 plans complete. Archived to .planning/milestones/
-
-Progress: [████████████████████] 100%
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-03-02 — Milestone v1.1 started
 
 ## Accumulated Context
 
@@ -36,9 +36,8 @@ All v1.0 decisions archived in PROJECT.md Key Decisions table and milestones/v1.
 ### Pending Todos
 
 1. **Admin users bypass action permissions** (api) — Admins should have implicit access to all actions without manual permission grants
-2. **Improve action permissions expand UX on users page** (ui)
-3. **Improve user status readability in admin table** (ui)
-4. **Create distributable deployment script without LDAP** (tooling) — Production deployment bundle without bundled LDAP, configurable port
+2. **Create distributable deployment ZIP** (tooling) — Production bundle with bash generator, configurable port + image tag, no test LDAP
+3. **App version in page footer** (ui) — Git tag on release, tag+SHA on regular commits
 
 ### Blockers/Concerns
 
@@ -47,5 +46,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-02
-Stopped at: v1.0 milestone completed and archived.
+Stopped at: Defining v1.1 requirements
 Resume file: None

@@ -27,7 +27,9 @@ Developers can safely trigger specific GitLab pipeline actions without needing e
 
 ### Active
 
-(None — planning next milestone)
+- [ ] Admin users implicitly bypass action permissions (no manual grants needed)
+- [ ] Distributable production deployment ZIP (bash generator script, configurable port + image tag/registry, no test LDAP)
+- [ ] App version displayed in page footer (git tag or tag+SHA for non-tag commits)
 
 ### Out of Scope
 
@@ -75,4 +77,4 @@ Developers can safely trigger specific GitLab pipeline actions without needing e
 | Cursor pagination for audit log | Stable under concurrent inserts, avoids timestamp collisions | ✓ Good |
 
 ---
-*Last updated: 2026-03-02 after v1.0 milestone*
+*Last updated: 2026-03-02 after v1.1 milestone started*
