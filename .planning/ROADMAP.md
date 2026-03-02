@@ -69,7 +69,10 @@ Plans:
   3. The script accepts port and image tag/registry parameters and reflects them in the generated compose
   4. The ZIP contains an example `config.yml` and a secrets skeleton with no real credentials
   5. The script fails with a non-zero exit code if the zipinfo check detects any secrets-like paths in the archive
-**Plans**: TBD
+**Plans:** 1 plan
+
+Plans:
+- [ ] 08-01-PLAN.md — Release pipeline script (build-release.sh) with Docker build/tag/push, deployment ZIP generation, and safety guardrails
 
 ## Progress
 
@@ -82,4 +85,4 @@ Plans:
 | 5. Gap Closure | v1.0 | 3/3 | Complete | 2026-03-02 |
 | 6. Admin Permission Bypass | v1.1 | 2/2 | Complete | 2026-03-02 |
 | 7. Version Display | 2/2 | Complete   | 2026-03-02 | 2026-03-02 |
-| 8. Production Deployment ZIP | v1.1 | 0/TBD | Not started | - |
+| 8. Production Deployment ZIP | v1.1 | 0/1 | Not started | - |
