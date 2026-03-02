@@ -25,9 +25,10 @@ export async function actionRoutes(
 ): Promise<void> {
   const { gitLabClient } = opts;
 
-  // Backfill gitlab_project_name for actions created before Phase 4.
-  // Runs once on first request, resolves project names from GitLab API and caches in DB.
-  // Also builds an in-memory cache of project ID → path_with_namespace for URL construction.
+  // In-memory cache of project ID → path_with_namespace for URL construction.
+  // Populated lazily: backfill runs once on first request (for pre-existing actions),
+  // and ensureProjectPathCached is called per-request for any project IDs not yet cached
+  // (covers actions created after server start).
   let projectNameBackfillDone = false;
   const projectPathCache = new Map<number, string>();
 
@@ -77,6 +78,36 @@ export async function actionRoutes(
     }
   }
 
+  // Resolve and cache path_with_namespace for any project IDs not yet in the cache.
+  // Called on every GET /api/actions request so newly-created actions get their path
+  // without requiring a server restart.
+  async function ensureProjectPathsCached(projectIds: number[]): Promise<void> {
+    if (!gitLabClient) return;
+    const uncached = projectIds.filter((pid) => !projectPathCache.has(pid));
+    if (uncached.length === 0) return;
+
+    for (const pid of uncached) {
+      try {
+        const project = await gitLabClient.get<{ name_with_namespace?: string; path_with_namespace?: string }>(
+          `/projects/${pid}`
+        );
+        if (project.path_with_namespace) {
+          projectPathCache.set(pid, project.path_with_namespace);
+        }
+        // Also backfill gitlab_project_name in DB if it is missing for this project
+        if (project.name_with_namespace ?? project.path_with_namespace) {
+          const displayName = project.name_with_namespace ?? project.path_with_namespace ?? `Project ${pid}`;
+          db.update(actions)
+            .set({ gitlab_project_name: displayName })
+            .where(and(eq(actions.gitlab_project_id, pid), isNull(actions.gitlab_project_name)))
+            .run();
+        }
+      } catch {
+        // Leave uncached — link will be hidden for this action until the project is accessible
+      }
+    }
+  }
+
   // All action routes require auth (but not admin)
   fastify.addHook('preHandler', requireAuth);
 
@@ -86,6 +117,7 @@ export async function actionRoutes(
   fastify.get('/', async (request, reply) => {
     await backfillProjectNames();
     const userId = request.session.user_id;
+
     const isAdmin = Boolean(request.session.is_admin);
 
     const selectedColumns = {
@@ -118,6 +150,8 @@ export async function actionRoutes(
     if (isAdmin) {
       // Admin bypass: return ALL actions (active + inactive) without permission join
       const allActions = db.select(selectedColumns).from(actions).all();
+      // Ensure project paths are cached for any project IDs added after server start
+      await ensureProjectPathsCached([...new Set(allActions.map((a) => a.gitlab_project_id))]);
       return reply.send(enrichWithPath(allActions));
     }
 
@@ -135,6 +169,8 @@ export async function actionRoutes(
       .where(eq(actions.is_active, 1))
       .all();
 
+    // Ensure project paths are cached for any project IDs added after server start
+    await ensureProjectPathsCached([...new Set(permitted.map((a) => a.gitlab_project_id))]);
     return reply.send(enrichWithPath(permitted));
   });
 
