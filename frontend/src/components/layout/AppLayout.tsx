@@ -2,6 +2,7 @@ import { Link, Outlet } from 'react-router'
 import { LogOut, Shield } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { UserMenu } from './UserMenu'
+import { AppFooter } from './AppFooter'
 
 export function AppLayout() {
   const { user, logout } = useAuth()
@@ -58,6 +59,8 @@ export function AppLayout() {
           <Outlet />
         </div>
       </main>
+
+      <AppFooter />
     </div>
   )
 }
