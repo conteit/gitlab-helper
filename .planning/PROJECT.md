@@ -2,7 +2,7 @@
 
 ## What This Is
 
-A secure web dashboard that lets developers trigger pre-configured GitLab pipeline actions (scheduled pipelines and manual jobs) they don't have direct access to, using a single super-user token. It provides real-time job-level status visibility with audit logging, user management, and per-action permissions — all deployed as a Dockerized PWA.
+A secure web dashboard that lets developers trigger pre-configured GitLab pipeline actions (scheduled pipelines and manual jobs) they don't have direct access to, using a single super-user token. It provides real-time job-level status visibility via SSE with audit logging, user management, and per-action permissions — deployed as a Dockerized PWA with LDAP/AD authentication support.
 
 ## Core Value
 
@@ -12,58 +12,67 @@ Developers can safely trigger specific GitLab pipeline actions without needing e
 
 ### Validated
 
-(None yet — ship to validate)
+- ✓ Proxy scheduled pipeline triggers and manual job plays across multiple GitLab projects via single super-user token — v1.0
+- ✓ Job-level pipeline status visibility with real-time updates (SSE) — v1.0
+- ✓ Card-based dashboard UI showing actions grouped with live pipeline status — v1.0
+- ✓ User authentication via local username/password and LDAP/AD — v1.0
+- ✓ Per-action permission management by admin — v1.0
+- ✓ Admin UI for configuring GitLab projects, actions, users, and permissions — v1.0
+- ✓ Audit logging of all user actions with admin viewing — v1.0
+- ✓ Self-registration with admin approval for action permissions — v1.0
+- ✓ Password management: admin reset → forced change on login, user self-change, no email recovery — v1.0
+- ✓ PWA support for mobile/offline access — v1.0
+- ✓ SQLite storage for low-footprint deployment — v1.0
+- ✓ Docker Compose deployment — v1.0
 
 ### Active
 
-- [ ] Proxy scheduled pipeline triggers and manual job plays across multiple GitLab projects via single super-user token
-- [ ] Job-level pipeline status visibility with real-time updates (SSE/WebSocket)
-- [ ] Card-based dashboard UI showing actions grouped with live pipeline status
-- [ ] User authentication via local username/password and LDAP/AD
-- [ ] Per-action permission management by admin
-- [ ] Admin UI for configuring GitLab projects, actions, users, and permissions
-- [ ] Audit logging of all user actions with admin viewing
-- [ ] Self-registration with admin approval for action permissions
-- [ ] Password management: admin reset → forced change on login, user self-change, no email recovery
-- [ ] PWA support for mobile/offline access
-- [ ] SQLite storage for low-footprint deployment
-- [ ] Docker Compose deployment
+(None — planning next milestone)
 
 ### Out of Scope
 
-- Email-based password recovery — admin handles resets manually
-- Role-based permissions — per-action granularity is sufficient for medium team
+- Email-based password recovery — admin handles resets manually; avoids SMTP config
+- Role-based permissions — per-action granularity sufficient for 15-50 users
 - LDAP group-to-permission mapping — LDAP used for authentication only
-- Job log viewing — job-level status is sufficient (running/success/failed)
+- Job log viewing — job-level status is sufficient (running/success/failed), link to GitLab for details
 - GitLab OAuth login — LDAP + local auth covers the use case
+- Pipeline variables at trigger time — actions are pre-configured; user-supplied variables defeat security model
+- Multi-tenant support — single admin manages all; run second instance if needed
 
 ## Context
 
 - **Problem:** GitLab's access control doesn't allow fine-grained pipeline action permissions. Developers need to trigger specific scheduled pipelines and play manual jobs but lack the required project-level access.
-- **Current workaround:** Asking someone with access to trigger actions, or granting overly broad permissions.
-- **Team size:** 15-50 users with 20-50 configured actions across multiple GitLab projects.
-- **Single token architecture:** One GitLab API token (super-user) is configured server-side and used to proxy all actions. This avoids distributing credentials and centralizes audit.
-- **LDAP/AD:** Organization uses Active Directory for identity. LDAP integration provides SSO-like login experience but permissions remain app-managed.
+- **Shipped:** v1.0 MVP on 2026-03-02 — 7,341 LOC TypeScript/TSX/CSS
+- **Tech stack:** Fastify v5 + React 19 + SQLite (WAL mode) + Drizzle ORM + Tailwind CSS v4 + shadcn/ui
+- **Deployment:** Docker Compose (nginx frontend, Fastify backend, SQLite volume)
+- **Team size:** 15-50 users with 20-50 configured actions across multiple GitLab projects
+- **Single token architecture:** One GitLab API token (super-user) configured server-side and used to proxy all actions. Centralizes audit.
+- **LDAP/AD:** Organization uses Active Directory for identity. LDAP integration provides SSO-like login but permissions remain app-managed.
+- **Known tech debt:** Audit log filter stale event names, unused single-user endpoint, minor type mismatches (see MILESTONES.md)
 
 ## Constraints
 
-- **Tech stack**: Node.js (Express or Fastify) backend + React frontend + SQLite
+- **Tech stack**: Fastify backend + React frontend + SQLite (WAL mode)
 - **Deployment**: Docker Compose on single VM
 - **Security**: GitLab API token must never be exposed to the client; all GitLab API calls happen server-side
-- **Real-time**: SSE or WebSocket for pipeline status updates
-- **PWA**: Service worker for offline shell + installability
+- **Real-time**: SSE for pipeline status updates (not WebSocket — simpler, sufficient)
+- **PWA**: Service worker caches static assets only, never API responses
 
 ## Key Decisions
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Single super-user token (not per-user tokens) | Simplifies config, centralizes audit, avoids token management per user | — Pending |
-| Admin UI for action config (not YAML file) | Easier ongoing management for non-technical admins | — Pending |
-| LDAP for auth only (not permission mapping) | Keeps permission model simple, admin assigns per-action | — Pending |
-| Per-action permissions (not role-based) | Sufficient granularity for medium team, simpler to implement | — Pending |
-| React (not Vue/vanilla) | Larger ecosystem, team familiarity, good for complex dashboards | — Pending |
-| SQLite (not Postgres) | Low-footprint, single-file DB, easy Docker deployment | — Pending |
-| SSE/WebSocket for status (not polling) | Better UX for real-time pipeline status updates | — Pending |
+| Single super-user token (not per-user tokens) | Simplifies config, centralizes audit, avoids token management per user | ✓ Good — clean proxy model |
+| Admin UI for action config (not YAML file) | Easier ongoing management for non-technical admins | ✓ Good — full CRUD with GitLab discovery |
+| LDAP for auth only (not permission mapping) | Keeps permission model simple, admin assigns per-action | ✓ Good — separation works well |
+| Per-action permissions (not role-based) | Sufficient granularity for medium team, simpler to implement | ✓ Good — direct and understandable |
+| React 19 + Tailwind v4 + shadcn/ui | Modern stack, good DX, consistent component library | ✓ Good |
+| SQLite with WAL mode (not Postgres) | Low-footprint, single-file DB, easy Docker deployment | ✓ Good — WAL handles concurrency well |
+| SSE (not WebSocket or polling) | Simpler than WS, real-time enough for pipeline status | ✓ Good — reply.hijack() for reliable streaming |
+| Fastify v5 (not Express) | Plugin system, schema validation, better TypeScript support | ✓ Good — clean plugin architecture |
+| Session-based auth (not JWT) | Instant session invalidation on password reset and permission revocation | ✓ Good — critical for security model |
+| Custom migration runner (not drizzle-kit) | Needed trigger DDL that drizzle-kit can't generate | ✓ Good — supports append-only audit enforcement |
+| Cursor pagination for audit log | Stable under concurrent inserts, avoids timestamp collisions | ✓ Good |
 
 ---
-*Last updated: 2026-03-01 after initialization*
+*Last updated: 2026-03-02 after v1.0 milestone*
