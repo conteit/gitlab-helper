@@ -71,30 +71,42 @@ export async function actionRoutes(
   fastify.addHook('preHandler', requireAuth);
 
   // GET /api/actions — List actions the current user has permission to trigger
+  // Admin users see ALL actions (including inactive) without permission join.
+  // Non-admin users see only active actions they have explicit permission for.
   fastify.get('/', async (request, reply) => {
     await backfillProjectNames();
     const userId = request.session.user_id;
+    const isAdmin = Boolean(request.session.is_admin);
 
+    const selectedColumns = {
+      id: actions.id,
+      name: actions.name,
+      description: actions.description,
+      type: actions.type,
+      gitlab_project_id: actions.gitlab_project_id,
+      gitlab_ref: actions.gitlab_ref,
+      gitlab_job_name: actions.gitlab_job_name,
+      pipeline_schedule_id: actions.pipeline_schedule_id,
+      last_triggered_at: actions.last_triggered_at,
+      last_triggered_by: actions.last_triggered_by,
+      trigger_count: actions.trigger_count,
+      last_status: actions.last_status,
+      is_active: actions.is_active,
+      category: actions.category,
+      gitlab_project_name: actions.gitlab_project_name,
+      created_at: actions.created_at,
+      updated_at: actions.updated_at,
+    };
+
+    if (isAdmin) {
+      // Admin bypass: return ALL actions (active + inactive) without permission join
+      const allActions = db.select(selectedColumns).from(actions).all();
+      return reply.send(allActions);
+    }
+
+    // Non-admin: inner join on permissions, filter to active only (unchanged)
     const permitted = db
-      .select({
-        id: actions.id,
-        name: actions.name,
-        description: actions.description,
-        type: actions.type,
-        gitlab_project_id: actions.gitlab_project_id,
-        gitlab_ref: actions.gitlab_ref,
-        gitlab_job_name: actions.gitlab_job_name,
-        pipeline_schedule_id: actions.pipeline_schedule_id,
-        last_triggered_at: actions.last_triggered_at,
-        last_triggered_by: actions.last_triggered_by,
-        trigger_count: actions.trigger_count,
-        last_status: actions.last_status,
-        is_active: actions.is_active,
-        category: actions.category,
-        gitlab_project_name: actions.gitlab_project_name,
-        created_at: actions.created_at,
-        updated_at: actions.updated_at,
-      })
+      .select(selectedColumns)
       .from(actions)
       .innerJoin(
         userActionPermissions,
@@ -189,27 +201,30 @@ export async function actionRoutes(
     }
 
     const userId = request.session.user_id;
+    const isAdmin = Boolean(request.session.is_admin);
 
-    // Permission check BEFORE any GitLab call
-    const permission = db
-      .select()
-      .from(userActionPermissions)
-      .where(
-        and(
-          eq(userActionPermissions.user_id, userId),
-          eq(userActionPermissions.action_id, actionId)
-        )
-      )
-      .get();
-
-    if (!permission) {
-      return reply.status(403).send({ error: 'Forbidden' });
-    }
-
-    // Load action
+    // Load action FIRST — is_active check applies to both admin and non-admin
     const action = db.select().from(actions).where(eq(actions.id, actionId)).get();
     if (!action || action.is_active !== 1) {
       return reply.status(404).send({ error: 'Action not found or inactive' });
+    }
+
+    // Permission check — admin bypasses, non-admin requires permission row
+    if (!isAdmin) {
+      const permission = db
+        .select()
+        .from(userActionPermissions)
+        .where(
+          and(
+            eq(userActionPermissions.user_id, userId),
+            eq(userActionPermissions.action_id, actionId)
+          )
+        )
+        .get();
+
+      if (!permission) {
+        return reply.status(403).send({ error: 'Forbidden' });
+      }
     }
 
     const now = new Date().toISOString();
