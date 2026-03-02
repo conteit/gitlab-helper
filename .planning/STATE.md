@@ -50,6 +50,9 @@ Progress: [████░░░░░░] 40%
 ### Decisions
 
 Recent decisions affecting current work:
+- [07-01]: frontend/.env is gitignored by project convention; .env.example committed instead; local .env exists untracked for dev
+- [07-01]: APP_VERSION defaults to 'dev' at all levels so docker compose up works without running build.sh
+- [07-01]: Version logged at startup unconditionally (not gated on config presence) — always visible in container logs
 - [07-02]: AppFooter contains version string only — no links, app name, or other content, keeping it minimal and unobtrusive
 - [07-02]: Login/register restructured to flex-col with flex-1 centering wrapper for sticky footer without breaking form centering
 - [07-02]: ?? 'dev' fallback for VITE_APP_VERSION ensures local dev shows readable version without Docker build

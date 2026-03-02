@@ -53,7 +53,7 @@ Plans:
   2. A Docker image built from a tagged commit (e.g., `v1.1.0`) shows `v1.1.0` in the footer
   3. A Docker image built from an untagged commit shows `v1.1.0-abc1234` (tag+SHA) in the footer
   4. Building the Docker image without passing `APP_VERSION` build-arg defaults to `dev`, not a build error
-**Plans:** 2 plans
+**Plans:** 2/2 plans complete
 
 Plans:
 - [x] 07-01-PLAN.md — Build infrastructure + backend version (build script, Dockerfiles, docker-compose args, health endpoint, startup log)
@@ -81,5 +81,5 @@ Plans:
 | 4. Dashboard and Real-Time | v1.0 | 4/4 | Complete | 2026-03-01 |
 | 5. Gap Closure | v1.0 | 3/3 | Complete | 2026-03-02 |
 | 6. Admin Permission Bypass | v1.1 | 2/2 | Complete | 2026-03-02 |
-| 7. Version Display | v1.1 | 2/2 | Complete | 2026-03-02 |
+| 7. Version Display | 2/2 | Complete   | 2026-03-02 | 2026-03-02 |
 | 8. Production Deployment ZIP | v1.1 | 0/TBD | Not started | - |
