@@ -9,12 +9,12 @@ Requirements for v1.1 Hardening release. Each maps to roadmap phases.
 
 ### Admin Permissions
 
-- [ ] **ADMIN-01**: Admin users can trigger any action without explicit permission grants
-- [ ] **ADMIN-02**: Admin users see all actions on the dashboard regardless of permission table
-- [ ] **ADMIN-03**: Demoting an admin invalidates their active session immediately
+- [x] **ADMIN-01**: Admin users can trigger any action without explicit permission grants
+- [x] **ADMIN-02**: Admin users see all actions on the dashboard regardless of permission table
+- [x] **ADMIN-03**: Demoting an admin invalidates their active session immediately
 - [ ] **ADMIN-04**: Users admin table shows "All (admin)" instead of permission count for admin users
 - [ ] **ADMIN-05**: Permission expand panel is hidden for admin users on the users page
-- [ ] **ADMIN-06**: Action permission list shows a disabled, always-selected "All admin users" entry instead of listing admin users individually
+- [x] **ADMIN-06**: Action permission list shows a disabled, always-selected "All admin users" entry instead of listing admin users individually
 
 ### Version Display
 
@@ -59,12 +59,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| ADMIN-01 | Phase 6 | Pending |
-| ADMIN-02 | Phase 6 | Pending |
-| ADMIN-03 | Phase 6 | Pending |
+| ADMIN-01 | Phase 6 | Complete (06-01) |
+| ADMIN-02 | Phase 6 | Complete (06-01) |
+| ADMIN-03 | Phase 6 | Complete (06-01) |
 | ADMIN-04 | Phase 6 | Pending |
 | ADMIN-05 | Phase 6 | Pending |
-| ADMIN-06 | Phase 6 | Pending |
+| ADMIN-06 | Phase 6 | Complete (06-01) |
 | VER-01 | Phase 7 | Pending |
 | VER-02 | Phase 7 | Pending |
 | VER-03 | Phase 7 | Pending |
@@ -82,4 +82,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-03-02*
-*Last updated: 2026-03-02 after roadmap creation*
+*Last updated: 2026-03-02 after plan 06-01 completion*

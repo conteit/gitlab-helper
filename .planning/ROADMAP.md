@@ -41,7 +41,7 @@
 **Plans:** 2 plans
 
 Plans:
-- [ ] 06-01-PLAN.md — Backend admin bypass (actions GET/POST, demotion guard, session invalidation, permission filtering)
+- [x] 06-01-PLAN.md — Backend admin bypass (actions GET/POST, demotion guard, session invalidation, permission filtering)
 - [ ] 06-02-PLAN.md — Frontend admin UI (dashboard muting, users page display, permission panel group entry, flash message)
 
 ### Phase 7: Version Display
@@ -76,6 +76,6 @@ Plans:
 | 3. Pipeline Proxy and Admin | v1.0 | 6/6 | Complete | 2026-03-01 |
 | 4. Dashboard and Real-Time | v1.0 | 4/4 | Complete | 2026-03-01 |
 | 5. Gap Closure | v1.0 | 3/3 | Complete | 2026-03-02 |
-| 6. Admin Permission Bypass | v1.1 | 0/2 | Planned | - |
+| 6. Admin Permission Bypass | v1.1 | 1/2 | In progress | - |
 | 7. Version Display | v1.1 | 0/TBD | Not started | - |
 | 8. Production Deployment ZIP | v1.1 | 0/TBD | Not started | - |
