@@ -3,7 +3,7 @@
 ## Milestones
 
 - ✅ **v1.0 MVP** — Phases 1-5 (shipped 2026-03-02)
-- 🚧 **v1.1 Hardening** — Phases 6-9 (in progress)
+- ✅ **v1.1 Hardening** — Phases 6-9 (shipped 2026-03-02)
 
 ## Phases
 
@@ -18,14 +18,14 @@
 
 </details>
 
-### 🚧 v1.1 Hardening (In Progress)
+### ✅ v1.1 Hardening (Shipped 2026-03-02)
 
 **Milestone Goal:** Admins bypass permission checks implicitly, version is visible in the footer, and operators can generate a clean production deployment ZIP.
 
 - [x] **Phase 6: Admin Permission Bypass** - Admins can trigger any action and see all actions without manual permission grants; demotion invalidates sessions immediately
 - [x] **Phase 7: Version Display** - App version is injected at build time and shown in the footer, with correct format for tagged and non-tagged commits
 - [x] **Phase 8: Production Deployment ZIP** - Bash generator produces a clean, secret-free deployment archive with configurable port and image references
-- [ ] **Phase 9: v1.1 Polish** - Fix ADMIN-06 UX cosmetic gap, sync ROADMAP state tracking, backfill SUMMARY frontmatter
+- [x] **Phase 9: v1.1 Polish** - Fix ADMIN-06 UX cosmetic gap, sync ROADMAP state tracking, backfill SUMMARY frontmatter
 
 ## Phase Details
 
@@ -86,7 +86,7 @@ Plans:
 **Plans:** 1 plan
 
 Plans:
-- [ ] 09-01-PLAN.md — Filter admin users from permission panel, backfill Phase 6 SUMMARY frontmatter
+- [x] 09-01-PLAN.md — Filter admin users from permission panel, backfill Phase 6 SUMMARY frontmatter
 
 ## Progress
 
@@ -100,4 +100,4 @@ Plans:
 | 6. Admin Permission Bypass | v1.1 | 2/2 | Complete | 2026-03-02 |
 | 7. Version Display | v1.1 | 2/2 | Complete | 2026-03-02 |
 | 8. Production Deployment ZIP | v1.1 | 1/1 | Complete | 2026-03-02 |
-| 9. v1.1 Polish | v1.1 | 0/1 | Not started | - |
+| 9. v1.1 Polish | v1.1 | 1/1 | Complete | 2026-03-02 |
