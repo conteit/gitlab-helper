@@ -234,6 +234,77 @@ function ProjectSearch({
   )
 }
 
+// ---------- CategoryCombobox ----------
+
+function CategoryCombobox({
+  value,
+  onChange,
+  categories,
+}: {
+  value: string
+  onChange: (val: string) => void
+  categories: string[]
+}) {
+  const [open, setOpen] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
+
+  const filtered = value
+    ? categories.filter((c) => c.toLowerCase().includes(value.toLowerCase()))
+    : categories
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClick)
+    return () => document.removeEventListener('mousedown', handleClick)
+  }, [])
+
+  const handleSelect = (category: string) => {
+    onChange(category)
+    setOpen(false)
+  }
+
+  return (
+    <div ref={containerRef} className="relative">
+      <input
+        id="category"
+        type="text"
+        value={value}
+        onChange={(e) => {
+          onChange(e.target.value)
+          setOpen(true)
+        }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' || e.key === 'Enter') setOpen(false)
+        }}
+        placeholder="e.g., Deployments, CI/CD, Infrastructure"
+        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        autoComplete="off"
+      />
+      {open && filtered.length > 0 && (
+        <ul className="absolute z-50 mt-1 w-full rounded-md border border-border bg-background shadow-lg max-h-48 overflow-auto">
+          {filtered.map((category) => (
+            <li key={category}>
+              <button
+                type="button"
+                onClick={() => handleSelect(category)}
+                className="w-full px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground transition-colors"
+              >
+                {category}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 // ---------- Main component ----------
 
 export function AdminActionFormPage() {
@@ -253,6 +324,7 @@ export function AdminActionFormPage() {
     gitlab_project_name: '',
   })
   const [projectLabel, setProjectLabel] = useState('')
+  const [categories, setCategories] = useState<string[]>([])
   const [schedules, setSchedules] = useState<GitLabSchedule[]>([])
   const [jobs, setJobs] = useState<GitLabJob[]>([])
   const [isLoadingAction, setIsLoadingAction] = useState(isEdit)
@@ -296,6 +368,14 @@ export function AdminActionFormPage() {
       })
       .finally(() => setIsLoadingAction(false))
   }, [isEdit, id])
+
+  // Fetch existing categories for combobox suggestions
+  useEffect(() => {
+    fetch('/api/admin/actions/categories')
+      .then((r) => r.json())
+      .then((data: string[]) => setCategories(data))
+      .catch(() => {}) // Non-blocking — input still works without suggestions
+  }, [])
 
   // Fetch schedules when project + type changes
   const fetchSchedules = useCallback(async (projectId: number) => {
@@ -503,13 +583,10 @@ export function AdminActionFormPage() {
           <label htmlFor="category" className="block text-sm font-medium text-foreground">
             Category
           </label>
-          <input
-            id="category"
-            type="text"
-            value={form.category}
-            onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
-            placeholder="e.g., Deployments, CI/CD, Infrastructure"
-            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          <CategoryCombobox
+            value={form.category || ''}
+            onChange={(val: string) => setForm((prev) => ({ ...prev, category: val }))}
+            categories={categories}
           />
           <p className="text-xs text-muted-foreground">Used to group actions on the dashboard.</p>
         </div>
