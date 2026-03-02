@@ -27,27 +27,35 @@ export async function actionRoutes(
 
   // Backfill gitlab_project_name for actions created before Phase 4.
   // Runs once on first request, resolves project names from GitLab API and caches in DB.
+  // Also builds an in-memory cache of project ID → path_with_namespace for URL construction.
   let projectNameBackfillDone = false;
+  const projectPathCache = new Map<number, string>();
+
   async function backfillProjectNames(): Promise<void> {
     if (projectNameBackfillDone || !gitLabClient) return;
     projectNameBackfillDone = true;
+
+    // Resolve paths for ALL known project IDs (needed for URL construction)
+    const allProjectIds = [...new Set(
+      db.select({ gitlab_project_id: actions.gitlab_project_id }).from(actions).all()
+        .map((a) => a.gitlab_project_id)
+    )];
 
     const missing = db.select({ id: actions.id, gitlab_project_id: actions.gitlab_project_id })
       .from(actions)
       .where(isNull(actions.gitlab_project_name))
       .all();
 
-    if (missing.length === 0) return;
-
-    // Deduplicate project IDs
-    const projectIds = [...new Set(missing.map((a) => a.gitlab_project_id))];
     const nameMap = new Map<number, string>();
 
-    for (const pid of projectIds) {
+    for (const pid of allProjectIds) {
       try {
         const project = await gitLabClient.get<{ name_with_namespace?: string; path_with_namespace?: string }>(
           `/projects/${pid}`
         );
+        if (project.path_with_namespace) {
+          projectPathCache.set(pid, project.path_with_namespace);
+        }
         nameMap.set(pid, project.name_with_namespace ?? project.path_with_namespace ?? `Project ${pid}`);
       } catch {
         nameMap.set(pid, `Project ${pid}`);
@@ -64,7 +72,9 @@ export async function actionRoutes(
       }
     }
 
-    console.log(`[actions] Backfilled gitlab_project_name for ${missing.length} action(s)`);
+    if (missing.length > 0) {
+      console.log(`[actions] Backfilled gitlab_project_name for ${missing.length} action(s)`);
+    }
   }
 
   // All action routes require auth (but not admin)
@@ -98,10 +108,17 @@ export async function actionRoutes(
       updated_at: actions.updated_at,
     };
 
+    // Enrich rows with gitlab_project_path from in-memory cache
+    const enrichWithPath = <T extends { gitlab_project_id: number }>(rows: T[]) =>
+      rows.map((row) => ({
+        ...row,
+        gitlab_project_path: projectPathCache.get(row.gitlab_project_id) ?? null,
+      }));
+
     if (isAdmin) {
       // Admin bypass: return ALL actions (active + inactive) without permission join
       const allActions = db.select(selectedColumns).from(actions).all();
-      return reply.send(allActions);
+      return reply.send(enrichWithPath(allActions));
     }
 
     // Non-admin: inner join on permissions, filter to active only (unchanged)
@@ -118,7 +135,7 @@ export async function actionRoutes(
       .where(eq(actions.is_active, 1))
       .all();
 
-    return reply.send(permitted);
+    return reply.send(enrichWithPath(permitted));
   });
 
   // GET /api/actions/stream — SSE endpoint for real-time status updates

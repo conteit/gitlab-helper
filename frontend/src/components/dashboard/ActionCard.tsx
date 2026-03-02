@@ -17,6 +17,7 @@ export interface DashboardAction {
   is_active: number
   category: string | null
   gitlab_project_name: string | null
+  gitlab_project_path: string | null
   created_at: string
   updated_at: string
 }
@@ -24,6 +25,7 @@ export interface DashboardAction {
 interface ActionCardProps {
   action: DashboardAction
   compact: boolean
+  gitlabBaseUrl: string | null
   onTrigger: (id: number) => Promise<void>
   isTriggering: boolean
   justFailed: boolean
@@ -49,7 +51,7 @@ function statusBarClass(status: string | null): string {
   }
 }
 
-export function ActionCard({ action, compact, onTrigger, isTriggering, justFailed }: ActionCardProps) {
+export function ActionCard({ action, compact, gitlabBaseUrl, onTrigger, isTriggering, justFailed }: ActionCardProps) {
   const triggeredAgo = useRelativeTime(action.last_triggered_at)
   const isInactive = action.is_active === 0
 
@@ -59,7 +61,11 @@ export function ActionCard({ action, compact, onTrigger, isTriggering, justFaile
       ? 'animate-[card-shake_0.4s_ease-in-out]'
       : ''
 
-  const gitlabProjectUrl = `/projects/${action.gitlab_project_id}`
+  const gitlabProjectUrl = gitlabBaseUrl && action.gitlab_project_path
+    ? action.type === 'scheduled_pipeline'
+      ? `${gitlabBaseUrl}/${action.gitlab_project_path}/-/pipeline_schedules`
+      : `${gitlabBaseUrl}/${action.gitlab_project_path}/-/pipelines`
+    : null
 
   if (compact) {
     return (
@@ -97,15 +103,17 @@ export function ActionCard({ action, compact, onTrigger, isTriggering, justFaile
         {/* Header row: name + gitlab link */}
         <div className="flex items-start justify-between gap-2">
           <h3 className="font-semibold text-card-foreground leading-tight">{action.name}</h3>
-          <a
-            href={gitlabProjectUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Open ${action.gitlab_project_name ?? 'project'} in GitLab`}
-            className="text-muted-foreground hover:text-foreground transition-colors shrink-0 mt-0.5"
-          >
-            <ExternalLink className="h-4 w-4" aria-hidden="true" />
-          </a>
+          {gitlabProjectUrl && (
+            <a
+              href={gitlabProjectUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open ${action.gitlab_project_name ?? 'project'} in GitLab`}
+              className="text-muted-foreground hover:text-foreground transition-colors shrink-0 mt-0.5"
+            >
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            </a>
+          )}
         </div>
 
         {/* Description */}
