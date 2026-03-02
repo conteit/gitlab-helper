@@ -31,9 +31,9 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **DASH-01**: Card-based action dashboard showing only user's permitted actions
 - [x] **DASH-02**: Each card shows job-level status (running/success/failed) with visual badge
 - [x] **DASH-03**: Real-time status updates via SSE (per-user, permission-filtered)
-- [ ] **DASH-04**: Actions grouped by project/category with collapsible sections
+- [x] **DASH-04**: Actions grouped by project/category with collapsible sections
 - [x] **DASH-05**: Mobile-responsive card layout with large tap targets
-- [ ] **DASH-06**: PWA with manifest.json and service worker for installability
+- [x] **DASH-06**: PWA with manifest.json and service worker for installability
 
 ### Admin
 
@@ -113,9 +113,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DASH-01 | Phase 4 | Complete |
 | DASH-02 | Phase 4 | Complete |
 | DASH-03 | Phase 4 | Complete |
-| DASH-04 | Phase 5 | Pending |
+| DASH-04 | Phase 5 | Complete |
 | DASH-05 | Phase 4 | Complete |
-| DASH-06 | Phase 5 | Pending |
+| DASH-06 | Phase 5 | Complete |
 
 **Coverage:**
 - v1 requirements: 27 total

@@ -51,6 +51,7 @@ Progress: [█████████████████░░░] 90%
 
 *Updated after each plan completion*
 | Phase 05-gap-closure P01 | 2 | 2 tasks | 4 files |
+| Phase 05-gap-closure P02 | 8 | 2 tasks | 3 files |
 | Phase 01-foundation P01 | 6 | 2 tasks | 18 files |
 | Phase 01-foundation P02 | 3 | 2 tasks | 9 files |
 | Phase 01-foundation P03 | 9 | 1 task | 4 files |
@@ -136,6 +137,9 @@ Recent decisions affecting current work:
 - [Phase 04-03]: Install prompt deferred at module level via beforeinstallprompt capture; hasTriggeredRef ensures one-shot prompt per session
 - [Phase 04]: SSE streaming replaced @fastify/sse with direct reply.hijack() for reliable chunk flushing without buffering issues
 - [Phase 04]: PWA install prompt changed from modal to dismissible banner — less intrusive, dismissed state persisted in localStorage
+- [Phase 05-02]: CategoryCombobox defined inline in AdminActionFormPage.tsx — no new file, keeps combobox patterns co-located with ProjectSearch
+- [Phase 05-02]: Category suggestions pre-fetched on mount, filtered locally — small stable list, avoids API latency on typing
+- [Phase 05-02]: navigateFallback changed to /offline.html — PWA now serves real offline page instead of broken app shell when navigating offline
 - [Phase 05-01]: SseClient interface with isAdmin+permittedActionIds — admin clients bypass filter without per-broadcast DB query; non-admin clients filtered at broadcast time
 - [Phase 05-01]: permittedActionIds loaded at SSE connect time — avoids per-broadcast DB query overhead
 - [Phase 05-01]: GET /categories registered before /:id to prevent Fastify param collision (Fastify matches routes in registration order)
@@ -154,5 +158,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-02
-Stopped at: Completed 05-01-PLAN.md — Permission-filtered SSE and categories endpoint. TypeScript and Docker verified.
+Stopped at: Completed 05-02-PLAN.md — PWA offline.html fallback fixed, relativeTime deduped, category combobox with suggestions implemented.
 Resume file: None
