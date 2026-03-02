@@ -18,7 +18,7 @@ Requirements for v1.1 Hardening release. Each maps to roadmap phases.
 
 ### Version Display
 
-- [ ] **VER-01**: App version is displayed in the main app footer
+- [x] **VER-01**: App version is displayed in the main app footer
 - [ ] **VER-02**: Version shows git tag on tagged commits (e.g., `v1.1.0`)
 - [ ] **VER-03**: Version shows tag+SHA on non-tag commits (e.g., `v1.1.0-abc1234`)
 - [ ] **VER-04**: Version is injected at build time via Docker build-arg for CI builds
@@ -65,7 +65,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ADMIN-04 | Phase 6 | Complete (06-02) |
 | ADMIN-05 | Phase 6 | Complete (06-02) |
 | ADMIN-06 | Phase 6 | Complete (06-02) |
-| VER-01 | Phase 7 | Pending |
+| VER-01 | Phase 7 | Complete (07-02) |
 | VER-02 | Phase 7 | Pending |
 | VER-03 | Phase 7 | Pending |
 | VER-04 | Phase 7 | Pending |

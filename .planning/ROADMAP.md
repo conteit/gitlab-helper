@@ -22,8 +22,8 @@
 
 **Milestone Goal:** Admins bypass permission checks implicitly, version is visible in the footer, and operators can generate a clean production deployment ZIP.
 
-- [ ] **Phase 6: Admin Permission Bypass** - Admins can trigger any action and see all actions without manual permission grants; demotion invalidates sessions immediately
-- [ ] **Phase 7: Version Display** - App version is injected at build time and shown in the footer, with correct format for tagged and non-tagged commits
+- [x] **Phase 6: Admin Permission Bypass** - Admins can trigger any action and see all actions without manual permission grants; demotion invalidates sessions immediately
+- [x] **Phase 7: Version Display** - App version is injected at build time and shown in the footer, with correct format for tagged and non-tagged commits
 - [ ] **Phase 8: Production Deployment ZIP** - Bash generator produces a clean, secret-free deployment archive with configurable port and image references
 
 ## Phase Details
@@ -56,8 +56,8 @@ Plans:
 **Plans:** 2 plans
 
 Plans:
-- [ ] 07-01-PLAN.md — Build infrastructure + backend version (build script, Dockerfiles, docker-compose args, health endpoint, startup log)
-- [ ] 07-02-PLAN.md — Frontend footer (AppFooter component, AppLayout, LoginPage, RegisterPage integration)
+- [x] 07-01-PLAN.md — Build infrastructure + backend version (build script, Dockerfiles, docker-compose args, health endpoint, startup log)
+- [x] 07-02-PLAN.md — Frontend footer (AppFooter component, AppLayout, LoginPage, RegisterPage integration)
 
 ### Phase 8: Production Deployment ZIP
 **Goal**: A bash generator script produces a distributable deployment archive containing a clean production docker-compose.yml (no test LDAP, image references, configurable port), example config, and secrets skeleton — with a guard that prevents secrets from being bundled
@@ -80,6 +80,6 @@ Plans:
 | 3. Pipeline Proxy and Admin | v1.0 | 6/6 | Complete | 2026-03-01 |
 | 4. Dashboard and Real-Time | v1.0 | 4/4 | Complete | 2026-03-01 |
 | 5. Gap Closure | v1.0 | 3/3 | Complete | 2026-03-02 |
-| 6. Admin Permission Bypass | v1.1 | 2/2 | In progress | - |
-| 7. Version Display | v1.1 | 0/2 | Not started | - |
+| 6. Admin Permission Bypass | v1.1 | 2/2 | Complete | 2026-03-02 |
+| 7. Version Display | v1.1 | 2/2 | Complete | 2026-03-02 |
 | 8. Production Deployment ZIP | v1.1 | 0/TBD | Not started | - |

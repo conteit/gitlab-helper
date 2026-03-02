@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Hardening
-status: unknown
-last_updated: "2026-03-02T09:19:19.510Z"
+status: in_progress
+last_updated: "2026-03-02T11:51:27Z"
 progress:
   total_phases: 1
   completed_phases: 1
-  total_plans: 2
-  completed_plans: 2
+  total_plans: 4
+  completed_plans: 4
 ---
 
 # Project State
@@ -18,29 +18,30 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-02)
 
 **Core value:** Developers can safely trigger specific GitLab pipeline actions without needing elevated GitLab permissions, with full audit trail and access control.
-**Current focus:** Phase 6 — Admin Permission Bypass
+**Current focus:** Phase 7 — Version Display
 
 ## Current Position
 
-Phase: 6 of 8 (Admin Permission Bypass)
-Plan: 2 of 3 complete
-Status: In progress
-Last activity: 2026-03-02 — Completed plan 06-02 (admin permission bypass frontend)
+Phase: 7 of 8 (Version Display)
+Plan: 2 of 2 complete
+Status: Phase 7 complete
+Last activity: 2026-03-02 — Completed plan 07-02 (AppFooter component and integration)
 
-Progress: [██░░░░░░░░] 20%
+Progress: [████░░░░░░] 40%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 2 (this milestone)
-- Average duration: ~5 min
-- Total execution time: ~9 min
+- Total plans completed: 4 (this milestone)
+- Average duration: ~4 min
+- Total execution time: ~17 min
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 06 (Admin Permission Bypass) | 2 | ~9 min | ~5 min |
+| 07 (Version Display) | 2 | ~8 min | ~4 min |
 
 *Updated after each plan completion*
 
@@ -49,6 +50,9 @@ Progress: [██░░░░░░░░] 20%
 ### Decisions
 
 Recent decisions affecting current work:
+- [07-02]: AppFooter contains version string only — no links, app name, or other content, keeping it minimal and unobtrusive
+- [07-02]: Login/register restructured to flex-col with flex-1 centering wrapper for sticky footer without breaking form centering
+- [07-02]: ?? 'dev' fallback for VITE_APP_VERSION ensures local dev shows readable version without Docker build
 - [06-02]: Flash message uses location.state (ephemeral) rather than localStorage — clears naturally on navigation without cleanup logic
 - [06-02]: Pinned All admin users row rendered outside filteredUsers loop so search never hides it
 - [06-02]: Admin promotion collapses any open permission panel for the promoted user via setExpandedUserId callback
@@ -65,10 +69,10 @@ None
 
 ### Blockers/Concerns
 
-- [Phase 7]: Decide whether `offline.html` gets a version string before implementation starts. Research recommends accepting the risk for an internal tool (version already visible post-login). If skipped, the post-build substitution step is not needed.
+None
 
 ## Session Continuity
 
 Last session: 2026-03-02
-Stopped at: Completed 06-02-PLAN.md (admin permission bypass frontend)
+Stopped at: Completed 07-01-PLAN.md (build-time version injection pipeline)
 Resume file: None
