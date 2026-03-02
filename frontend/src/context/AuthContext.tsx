@@ -45,6 +45,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     fetchMe().finally(() => setIsLoading(false))
   }, [fetchMe])
 
+  // Poll /api/auth/me periodically to detect server-side session changes
+  // (e.g., admin role change or session destruction by another admin)
+  useEffect(() => {
+    if (!user) return
+    const interval = setInterval(() => {
+      fetch('/api/auth/me').then(res => {
+        if (!res.ok) {
+          setUser(null)
+        }
+      }).catch(() => {
+        // Network error — ignore, will retry next interval
+      })
+    }, 30_000)
+    return () => clearInterval(interval)
+  }, [user])
+
   const login = useCallback(async (username: string, password: string) => {
     try {
       const res = await fetch('/api/auth/login', {

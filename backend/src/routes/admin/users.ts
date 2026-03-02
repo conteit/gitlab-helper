@@ -173,9 +173,9 @@ export async function userAdminRoutes(
       sessionStore.destroyByUserId(userId);
     }
 
-    // When demoting (removing admin role), invalidate all active sessions for that user
-    // so elevated access cannot persist beyond the current session
-    if (is_admin === false) {
+    // When changing admin role, invalidate all active sessions for that user
+    // so the session's is_admin flag gets refreshed on next login
+    if (is_admin !== undefined) {
       sessionStore.destroyByUserId(userId);
     }
 
