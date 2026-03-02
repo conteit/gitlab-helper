@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Shield, ShieldOff, UserCheck, UserX, Settings2, ChevronDown, ChevronUp, Key } from 'lucide-react'
 import { cn } from '../../lib/utils'
+import { useAuth } from '../../context/AuthContext'
 
 interface AdminUser {
   id: number
@@ -419,6 +420,7 @@ function ResetPasswordDialog({ user, onClose }: ResetPasswordDialogProps) {
 }
 
 export function AdminUsersPage() {
+  const { user: currentUser } = useAuth()
   const [users, setUsers] = useState<AdminUser[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -545,6 +547,7 @@ export function AdminUsersPage() {
               users.flatMap((user) => {
                 const isExpanded = expandedUserId === user.id
                 const isToggling = togglingId === user.id
+                const isSelf = user.id === currentUser?.user_id
                 const rows: React.ReactNode[] = [
                   <tr
                     key={`user-${user.id}`}
@@ -553,7 +556,12 @@ export function AdminUsersPage() {
                       isExpanded ? 'bg-muted/20' : 'hover:bg-muted/30',
                     )}
                   >
-                    <td className="px-4 py-3 font-medium text-foreground">{user.username}</td>
+                    <td className="px-4 py-3 font-medium text-foreground">
+                      {user.username}
+                      {isSelf && (
+                        <span className="ml-1.5 text-xs font-normal text-muted-foreground">(You)</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-muted-foreground">
                       {user.display_name ?? (
                         <span className="italic text-muted-foreground/60">—</span>
@@ -599,7 +607,7 @@ export function AdminUsersPage() {
                         </button>
                         )}
 
-                        {user.auth_source === 'local' && (
+                        {user.auth_source === 'local' && !isSelf && (
                           <button
                             onClick={() => setResetDialogUserId(user.id)}
                             title="Reset password"
