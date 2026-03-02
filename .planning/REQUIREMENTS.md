@@ -25,11 +25,11 @@ Requirements for v1.1 Hardening release. Each maps to roadmap phases.
 
 ### Deployment Packaging
 
-- [ ] **DEPLOY-01**: Bash generator script produces production `docker-compose.yml` with configurable port
-- [ ] **DEPLOY-02**: Generator script accepts image tag and registry parameters for Docker image references
-- [ ] **DEPLOY-03**: Production compose includes only frontend, backend, and nginx gateway (no test LDAP)
-- [ ] **DEPLOY-04**: ZIP contains example `config.yml` and secrets skeleton
-- [ ] **DEPLOY-05**: Generator script validates output ZIP has no secrets-like paths (zipinfo check)
+- [x] **DEPLOY-01**: Bash generator script produces production `docker-compose.yml` with configurable port
+- [x] **DEPLOY-02**: Generator script accepts image tag and registry parameters for Docker image references
+- [x] **DEPLOY-03**: Production compose includes only frontend, backend, and nginx gateway (no test LDAP)
+- [x] **DEPLOY-04**: ZIP contains example `config.yml` and secrets skeleton
+- [x] **DEPLOY-05**: Generator script validates output ZIP has no secrets-like paths (zipinfo check)
 
 ## Future Requirements
 
@@ -69,11 +69,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VER-02 | Phase 7 | Complete |
 | VER-03 | Phase 7 | Complete |
 | VER-04 | Phase 7 | Complete |
-| DEPLOY-01 | Phase 8 | Pending |
-| DEPLOY-02 | Phase 8 | Pending |
-| DEPLOY-03 | Phase 8 | Pending |
-| DEPLOY-04 | Phase 8 | Pending |
-| DEPLOY-05 | Phase 8 | Pending |
+| DEPLOY-01 | Phase 8 | Complete |
+| DEPLOY-02 | Phase 8 | Complete |
+| DEPLOY-03 | Phase 8 | Complete |
+| DEPLOY-04 | Phase 8 | Complete |
+| DEPLOY-05 | Phase 8 | Complete |
 
 **Coverage:**
 - v1.1 requirements: 15 total
