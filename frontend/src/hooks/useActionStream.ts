@@ -8,7 +8,8 @@ interface StatusUpdateEvent {
 
 /**
  * Subscribes to the SSE stream at /api/actions/stream and calls onUpdate
- * whenever a status update event arrives.
+ * whenever a status update event arrives. Also handles permissions-changed
+ * events by calling the optional onPermissionsChanged callback.
  *
  * IMPORTANT: The caller MUST stabilize onUpdate with useCallback to avoid
  * creating a new EventSource on every render. The dependency array here is []
@@ -17,6 +18,7 @@ interface StatusUpdateEvent {
  */
 export function useActionStream(
   onUpdate: (actionId: number, status: string, updatedAt: string) => void,
+  onPermissionsChanged?: () => void,
 ): { connected: boolean; hasConnected: boolean } {
   const [connected, setConnected] = useState(false)
   const [hasConnected, setHasConnected] = useState(false)
@@ -25,6 +27,12 @@ export function useActionStream(
   const onUpdateRef = useRef(onUpdate)
   useEffect(() => {
     onUpdateRef.current = onUpdate
+  })
+
+  // Keep onPermissionsChanged current via ref
+  const onPermissionsChangedRef = useRef(onPermissionsChanged)
+  useEffect(() => {
+    onPermissionsChangedRef.current = onPermissionsChanged
   })
 
   useEffect(() => {
@@ -37,8 +45,13 @@ export function useActionStream(
 
     eventSource.onmessage = (event) => {
       try {
-        const data = JSON.parse(event.data as string) as StatusUpdateEvent
-        onUpdateRef.current(data.actionId, data.status, data.updatedAt)
+        const data = JSON.parse(event.data as string)
+        if (data && typeof data === 'object' && 'type' in data && data.type === 'permissions-changed') {
+          onPermissionsChangedRef.current?.()
+          return
+        }
+        const update = data as StatusUpdateEvent
+        onUpdateRef.current(update.actionId, update.status, update.updatedAt)
       } catch {
         // Ignore malformed events
       }

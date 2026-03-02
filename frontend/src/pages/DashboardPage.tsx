@@ -147,7 +147,20 @@ export function DashboardPage() {
     }
   }, [])
 
-  const { connected, hasConnected } = useActionStream(handleStatusUpdate)
+  // Re-fetch action list when an admin changes permissions (SSE permissions-changed event)
+  const handlePermissionsChanged = useCallback(() => {
+    fetch('/api/actions')
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return res.json() as Promise<DashboardAction[]>
+      })
+      .then((data) => setActions(data))
+      .catch(() => {
+        // Silently ignore — user still sees their current action list
+      })
+  }, [])
+
+  const { connected, hasConnected } = useActionStream(handleStatusUpdate, handlePermissionsChanged)
 
   // Trigger handler
   async function handleTrigger(actionId: number) {
