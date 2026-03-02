@@ -8,6 +8,7 @@ import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { ChangePasswordPage } from './pages/ChangePasswordPage'
+import { ProfilePage } from './pages/ProfilePage'
 import { AdminActionsPage } from './pages/admin/AdminActionsPage'
 import { AdminActionFormPage } from './pages/admin/AdminActionFormPage'
 import { AdminUsersPage } from './pages/admin/AdminUsersPage'
@@ -47,6 +48,10 @@ const router = createBrowserRouter([
               {
                 path: '/change-password',
                 element: <ChangePasswordPage />,
+              },
+              {
+                path: '/profile',
+                element: <ProfilePage />,
               },
               {
                 element: <AdminRoute />,

@@ -212,7 +212,7 @@ export async function authRoutes(
       return reply.status(403).send({ error: 'Registration disabled' });
     }
 
-    const body = request.body as { username?: unknown; password?: unknown };
+    const body = request.body as { username?: unknown; password?: unknown; display_name?: unknown };
 
     if (typeof body.username !== 'string' || typeof body.password !== 'string') {
       return reply.status(400).send({ error: 'username and password are required' });
@@ -220,6 +220,7 @@ export async function authRoutes(
 
     const username = body.username.toLowerCase().trim();
     const password = body.password;
+    const displayName = typeof body.display_name === 'string' ? body.display_name.trim() || null : null;
 
     // Validate username: alphanumeric + dots + hyphens, min 3 chars
     if (!/^[a-z0-9][a-z0-9.\-]{2,}$/.test(username)) {
@@ -239,6 +240,7 @@ export async function authRoutes(
     try {
       db.insert(users).values({
         username,
+        display_name: displayName,
         password_hash: passwordHash,
         auth_source: 'local',
         is_admin: 0,
@@ -366,6 +368,62 @@ export async function authRoutes(
       }).run();
 
       return reply.send({ ok: true });
+    }
+  );
+
+  /**
+   * PATCH /api/auth/profile — update current user's own profile (display_name)
+   */
+  fastify.patch(
+    '/api/auth/profile',
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const body = request.body as { display_name?: unknown };
+
+      // Validate: display_name must be a string or null/undefined
+      if (body.display_name !== undefined && body.display_name !== null && typeof body.display_name !== 'string') {
+        return reply.status(400).send({ error: 'display_name must be a string or null' });
+      }
+
+      const displayName = typeof body.display_name === 'string'
+        ? body.display_name.trim() || null
+        : null;
+
+      const [updated] = await db
+        .update(users)
+        .set({
+          display_name: displayName,
+          updated_at: new Date().toISOString(),
+        })
+        .where(eq(users.id, request.session.user_id))
+        .returning({
+          id: users.id,
+          username: users.username,
+          display_name: users.display_name,
+          is_admin: users.is_admin,
+          auth_source: users.auth_source,
+          must_change_password: users.must_change_password,
+        });
+
+      if (!updated) {
+        return reply.status(401).send({ error: 'Unauthorized' });
+      }
+
+      // Log audit event
+      db.insert(auditLog).values({
+        user_id: updated.id,
+        action: 'user.profile_updated',
+        detail: JSON.stringify({ username: updated.username, display_name: displayName }),
+      }).run();
+
+      return reply.send({
+        user_id: updated.id,
+        username: updated.username,
+        display_name: updated.display_name,
+        is_admin: Boolean(updated.is_admin),
+        auth_source: updated.auth_source,
+        must_change_password: Boolean(updated.must_change_password),
+      });
     }
   );
 

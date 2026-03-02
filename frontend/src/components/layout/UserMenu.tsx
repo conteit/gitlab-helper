@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { Link } from 'react-router'
-import { ChevronDown, LogOut, KeyRound } from 'lucide-react'
+import { ChevronDown, LogOut, KeyRound, UserRound } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 
 export function UserMenu() {
@@ -44,20 +44,27 @@ export function UserMenu() {
           className="absolute right-0 mt-1 w-48 rounded-md border border-border bg-popover shadow-md z-50"
           role="menu"
         >
+          <Link
+            to="/profile"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-2 w-full px-3 py-2 text-sm text-popover-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+            role="menuitem"
+          >
+            <UserRound className="h-4 w-4" aria-hidden="true" />
+            Profile
+          </Link>
           {user.auth_source === 'local' && (
-            <>
-              <Link
-                to="/change-password"
-                onClick={() => setOpen(false)}
-                className="flex items-center gap-2 w-full px-3 py-2 text-sm text-popover-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
-                role="menuitem"
-              >
-                <KeyRound className="h-4 w-4" aria-hidden="true" />
-                Change Password
-              </Link>
-              <hr className="border-border my-1" />
-            </>
+            <Link
+              to="/change-password"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 w-full px-3 py-2 text-sm text-popover-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+              role="menuitem"
+            >
+              <KeyRound className="h-4 w-4" aria-hidden="true" />
+              Change Password
+            </Link>
           )}
+          <hr className="border-border my-1" />
           <button
             onClick={() => {
               setOpen(false)

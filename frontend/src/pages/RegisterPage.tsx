@@ -8,6 +8,7 @@ export function RegisterPage() {
   const navigate = useNavigate()
 
   const [username, setUsername] = useState('')
+  const [displayName, setDisplayName] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -20,7 +21,7 @@ export function RegisterPage() {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username, display_name: displayName.trim() || undefined, password }),
       })
       const data = await res.json() as { error?: string; user_id?: number }
 
@@ -64,6 +65,21 @@ export function RegisterPage() {
               autoComplete="username"
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               placeholder="Choose a username"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="display-name" className="block text-sm font-medium text-foreground">
+              Display Name <span className="text-muted-foreground font-normal">(optional)</span>
+            </label>
+            <input
+              id="display-name"
+              type="text"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              autoComplete="name"
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              placeholder="Your display name"
             />
           </div>
 
