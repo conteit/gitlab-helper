@@ -79,6 +79,14 @@ export async function buildServer(
   // --- Routes ---
   await fastify.register(healthRoutes);
 
+  // Public app config — exposes non-sensitive runtime info to the frontend.
+  // Returns gitlab_url so the frontend can construct deep links into GitLab.
+  fastify.get('/api/app-config', async (_request, reply) => {
+    return reply.send({
+      gitlab_url: config?.gitlab?.base_url ?? null,
+    });
+  });
+
   if (config) {
     await fastify.register(authRoutes, {
       config,
