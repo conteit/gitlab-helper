@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: unknown
-last_updated: "2026-03-01T20:47:39.276Z"
+status: in-progress
+last_updated: "2026-03-02T08:00:00Z"
 progress:
-  total_phases: 4
+  total_phases: 5
   completed_phases: 4
-  total_plans: 18
-  completed_plans: 18
+  total_plans: 21
+  completed_plans: 20
 ---
 
 # Project State
@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-03-01)
 
 ## Current Position
 
-Phase: 4 of 4 (Dashboard and Real-Time) — COMPLETE
-Plan: 4 of 4 completed in phase 4 (18 total plans done)
-Status: Plan 04-04 complete — Integration verification passed. All six DASH requirements (permission-filtered cards, status badges, real-time SSE, grouping, mobile responsive, PWA) verified in Docker Compose.
-Last activity: 2026-03-01 — Completed 04-04. All phases complete. Project v1.0 feature-complete.
+Phase: 5 of 5 (Gap Closure)
+Plan: 2 of 3 completed in phase 5 (20 total plans done of 21)
+Status: Plan 05-02 complete — PWA offline.html navigateFallback fixed, relativeTime deduped, category combobox implemented.
+Last activity: 2026-03-02 — Completed 05-02. Phase 5 gap closure in progress.
 
-Progress: [████████████████] 100%
+Progress: [█████████████████░░░] 90%
 
 ## Performance Metrics
 
@@ -50,6 +50,7 @@ Progress: [████████████████] 100%
 - Trend: stable
 
 *Updated after each plan completion*
+| Phase 05-gap-closure P01 | 2 | 2 tasks | 4 files |
 | Phase 01-foundation P01 | 6 | 2 tasks | 18 files |
 | Phase 01-foundation P02 | 3 | 2 tasks | 9 files |
 | Phase 01-foundation P03 | 9 | 1 task | 4 files |
@@ -135,6 +136,9 @@ Recent decisions affecting current work:
 - [Phase 04-03]: Install prompt deferred at module level via beforeinstallprompt capture; hasTriggeredRef ensures one-shot prompt per session
 - [Phase 04]: SSE streaming replaced @fastify/sse with direct reply.hijack() for reliable chunk flushing without buffering issues
 - [Phase 04]: PWA install prompt changed from modal to dismissible banner — less intrusive, dismissed state persisted in localStorage
+- [Phase 05-01]: SseClient interface with isAdmin+permittedActionIds — admin clients bypass filter without per-broadcast DB query; non-admin clients filtered at broadcast time
+- [Phase 05-01]: permittedActionIds loaded at SSE connect time — avoids per-broadcast DB query overhead
+- [Phase 05-01]: GET /categories registered before /:id to prevent Fastify param collision (Fastify matches routes in registration order)
 
 ### Pending Todos
 
@@ -149,6 +153,6 @@ None
 
 ## Session Continuity
 
-Last session: 2026-03-01
-Stopped at: Completed 04-04-PLAN.md — Integration verification: all six DASH requirements verified in Docker Compose. Phase 4 complete. All 18 plans across 4 phases done. Project v1.0 feature-complete.
+Last session: 2026-03-02
+Stopped at: Completed 05-01-PLAN.md — Permission-filtered SSE and categories endpoint. TypeScript and Docker verified.
 Resume file: None
