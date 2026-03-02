@@ -12,6 +12,8 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
 
+  const flash = (location.state as { flash?: string } | null)?.flash ?? null
+
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -52,6 +54,12 @@ export function LoginPage() {
           <h1 className="text-2xl font-bold text-foreground">GitLab Helper</h1>
           <p className="text-sm text-muted-foreground mt-1">Sign in to your account</p>
         </div>
+
+        {flash && (
+          <div className="bg-blue-50 border border-blue-200 text-blue-800 rounded-md px-4 py-3 text-sm">
+            {flash}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1">

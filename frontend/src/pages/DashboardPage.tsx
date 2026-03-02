@@ -11,6 +11,7 @@ import {
 } from '../components/dashboard/DashboardControls'
 import { useActionStream } from '../hooks/useActionStream'
 import { useInstallPrompt } from '../hooks/useInstallPrompt'
+import { useAuth } from '../context/AuthContext'
 
 function sortActions(actions: DashboardAction[], sortBy: SortMode): DashboardAction[] {
   const statusOrder: Record<string, number> = {
@@ -92,6 +93,8 @@ function groupActions(
 
 export function DashboardPage() {
   const prefs = loadPreferences()
+  const { user } = useAuth()
+  const isAdmin = user?.is_admin ?? false
 
   const [actions, setActions] = useState<DashboardAction[]>([])
   const [loading, setLoading] = useState(true)
@@ -196,8 +199,8 @@ export function DashboardPage() {
     )
   }
 
-  // Empty state
-  if (actions.length === 0) {
+  // Empty state (admins never see this — they always have access to all actions)
+  if (actions.length === 0 && !isAdmin) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] text-center space-y-4">
         <Inbox className="h-12 w-12 text-muted-foreground" aria-hidden="true" />
