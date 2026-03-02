@@ -4,7 +4,7 @@ import { db } from '../db/index.js';
 import { actions, userActionPermissions, auditLog } from '../db/schema.js';
 import { GitLabClient, GitLabApiError } from '../gitlab/client.js';
 import { requireAuth } from '../middleware/require-auth.js';
-import { sseClients, broadcastStatusUpdate } from '../services/pipeline-poller.js';
+import { sseClients, broadcastStatusUpdate, type SseClient } from '../services/pipeline-poller.js';
 
 interface GitLabPipeline {
   id: number;
@@ -141,19 +141,36 @@ export async function actionRoutes(
       raw.write(`data: ${data}\n\n`);
     };
 
+    // Load permitted action IDs at connection time so broadcastStatusUpdate can filter
+    const isAdmin = Boolean(request.session.is_admin);
+    let permittedActionIds: Set<number>;
+    if (isAdmin) {
+      // Admin flag handles filtering — permittedActionIds unused but required by interface
+      permittedActionIds = new Set<number>();
+    } else {
+      const perms = db
+        .select({ action_id: userActionPermissions.action_id })
+        .from(userActionPermissions)
+        .where(eq(userActionPermissions.user_id, userId))
+        .all();
+      permittedActionIds = new Set(perms.map((p) => p.action_id));
+    }
+
+    const client: SseClient = { send: sender, isAdmin, permittedActionIds };
+
     // Register in the global sseClients map
     if (!sseClients.has(userId)) {
       sseClients.set(userId, new Set());
     }
-    sseClients.get(userId)!.add(sender);
+    sseClients.get(userId)!.add(client);
 
     // Clean up on disconnect
     raw.on('close', () => {
       clearInterval(heartbeat);
-      const userSenders = sseClients.get(userId);
-      if (userSenders) {
-        userSenders.delete(sender);
-        if (userSenders.size === 0) {
+      const userClients = sseClients.get(userId);
+      if (userClients) {
+        userClients.delete(client);
+        if (userClients.size === 0) {
           sseClients.delete(userId);
         }
       }

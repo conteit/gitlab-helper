@@ -3,9 +3,15 @@ import { db } from '../db/index.js';
 import { actions } from '../db/schema.js';
 import { GitLabClient, GitLabApiError } from '../gitlab/client.js';
 
-// SSE client registry: userId -> set of sender functions
-// Each sender function writes a JSON-serialised status update to the SSE stream.
-export const sseClients: Map<number, Set<(data: string) => void>> = new Map();
+// SSE client registry: userId -> set of SseClient objects.
+// Each SseClient carries permission metadata so broadcastStatusUpdate can filter.
+export interface SseClient {
+  send: (data: string) => void;
+  isAdmin: boolean;
+  permittedActionIds: Set<number>;
+}
+
+export const sseClients: Map<number, Set<SseClient>> = new Map();
 
 // GitLab pipeline status response shapes
 interface GitLabPipelineSchedule {
@@ -22,8 +28,9 @@ interface GitLabPipelineSummary {
 }
 
 /**
- * Broadcast a status update to all currently connected SSE clients.
- * Each client receives the event only if the sender function succeeds (no throw).
+ * Broadcast a status update to SSE clients that are permitted to see this action.
+ * Admin clients receive all broadcasts. Non-admin clients only receive events for
+ * actions in their permittedActionIds set.
  */
 export function broadcastStatusUpdate(
   actionId: number,
@@ -31,13 +38,33 @@ export function broadcastStatusUpdate(
   updatedAt: string
 ): void {
   const payload = JSON.stringify({ actionId, status, updatedAt });
-  for (const [, senders] of sseClients) {
-    for (const send of senders) {
+  for (const [, clients] of sseClients) {
+    for (const client of clients) {
+      if (!client.isAdmin && !client.permittedActionIds.has(actionId)) {
+        continue;
+      }
       try {
-        send(payload);
+        client.send(payload);
       } catch {
         // Client may have disconnected — ignore send errors
       }
+    }
+  }
+}
+
+/**
+ * Update the permittedActionIds for all active SSE connections belonging to a user,
+ * then send a permissions-changed event so the frontend knows to re-fetch its action list.
+ */
+export function notifyPermissionsChanged(userId: number, newPermittedIds: Set<number>): void {
+  const clients = sseClients.get(userId);
+  if (!clients) return;
+  for (const client of clients) {
+    client.permittedActionIds = newPermittedIds;
+    try {
+      client.send(JSON.stringify({ type: 'permissions-changed' }));
+    } catch {
+      // Client may have disconnected — ignore send errors
     }
   }
 }

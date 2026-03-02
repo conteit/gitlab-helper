@@ -3,6 +3,7 @@ import { eq, and } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../../db/index.js';
 import { userActionPermissions, actions, users, auditLog } from '../../db/schema.js';
+import { notifyPermissionsChanged } from '../../services/pipeline-poller.js';
 
 const grantRevokeSchema = z.object({
   user_id: z.number().int().positive(),
@@ -16,6 +17,19 @@ const bulkSchema = z.object({
 });
 
 export async function permissionRoutes(fastify: FastifyInstance): Promise<void> {
+  /**
+   * Load current permitted action IDs for a user and push a permissions-changed event
+   * to any active SSE connections for that user.
+   */
+  function refreshUserSsePermissions(userId: number): void {
+    const perms = db
+      .select({ action_id: userActionPermissions.action_id })
+      .from(userActionPermissions)
+      .where(eq(userActionPermissions.user_id, userId))
+      .all();
+    notifyPermissionsChanged(userId, new Set(perms.map((p) => p.action_id)));
+  }
+
   /**
    * GET /api/admin/permissions/user/:userId — Get all action permissions for a user
    */
@@ -90,6 +104,8 @@ export async function permissionRoutes(fastify: FastifyInstance): Promise<void> 
       detail: JSON.stringify({ user_id, action_id }),
     });
 
+    refreshUserSsePermissions(user_id);
+
     return reply.status(201).send({ ok: true });
   });
 
@@ -118,6 +134,8 @@ export async function permissionRoutes(fastify: FastifyInstance): Promise<void> 
       action: 'permission.revoked',
       detail: JSON.stringify({ user_id, action_id }),
     });
+
+    refreshUserSsePermissions(user_id);
 
     return reply.status(204).send();
   });
@@ -160,6 +178,8 @@ export async function permissionRoutes(fastify: FastifyInstance): Promise<void> 
       action: 'permission.bulk_update',
       detail: JSON.stringify({ user_id, action_ids, grant }),
     });
+
+    refreshUserSsePermissions(user_id);
 
     return reply.status(200).send({ ok: true });
   });
