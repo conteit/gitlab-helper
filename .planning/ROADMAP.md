@@ -83,7 +83,10 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. Admin users do not appear as individually-toggleable rows in the action permission panel on AdminActionsPage
   2. Phase 6 SUMMARY frontmatter contains correct `requirements_completed` entries
-**Plans:** 0 plans
+**Plans:** 1 plan
+
+Plans:
+- [ ] 09-01-PLAN.md — Filter admin users from permission panel, backfill Phase 6 SUMMARY frontmatter
 
 ## Progress
 
@@ -97,4 +100,4 @@ Plans:
 | 6. Admin Permission Bypass | v1.1 | 2/2 | Complete | 2026-03-02 |
 | 7. Version Display | v1.1 | 2/2 | Complete | 2026-03-02 |
 | 8. Production Deployment ZIP | v1.1 | 1/1 | Complete | 2026-03-02 |
-| 9. v1.1 Polish | v1.1 | 0/0 | Not started | - |
+| 9. v1.1 Polish | v1.1 | 0/1 | Not started | - |
