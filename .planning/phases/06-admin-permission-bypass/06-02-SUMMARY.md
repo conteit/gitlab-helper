@@ -51,6 +51,13 @@ metrics:
   tasks_completed: 2
   files_modified: 6
   files_created: 0
+requirements_completed:
+  - id: ADMIN-04
+    evidence: "AdminUsersPage shows 'All (admin)' text in Permissions column for admin users"
+  - id: ADMIN-05
+    evidence: "Permissions expand button hidden via {!user.is_admin && <button/>} for admin rows"
+  - id: ADMIN-06
+    evidence: "Pinned disabled 'All admin users' row in ActionPermissionPanel + admin filtering from allUsers"
 ---
 
 # Phase 6 Plan 02: Admin Frontend UI Summary

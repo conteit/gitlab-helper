@@ -46,6 +46,13 @@ metrics:
   tasks_completed: 2
   files_modified: 3
   files_created: 3
+requirements_completed:
+  - id: ADMIN-01
+    evidence: "Admin GET /api/actions returns all actions via separate query branch (no permission join)"
+  - id: ADMIN-02
+    evidence: "Admin GET /api/actions returns both active and inactive actions (no is_active filter)"
+  - id: ADMIN-03
+    evidence: "Session invalidation via sessionStore.destroyByUserId on demotion + self-demotion guard"
 ---
 
 # Phase 6 Plan 01: Admin Permission Bypass Backend Summary
