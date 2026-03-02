@@ -16,6 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: Auth and User Lifecycle** - Session-based login, LDAP integration, self-registration, and all password flows (completed 2026-03-01)
 - [x] **Phase 3: Pipeline Proxy and Admin** - GitLab action proxying with server-side permission enforcement and full admin UI (completed 2026-03-01)
 - [x] **Phase 4: Dashboard and Real-Time** - Action card dashboard, SSE status updates, mobile layout, and PWA (completed 2026-03-01)
+- [ ] **Phase 5: Gap Closure** - Fix DASH-04/DASH-06 partial requirements, SSE permission filtering, admin password reset UI, and minor cleanups
 
 ## Phase Details
 
@@ -88,10 +89,24 @@ Plans:
 - [x] 04-03-PLAN.md — PWA: vite-plugin-pwa, offline page, icons, deferred install prompt
 - [ ] 04-04-PLAN.md — Integration verification checkpoint (human-verify full Phase 4)
 
+### Phase 5: Gap Closure
+**Goal**: Close all gaps identified by milestone audit — admin can set action categories for dashboard grouping, PWA offline fallback works correctly, SSE respects per-user permissions, and admin can reset user passwords from the UI.
+**Depends on**: Phase 4
+**Requirements**: DASH-04, DASH-06
+**Gap Closure**: Closes gaps from v1.0 audit
+**Success Criteria** (what must be TRUE):
+  1. Admin can set `category` and `gitlab_project_name` when creating or editing an action, and the dashboard groups actions accordingly
+  2. When offline, navigating to any route shows the self-contained offline page (not a broken app shell)
+  3. SSE status updates are only delivered to users who have permission for that action — no action ID leakage
+  4. Admin can reset a user's password from the Admin Users page via a button (not just curl)
+  5. AdminActionsPage imports `relativeTime` from the shared utility instead of defining its own copy
+Plans:
+- [ ] 05-01-PLAN.md — Gap closure: backend fixes (action CRUD category fields, SSE permission filter) + frontend fixes (password reset UI, navigateFallback, relativeTime import)
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -99,3 +114,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | 2. Auth and User Lifecycle | 5/5 | Complete   | 2026-03-01 |
 | 3. Pipeline Proxy and Admin | 6/6 | Complete   | 2026-03-01 |
 | 4. Dashboard and Real-Time | 4/4 | Complete   | 2026-03-01 |
+| 5. Gap Closure | 0/1 | Pending   | — |
