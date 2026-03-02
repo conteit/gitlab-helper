@@ -103,6 +103,11 @@ export async function userAdminRoutes(
 
     const { is_admin, is_active } = parsed.data;
 
+    // Prevent admin from removing their own admin role
+    if (is_admin === false && userId === request.session.user_id) {
+      return reply.status(400).send({ error: 'Cannot remove your own admin role' });
+    }
+
     // Prevent admin from deactivating themselves
     if (is_active === false && userId === request.session.user_id) {
       return reply.status(400).send({ error: 'Cannot deactivate your own account' });
@@ -165,6 +170,12 @@ export async function userAdminRoutes(
 
     // When deactivating, invalidate all active sessions for that user
     if (is_active === false) {
+      sessionStore.destroyByUserId(userId);
+    }
+
+    // When demoting (removing admin role), invalidate all active sessions for that user
+    // so elevated access cannot persist beyond the current session
+    if (is_admin === false) {
       sessionStore.destroyByUserId(userId);
     }
 

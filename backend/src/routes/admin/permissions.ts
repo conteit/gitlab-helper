@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../../db/index.js';
 import { userActionPermissions, actions, users, auditLog } from '../../db/schema.js';
@@ -67,6 +67,8 @@ export async function permissionRoutes(fastify: FastifyInstance): Promise<void> 
         return reply.status(400).send({ error: 'Invalid action id' });
       }
 
+      // Exclude admin users — they get a special "All admin users" group entry
+      // on the frontend and must not appear as individual toggleable rows.
       const rows = await db
         .select({
           user_id: userActionPermissions.user_id,
@@ -76,7 +78,12 @@ export async function permissionRoutes(fastify: FastifyInstance): Promise<void> 
         })
         .from(userActionPermissions)
         .innerJoin(users, eq(userActionPermissions.user_id, users.id))
-        .where(eq(userActionPermissions.action_id, actionId));
+        .where(
+          and(
+            eq(userActionPermissions.action_id, actionId),
+            eq(users.is_admin, 0)
+          )
+        );
 
       return reply.send(rows);
     }
