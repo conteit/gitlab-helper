@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # build-release.sh — Full release pipeline: Docker image build/tag/push + deployment ZIP generation.
-# Usage: scripts/build-release.sh [--registry REGISTRY] [--tag TAG]
+# Usage: scripts/build-release.sh [--registry REGISTRY] [--tag TAG] [--platform PLATFORM]
 # Produces: dist/gitlab-helper-<version>.zip
 # Note: host port is a deployment-time concern; set PORT=<n> when running docker compose.
 
@@ -13,16 +13,19 @@ PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # ---------------------------------------------------------------------------
 REGISTRY=""
 TAG=""
+PLATFORM=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --registry) REGISTRY="$2"; shift 2 ;;
-    --tag)      TAG="$2";      shift 2 ;;
+    --registry)  REGISTRY="$2";  shift 2 ;;
+    --tag)       TAG="$2";       shift 2 ;;
+    --platform)  PLATFORM="$2";  shift 2 ;;
     --help|-h)
-      echo "Usage: $(basename "$0") [--registry REGISTRY] [--tag TAG]"
+      echo "Usage: $(basename "$0") [--registry REGISTRY] [--tag TAG] [--platform PLATFORM]"
       echo ""
       echo "  --registry  Docker registry (e.g. registry.example.com/myorg)  [required]"
       echo "  --tag       Docker image tag (default: computed from git describe)"
+      echo "  --platform  Target platform (e.g. linux/amd64, linux/arm64)"
       exit 0
       ;;
     *) echo "ERROR: Unknown flag: $1" >&2; exit 1 ;;
@@ -67,11 +70,17 @@ TAG="${TAG:-${APP_VERSION}}"
 ARCHIVE_NAME="gitlab-helper-${APP_VERSION}"
 ZIP_PATH="${PROJECT_ROOT}/dist/${ARCHIVE_NAME}.zip"
 
+PLATFORM_FLAG=""
+if [[ -n "$PLATFORM" ]]; then
+  PLATFORM_FLAG="--platform ${PLATFORM}"
+fi
+
 echo ""
 echo "=== GitLab Helper Release Pipeline ==="
 echo "  Version : ${APP_VERSION}"
 echo "  Registry: ${REGISTRY}"
 echo "  Tag     : ${TAG}"
+[[ -n "$PLATFORM" ]] && echo "  Platform: ${PLATFORM}"
 echo "  Archive : ${ZIP_PATH}"
 echo ""
 
@@ -82,7 +91,7 @@ IMAGE_BACKEND="${REGISTRY}/gitlab-helper-backend:${TAG}"
 IMAGE_FRONTEND="${REGISTRY}/gitlab-helper-frontend:${TAG}"
 
 echo "--- Building Docker images ---"
-IMAGE_BACKEND="${IMAGE_BACKEND}" IMAGE_FRONTEND="${IMAGE_FRONTEND}" APP_VERSION="${TAG}" docker compose build
+IMAGE_BACKEND="${IMAGE_BACKEND}" IMAGE_FRONTEND="${IMAGE_FRONTEND}" APP_VERSION="${TAG}" docker compose build ${PLATFORM_FLAG}
 echo "Built: ${IMAGE_BACKEND}"
 echo "Built: ${IMAGE_FRONTEND}"
 
