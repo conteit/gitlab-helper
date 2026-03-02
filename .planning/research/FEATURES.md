@@ -1,239 +1,216 @@
-# Feature Research
+# Feature Research — v1.1 Milestone
 
-**Domain:** CI/CD Pipeline Proxy Dashboard / Developer Self-Service Operations Portal
-**Researched:** 2026-03-01
-**Confidence:** MEDIUM — Core features derived from comparable tools (Rundeck, GitLab CI Dashboard, Jenkins Operations Center, Port IDP) and GitLab API capabilities. No direct competitor in this exact niche (GitLab pipeline proxy with per-action permissions + LDAP + audit). Extrapolated from analogous tools.
+**Domain:** CI/CD Pipeline Proxy Dashboard — Admin Bypass, Deployment Packaging, Version Display
+**Researched:** 2026-03-02
+**Confidence:** HIGH — All three features are well-understood patterns with direct evidence from the existing codebase. No ambiguous external dependencies.
 
 ---
 
-## Feature Landscape
+## Scope
 
-### Table Stakes (Users Expect These)
+This document covers only the three **new** features for v1.1. The full v1.0 feature landscape is in the prior research file. These features are additive, not rewrites.
 
-Features users assume exist. Missing these = product feels incomplete or untrustworthy.
+---
+
+## Table Stakes
+
+Features users and operators expect in any internal tool of this maturity. Missing these = the tool feels unfinished or creates operational friction.
 
 | Feature | Why Expected | Complexity | Notes |
 |---------|--------------|------------|-------|
-| **Trigger pipeline action** | Core purpose — if this doesn't work reliably, nothing else matters | LOW | POST to GitLab API (`/projects/:id/pipeline_schedules/:id/play` or `/projects/:id/jobs/:id/play`) via server-side proxy |
-| **Action status visibility (running/success/failed)** | Users need to know if trigger worked and whether to wait or retry | MEDIUM | Poll or SSE-push GitLab job status; must survive page reload |
-| **Prevent duplicate triggers** | Without this, users spam-click on slow pipelines; cited directly in CONCEPT.md | LOW | Disable button when action is in-flight; show last triggered timestamp |
-| **User authentication (login/logout)** | No auth = no audit trail and token exposure risk | LOW | Session cookie + bcrypt password hash; table stakes for any internal tool |
-| **Per-user, per-action access control** | Users must only see/trigger actions they're permitted for | MEDIUM | Enforced server-side on every proxy request; not just UI hiding |
-| **Admin can manage users** | Without this, no one can approve registrations or reset passwords | MEDIUM | List users, approve/reject pending, reset password, assign/revoke action permissions |
-| **Admin can configure actions** | Without this, every new pipeline action requires a deployment | MEDIUM | CRUD for actions (project, type: scheduled/manual, display name, icon) |
-| **Audit log of all triggered actions** | Compliance expectation for any privileged-action proxy; also cited in CONCEPT.md | LOW | Append-only log: timestamp, user, action, outcome |
-| **Admin can view audit log** | If only a file exists, admin can't use it without SSH access | LOW | Paginated table view in admin UI; filter by user/date/action |
-| **User self-registration** | Without this, admin must manually create every account | LOW | Registration form → pending state → admin approves before first login |
-| **Admin approval for new accounts** | Prevents unauthorized access after registration | LOW | Pending queue with approve/reject; user notified via UI on next login attempt |
-| **Password change (self-service)** | Users need to manage their own credentials | LOW | Current password verification + new password; applies to local auth only |
-| **Admin password reset** | No email recovery → admin is the recovery path | LOW | Admin sets temporary password; user forced to change on next login |
-| **Forced password change on first login** | After admin reset, old temporary password must not persist | LOW | Flag on user record; middleware intercepts and redirects to change form |
-| **LDAP/AD authentication** | Organization uses AD; users expect their org credentials to work | MEDIUM | ldapjs or similar; bind as user to verify credentials; no LDAP group sync needed |
-| **Card-based action dashboard** | Operators/developers expect a visual grid, not a raw list | LOW | React cards with action name, current status badge, and trigger button |
-| **Docker Compose deployment** | Ops expectation for single-VM internal tools | LOW | Backend + frontend containers with persistent SQLite volume |
+| **Admin bypass of per-action permissions** | Admin is the system owner. Requiring admins to manually grant themselves access to every action they configure is friction without security benefit — admin already has full CRUD on every action and user | LOW | Already partially implemented: SSE stream (actions.ts:145-157) checks `is_admin` and gives all-action visibility. Trigger route (actions.ts:192-207) still enforces permission table lookup — the bypass is incomplete. Two touch points: GET /api/actions list query and POST /api/actions/:id/trigger permission check |
+| **Version visible in app footer** | Operators deploying Docker Compose need to know what version is running without SSH access. Support and audit conversations require "what version are you on?" | LOW | Standard pattern for internal tools. Vite `define` injects a build-time constant; footer component reads it. Git tag is the canonical version identifier (`git describe --tags`). Non-tag builds show `tag+SHA` (e.g., `v1.0.0-3-gabcdef1`) |
+| **Distributable production deployment ZIP** | The current docker-compose.yml is a development file (includes `ldap` service, builds from source). Deployers need a clean package they can unzip and run — no source, no test LDAP, pre-configured for their registry and port | MEDIUM | Standard "release artifact" pattern for self-hosted Docker tools. The ZIP contains: a generated docker-compose.yml referencing published image tags, config.yaml.example renamed to config.yaml for editing, secrets/ placeholder, README, and the generator script itself |
 
-### Differentiators (Competitive Advantage)
+---
 
-Features that set the product apart. Not required, but make the product significantly better.
+## Differentiators
+
+Features that meaningfully improve the operator experience beyond baseline expectations.
 
 | Feature | Value Proposition | Complexity | Notes |
 |---------|-------------------|------------|-------|
-| **Real-time job status via SSE** | Pipeline status updates without manual refresh; users know instantly when job completes | MEDIUM | SSE over polling is lighter weight and avoids hammering GitLab API; one stream per active user |
-| **PWA installability** | Users can add to home screen on mobile/desktop; feels like a native operations app | LOW | manifest.json + service worker for app shell caching; actual pipeline data remains network-first |
-| **Actions grouped by project/category** | With 20-50 actions across multiple projects, flat list is unusable | LOW | Group cards in collapsible sections; stored as metadata on action config |
-| **Last triggered timestamp + triggered-by user** | Gives team situational awareness: "was this already triggered today? by whom?" | LOW | Show on each action card; sourced from audit log |
-| **Admin-configurable action display name and description** | Non-technical admins can label "deploy-staging" as "Deploy to Staging Environment" | LOW | Free-text fields on action config in admin UI |
-| **Self-registration with access request** | User registers AND requests specific action permissions in one flow; admin sees what access was requested, not just a bare account | MEDIUM | Registration form includes optional "I need access to: [checkbox of actions]"; shows in admin approval queue |
-| **Pending approval state shown on login** | User who registered but not yet approved gets a clear message, not a generic error | LOW | Friendly "your account is pending admin approval" UI state |
-| **Audit log export (CSV)** | Compliance teams often need audit records outside the app | LOW | Server-side CSV generation from SQLite; useful once a compliance requirement surfaces |
-| **Mobile-optimized card layout** | Field teams may use tablets or phones to trigger pipeline actions | LOW | Responsive grid with large tap targets; already implied by PWA requirement |
+| **Bash generator script for docker-compose.yml** | Deployers often have non-standard ports (8080, 443) or private registries. A parameterized generator (`--port 8443 --registry registry.example.com --tag v1.1.0`) creates a correct compose file without manual YAML editing errors | LOW | `generate-compose.sh` with `--port`, `--image-tag`, `--registry` flags. Outputs to stdout or `-o docker-compose.yml`. Uses `sed` or heredoc substitution — no external dependencies. Idempotent: re-running with different args regenerates safely |
+| **`git describe` version format** | Showing `v1.0.0` on tagged releases and `v1.0.0-3-gabcdef1` on dev/pre-release builds gives operators precise reproducibility info without separate build metadata files | LOW | `git describe --tags --always --dirty` in build script. Vite `define: { __APP_VERSION__: JSON.stringify(version) }` injects at build time. TypeScript `declare const __APP_VERSION__: string` for type safety |
 
-### Anti-Features (Commonly Requested, Often Problematic)
+---
 
-Features that seem good but create problems. Build these and you'll regret it.
+## Anti-Features
 
-| Feature | Why Requested | Why Problematic | Alternative |
-|---------|---------------|-----------------|-------------|
-| **Email-based password recovery** | Standard pattern for web apps | Requires SMTP config, credential storage, email template maintenance, and is a social engineering attack vector; team is small enough that admin reset covers all cases | Admin password reset with forced change on next login (already in PROJECT.md Out of Scope) |
-| **GitLab OAuth login** | "SSO with GitLab" sounds convenient | Requires GitLab OAuth app config, adds OAuth callback complexity, token refresh cycles, and gives GitLab permission check — but users already have LDAP; mixing auth providers creates confusion and split login UX | LDAP for org users + local auth for service/admin accounts |
-| **LDAP group-to-permission mapping** | "Auto-assign permissions based on AD group" sounds like less admin work | GitLab's access model doesn't map to GitLab pipeline actions; AD groups change for HR reasons unrelated to pipeline access; silent permission escalation is a security risk | Admin explicitly assigns per-action permissions; LDAP is auth-only |
-| **Role-based access control (RBAC)** | "Roles like Developer/Lead" seem cleaner than per-action | For 20-50 actions and 15-50 users, roles create a mapping problem: some Developers need some Lead actions, leading to role proliferation or over-permissioning | Per-action permissions are more granular and harder to accidentally over-grant |
-| **Job log streaming (full log output)** | "Show me the logs" is natural for developers | Full log streaming requires proxying potentially MB-scale GitLab job logs, buffering, ANSI rendering, and creates a support burden when logs contain sensitive data | Show job-level status (running/success/failed) with a direct link to GitLab for full logs |
-| **Pipeline variables/parameters at trigger time** | Power users want to pass `-e DEPLOY_ENV=staging` at trigger time | Arbitrary variable injection defeats the purpose of pre-configured actions; users could trigger unintended behavior; breaks the "operator knows exactly what will run" guarantee | Actions are pre-configured with fixed variables; if a variant is needed, admin creates a second action |
-| **Notification/alerting (email, Slack, webhooks)** | "Notify me when job finishes" is natural | Requires broker infrastructure (SMTP, webhook delivery, retry), secrets for external services, and creates false urgency; SSE already gives real-time in-app status | SSE real-time status in dashboard covers the use case; external notification is v2+ if validated |
-| **Multi-tenant (multiple teams, namespaced actions)** | "What if we want other teams to use this?" | Adds namespace isolation, per-tenant admin, cross-tenant user conflicts; over-engineers a 15-50 user tool | Single admin manages all users and actions; if multi-tenant is truly needed, run a second instance |
-| **Full GitLab project browser** | "Let me see all my projects and pipelines" | Turns the tool from a curated proxy into a GitLab client, which already exists; scope creep that dilutes the security model | Only show admin-configured actions; no browsing of GitLab projects outside config |
+Features that seem natural to add alongside these three but should be explicitly rejected.
+
+| Anti-Feature | Why Requested | Why Problematic | Alternative |
+|--------------|---------------|-----------------|-------------|
+| **Admin auto-grant on promote** | "When I make someone admin, automatically give them all action permissions" | Pollutes the `user_action_permissions` table with rows that will never be read (bypass is implicit). If user is later demoted from admin, the phantom rows would incorrectly give them access to everything | Implement bypass as a pure code-level check: `if (is_admin) return permitted_result`. Never write permission rows for admin users |
+| **Version badge with update-available indicator** | "Show if a newer version is available" | Requires phoning home to a version endpoint or registry. Internal tools must never make unexpected outbound calls. Creates privacy and air-gap deployment concerns | Static build-time version only. Operators check for updates through their own release process |
+| **`--env-file` or `.env` baked into the ZIP** | "Pre-populate the `.env` with defaults" | Risks shipping with example secrets that deployers forget to change. The existing pattern (`.env.example` → operator copies to `.env`) is safer | Include `.env.example` in the ZIP, never `.env` |
+| **Multi-arch Docker image selection in generator** | "Let the script detect the target platform" | Adds `docker` command dependency to the generator, complicating air-gap use. Multi-arch is handled by the image manifest (linux/amd64, linux/arm64 in the same tag) | Use standard `docker.io/library`-style image reference; Docker pulls correct arch automatically |
+| **Version stored in DB** | "Track deployment version in audit log on startup" | Redundant (image tag already pins version), adds a migration per release, and creates false precision (DB might have been migrated from an older version) | Version is a build artifact concern, not a data concern |
 
 ---
 
 ## Feature Dependencies
 
 ```
-[User Auth (local or LDAP)]
-    └──required by──> [Action Dashboard]
-    └──required by──> [Audit Logging]
-    └──required by──> [Per-Action Permission Check]
+[Admin Bypass of Permissions]
+    └──depends on──> [is_admin field in session] (already present: session.is_admin)
+    └──depends on──> [requireAuth middleware] (already present)
+    └──modifies──> [GET /api/actions — list query] (currently JOIN-filters by user_action_permissions)
+    └──modifies──> [POST /api/actions/:id/trigger — permission check] (currently 403 if no row)
+    └──no schema change required (user_action_permissions table unchanged)
 
-[Admin User Management]
-    └──requires──> [User Auth]
-    └──required by──> [Self-Registration Approval]
-    └──required by──> [Password Reset Flow]
+[Version Display in Footer]
+    └──depends on──> [git tag at build time] (CI must run after tagging)
+    └──depends on──> [Vite define config] (vite.config.ts, already controlled)
+    └──depends on──> [AppLayout.tsx footer slot] (no footer currently — needs to be added)
+    └──no backend changes required
 
-[Action Configuration (admin)]
-    └──required by──> [Action Dashboard]
-    └──required by──> [Per-Action Permission Assignment]
-    └──required by──> [Audit Log (action reference)]
+[Deployment ZIP + Generator Script]
+    └──depends on──> [published Docker images for backend and frontend] (CI must push before ZIP is created)
+    └──depends on──> [config.yaml.example] (already exists in repo root)
+    └──depends on──> [secrets/ structure] (already exists with .gitkeep)
+    └──no application code changes required — pure packaging artifact
+    └──generator script is standalone bash, no Node.js dependency
 
-[Per-Action Permission Check]
-    └──requires──> [Action Configuration]
-    └──requires──> [User Auth]
-    └──required by──> [Pipeline Proxy Trigger]
-
-[Pipeline Proxy Trigger]
-    └──required by──> [Real-Time Status (SSE)]
-    └──required by──> [Audit Log entry]
-    └──required by──> [Duplicate Trigger Prevention]
-
-[Real-Time Status (SSE)]
-    └──enhances──> [Duplicate Trigger Prevention]
-    └──enhances──> [Last-Triggered Display on Card]
-
-[Audit Log]
-    └──enhances──> [Last-Triggered Display on Card]
-    └──required by──> [Admin Audit Log View]
-
-[Self-Registration]
-    └──required by──> [Admin Approval Queue]
-    └──feeds──> [User Auth] (after approval)
-
-[LDAP Auth]
-    └──conflicts──> [Password Change (for LDAP users)]
-    (LDAP users authenticate against AD; local password management doesn't apply)
+[Existing: SSE admin visibility]
+    └──partially implements admin bypass already (actions.ts:145-157)
+    └──new bypass must be consistent with this existing pattern
 ```
 
 ### Dependency Notes
 
-- **Per-Action Permission Check requires Action Configuration:** Permissions are assigned to specific configured actions; the action must exist before it can be permissioned.
-- **Pipeline Proxy Trigger requires Per-Action Permission Check:** The GitLab API token must only be used after confirming the authenticated user has permission for that specific action. This check MUST be server-side.
-- **LDAP Auth conflicts with local Password Management:** LDAP-authenticated users must not have local password change flows; their credentials are managed in AD. The app should track whether a user is ldap-sourced vs local.
-- **Real-Time Status (SSE) enhances Duplicate Trigger Prevention:** If the card shows live "running" status, users won't re-trigger. Without SSE, duplicate prevention relies more heavily on explicit UI locking.
-- **Self-Registration feeds User Auth only after admin approval:** The registration flow must not allow login until admin explicitly approves; pending state must be enforced in the auth middleware.
+- **Admin bypass does not require a migration.** The `users.is_admin` column and `session.is_admin` already exist. The change is purely in query logic and the trigger-route permission check.
+- **SSE already has admin bypass logic.** `actions.ts` lines 145-157 already handle `isAdmin` for SSE stream filtering. The new bypass must mirror this exact pattern for the list query and trigger route to keep behavior consistent.
+- **Version display requires footer DOM.** `AppLayout.tsx` currently has no `<footer>` element. A footer needs to be added below the `<main>` flex child. The version string is injected at Vite build time — no API endpoint needed.
+- **Generator script is independent.** It has no dependency on the application code. It can be developed, tested, and shipped as a standalone bash script. The only coupling is knowledge of the correct env vars and volume structure for the Docker Compose spec.
 
 ---
 
-## MVP Definition
+## Existing Implementation Context
 
-### Launch With (v1)
+Understanding what already exists prevents redundant work and pitfalls.
 
-Minimum to validate the tool's core value: developers can safely trigger pre-configured actions without elevated GitLab permissions.
+### Admin Check — Already in Session
 
-- [ ] **User authentication** — login/logout with session; local users only at MVP (LDAP adds complexity, can ship after)
-- [ ] **Per-action permission model** — DB schema and server-side enforcement; don't skip even for MVP
-- [ ] **Admin can create/manage actions** — CRUD UI for configuring GitLab actions (project, type, GitLab IDs)
-- [ ] **Admin can create/manage users** — Create users, assign/revoke action permissions
-- [ ] **Action dashboard** — Card grid showing actions user can trigger, with current status
-- [ ] **Pipeline proxy trigger** — Server-side GitLab API call; token never exposed to client
-- [ ] **Duplicate trigger prevention** — Button disabled while action is in-flight; last triggered time shown
-- [ ] **Pipeline status polling or SSE** — At MVP, polling every 5s is acceptable; SSE is upgrade
-- [ ] **Audit logging** — Write to SQLite on every trigger; include user, action, timestamp, outcome
-- [ ] **Admin audit log view** — Paginated table; no export needed at v1
-- [ ] **Docker Compose deployment** — Containerized; SQLite persisted via volume
+```typescript
+// backend/src/middleware/require-admin.ts
+if (!request.session.is_admin) {
+  return reply.status(403).send({ error: 'Forbidden' });
+}
 
-### Add After Validation (v1.x)
+// actions.ts — SSE already does the right thing
+const isAdmin = Boolean(request.session.is_admin);
+if (isAdmin) {
+  permittedActionIds = new Set<number>(); // not used, admin sees all
+}
+```
 
-Add when MVP is in production and core workflow is confirmed working.
+The admin bypass for the list query and trigger route must use `request.session.is_admin` in exactly the same way.
 
-- [ ] **Self-registration with admin approval** — Trigger: admin manually creating every account becomes a bottleneck
-- [ ] **LDAP authentication** — Trigger: org LDAP users complain about separate password; already planned
-- [ ] **Real-time SSE for status** — Trigger: polling creates noticeable delay or GitLab API rate limit concerns
-- [ ] **Password management flows** — Self-change, admin reset, forced change; trigger: MVP ships with admin-only user creation
-- [ ] **Actions grouped by project** — Trigger: action count grows past ~15 and flat list becomes unwieldy
-- [ ] **PWA service worker** — Trigger: mobile use is validated; adds app shell caching and installability
+### Current List Query — Needs Admin Short-Circuit
 
-### Future Consideration (v2+)
+```typescript
+// Currently: always JOINs user_action_permissions
+const permitted = db.select({...})
+  .from(actions)
+  .innerJoin(userActionPermissions, and(
+    eq(userActionPermissions.action_id, actions.id),
+    eq(userActionPermissions.user_id, userId)
+  ))
+  .where(eq(actions.is_active, 1))
+  .all();
+```
 
-Defer until v1 is proven and specific demand exists.
+For admin: run `db.select({...}).from(actions).where(eq(actions.is_active, 1)).all()` — no JOIN.
 
-- [ ] **Audit log CSV export** — Defer: only valuable when a compliance audit actually happens
-- [ ] **Self-registration with access request** — Defer: advanced workflow; v1.x covers basic registration
-- [ ] **Action-level tags/search** — Defer: only needed with 50+ actions
-- [ ] **Multiple GitLab instance support** — Defer: current need is one instance; adds config complexity
+### Current Trigger Route — Needs Admin Short-Circuit
+
+```typescript
+// Currently: hard 403 if no permission row
+const permission = db.select()
+  .from(userActionPermissions)
+  .where(and(
+    eq(userActionPermissions.user_id, userId),
+    eq(userActionPermissions.action_id, actionId)
+  )).get();
+
+if (!permission) {
+  return reply.status(403).send({ error: 'Forbidden' });
+}
+```
+
+For admin: skip this block entirely (check `is_admin` before the permission query).
+
+### Vite Version Injection — Standard Pattern
+
+```typescript
+// vite.config.ts additions needed:
+import { execSync } from 'child_process';
+
+const version = (() => {
+  try {
+    return execSync('git describe --tags --always --dirty').toString().trim();
+  } catch {
+    return 'dev';
+  }
+})();
+
+export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+  },
+  // ...existing plugins
+})
+```
+
+```typescript
+// src/vite-env.d.ts or global.d.ts
+declare const __APP_VERSION__: string;
+```
+
+### AppLayout — Footer Slot Needed
+
+The current `AppLayout.tsx` has `<div class="min-h-screen flex flex-col">` with `<header>` and `<main class="flex-1">`. A `<footer>` element added after `<main>` will naturally push to the bottom in the flex column. Version text goes here.
+
+### Docker Compose — Development File Has Test LDAP
+
+The existing `docker-compose.yml` includes the `ldap` service (osixia/openldap test container) and builds from local source (`build: ./backend`, `build: ./frontend`). The production compose must:
+- Remove `ldap` service entirely
+- Replace `build:` directives with `image:` references using a published registry tag
+- Keep the `gitlab_token` secret, `sqlite_data` volume, and `config.yaml` mount
+- Accept a configurable `ports:` mapping for the frontend nginx
 
 ---
 
-## Feature Prioritization Matrix
+## MVP Recommendation for This Milestone
 
-| Feature | User Value | Implementation Cost | Priority |
-|---------|------------|---------------------|----------|
-| Pipeline proxy trigger | HIGH | LOW | P1 |
-| Per-action permission check (server-side) | HIGH | LOW | P1 |
-| Action dashboard (card UI) | HIGH | LOW | P1 |
-| Current status display | HIGH | MEDIUM | P1 |
-| Duplicate trigger prevention | HIGH | LOW | P1 |
-| User authentication | HIGH | LOW | P1 |
-| Admin action configuration | HIGH | MEDIUM | P1 |
-| Admin user management | HIGH | MEDIUM | P1 |
-| Audit logging | HIGH | LOW | P1 |
-| Admin audit log view | MEDIUM | LOW | P1 |
-| Docker Compose deployment | HIGH | LOW | P1 |
-| Self-registration with approval | MEDIUM | MEDIUM | P2 |
-| LDAP authentication | MEDIUM | MEDIUM | P2 |
-| Password management flows | MEDIUM | LOW | P2 |
-| Real-time SSE status | MEDIUM | MEDIUM | P2 |
-| PWA service worker + manifest | MEDIUM | LOW | P2 |
-| Actions grouped by project | MEDIUM | LOW | P2 |
-| Last triggered by (on card) | LOW | LOW | P2 |
-| Audit log CSV export | LOW | LOW | P3 |
-| Mobile-optimized layout | LOW | LOW | P3 |
-| Action-level description/icon | LOW | LOW | P3 |
+All three features are P1 for this milestone — each was explicitly specified in PROJECT.md Active requirements.
 
-**Priority key:**
-- P1: Must have for launch (core safety, core value, compliance baseline)
-- P2: Should have, add when possible (usability and org integration)
-- P3: Nice to have, future consideration
+**Build order (dependencies respected):**
 
----
+1. **Admin permission bypass** — Backend only, no migration, no frontend change. Lowest risk. Verifiable immediately with existing admin session.
+2. **Version display** — Frontend only (Vite config + AppLayout footer). No backend change. Independent of bypass.
+3. **Deployment ZIP + generator script** — Pure packaging work. Independent of application code changes. Build after images are published.
 
-## Competitor Feature Analysis
-
-No direct competitors exist for this exact niche (GitLab pipeline proxy + per-action permissions + audit + LDAP). Closest analogues:
-
-| Feature | Rundeck | GitLab CI Dashboard (larscom) | Port IDP | Our Approach |
-|---------|---------|-------------------------------|----------|--------------|
-| Pipeline/job triggering | Yes (generic jobs) | Yes (restart/cancel pipelines) | Yes (via backend pipeline) | Yes, scoped to pre-configured actions only |
-| Per-action permissions | Yes (ACL policy files) | No (read-only or full write token) | Yes (RBAC via portal config) | Yes, per-action, admin-assigned via UI |
-| Auth: local users | Yes | No | Yes | Yes |
-| Auth: LDAP/AD | Enterprise only | No | Yes | Yes (planned) |
-| Audit logging | Yes (file-based) | No | Yes | Yes (SQLite, admin-viewable) |
-| Admin UI for action config | Limited | No (env vars / yaml) | Yes | Yes (full CRUD) |
-| Self-registration with approval | No | No | Yes (complex workflow) | Yes (simple queue) |
-| Real-time status | No | Polling-based | Yes | SSE (planned) |
-| PWA / mobile | No | No | No | Yes |
-| Self-hosted, lightweight | Yes (JVM overhead) | Yes (Go binary) | No (SaaS) | Yes (Node + SQLite + Docker) |
-| GitLab-specific | No | Yes | Partial | Yes (GitLab API only) |
-| Single super-user token | No (per-user tokens common) | Yes (single token) | Configurable | Yes |
-
-**Key gap we fill:** None of the existing tools combine per-action granular permissions + admin UI-driven configuration + LDAP auth + per-action audit log in a lightweight self-hosted GitLab-specific package. Rundeck is the closest in spirit but requires Enterprise for LDAP, is JVM-based, and is generic (not GitLab-specific). This tool occupies the gap between "share a token" and "deploy Rundeck."
+**Defer (not in this milestone):**
+- Audit log export (CSV) — no current demand
+- Version-aware update checks — anti-feature (see above)
+- Generator UI (web-based) — bash script is sufficient and avoids adding a build-time tool
 
 ---
 
 ## Sources
 
-- [GitLab CI Dashboard (larscom) — GitHub](https://github.com/larscom/gitlab-ci-dashboard) — Feature list from README
-- [GitLab Pipelines API Docs](https://docs.gitlab.com/api/pipelines/) — Pipeline trigger and status endpoints
-- [GitLab Pipeline Schedules API](https://docs.gitlab.com/api/pipeline_schedules/) — Schedule play endpoint
-- [GitLab Jobs API](https://docs.gitlab.com/api/jobs/) — Manual job play endpoint
-- [Rundeck Security & Compliance](https://www.rundeck.com/security-and-compliance) — Audit trail and RBAC features
-- [Rundeck Access Control Docs](https://docs.rundeck.com/docs/administration/security/authorization.html) — ACL policy model
-- [Port Internal Developer Portal](https://www.port.io/) — Self-service action patterns and IDP feature landscape
-- [Harness IDP — Pipeline Backend](https://developer.harness.io/docs/internal-developer-portal/flows/harness-pipeline/) — Pattern: proxy pipeline trigger via API key, user without direct access
-- [Internal Developer Platform — Components](https://internaldeveloperplatform.org/what-is-an-internal-developer-platform/) — Self-service workflow table stakes
-- [SSE vs WebSockets for CI/CD status (2026)](https://oneuptime.com/blog/post/2026-01-27-sse-vs-websockets/view) — SSE is correct choice for server-to-client pipeline status push
-- [CI/CD Audit Trails Best Practices — Prefactor](https://prefactor.tech/blog/audit-trails-in-ci-cd-best-practices-for-ai-agents) — Audit log design patterns
-- [PWA Best Practices — MDN](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Best_practices) — Manifest, service worker, installability requirements
-- [Least Privilege in CI/CD — hoop.dev](https://hoop.dev/blog/least-privilege-in-a-secure-ci-cd-pipeline/) — Server-side permission enforcement pattern
+- Existing codebase: `backend/src/routes/actions.ts` (lines 74-110, 181-207) — current permission enforcement
+- Existing codebase: `backend/src/routes/actions.ts` (lines 144-157) — existing SSE admin bypass pattern
+- Existing codebase: `frontend/vite.config.ts` — current Vite plugin configuration
+- Existing codebase: `frontend/src/components/layout/AppLayout.tsx` — current layout structure (no footer)
+- Existing codebase: `docker-compose.yml` — development compose with test LDAP and local builds
+- Vite documentation: `define` option for build-time constant injection (HIGH confidence — standard Vite feature since v2)
+- Git documentation: `git describe --tags --always --dirty` format (HIGH confidence — standard git tooling)
+- Docker Compose documentation: `image:` vs `build:` service definitions (HIGH confidence — core Compose spec)
 
 ---
 
-*Feature research for: GitLab Pipeline Proxy Dashboard*
-*Researched: 2026-03-01*
+*Feature research for: GitLab Helper v1.1 milestone*
+*Researched: 2026-03-02*

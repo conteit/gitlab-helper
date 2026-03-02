@@ -1,438 +1,483 @@
 # Pitfalls Research
 
 **Domain:** API proxy dashboard with elevated credentials / CI/CD control plane
-**Researched:** 2026-03-01
-**Confidence:** HIGH (security pitfalls verified against OWASP, GitLab docs, and multiple independent sources)
+**Researched:** 2026-03-02 (updated for v1.1 milestone)
+**Confidence:** HIGH (code-verified against existing implementation, security pitfalls cross-referenced with OWASP)
+
+---
+
+## Scope of This Update
+
+This document extends the original v1.0 pitfalls research with pitfalls specific to three v1.1 features being added to the existing Fastify+React+Docker app:
+
+1. **Admin permission bypass** — implicit full access for `is_admin` users in `GET /api/actions` and `POST /api/actions/:id/trigger`
+2. **Distributable production deployment ZIP** — bash generator script with configurable port and image tag, no LDAP test container
+3. **Build-time version injection** — git tag or tag+SHA displayed in the React footer and `offline.html`
+
+The original v1.0 pitfalls (token leakage, LDAP injection, SSE DoS, SQLite locking, etc.) remain fully applicable.
 
 ---
 
 ## Critical Pitfalls
 
-### Pitfall 1: Super-User Token Leakage via Logs, Headers, or Error Responses
+### Pitfall A1: Admin Bypass Skips Permission Check but Still Hits Permission Table (Stale Session Race)
 
 **What goes wrong:**
-The GitLab API token is stored server-side but leaks to clients or log files through: error stack traces that include HTTP request details, response bodies that echo back request headers, proxy middleware that forwards all upstream headers verbatim, or structured logging that serializes the full request/response objects. GitLab tokens are long-lived and highly privileged — one leak means full GitLab access.
+The `is_admin` flag in `request.session` is set at login time and stored in the SQLite session store. If a user's admin status is promoted or demoted via the admin UI while they have an active session, their session still carries the old `is_admin` value until the session expires or they re-authenticate. After the fix, an `is_admin=true` session bypasses the `userActionPermissions` lookup entirely. A demoted admin (now a regular user) can continue to trigger all actions until their session expires.
 
 **Why it happens:**
-Developers use generic Express/Fastify error handlers and body logging during development, then forget to sanitize them in production. Node.js HTTP client libraries (got, axios, node-fetch) often include the full request config — including headers — in error objects, which then get logged by default error handlers.
+Session data is cached in the signed session cookie / session store row, not fetched from the `users` table on each request. The demotion path in `PATCH /api/admin/users/:id` updates the DB but has no session invalidation side effect. The existing `is_active=false` path already invalidates sessions (`sessionStore.destroyByUserId`), but `is_admin` demotion may not trigger that same logic.
 
-**How to avoid:**
-- Strip `PRIVATE-TOKEN`, `Authorization`, and `X-Gitlab-Token` headers from all outbound request objects before logging
-- Use a dedicated error sanitizer middleware that removes credential fields before forwarding error context
-- Never log full `req`/`res` objects — log only safe subsets (method, URL path, status code)
-- Set `NODE_ENV=production` to disable verbose error output in Express
-- Test by deliberately triggering a 401/500 from GitLab and inspecting what the client receives
+**Consequences:**
+A demoted admin retains elevated access for the full session duration (up to `session.duration_minutes` from config, default 120 minutes). For a security-sensitive proxy to CI/CD pipelines, this is a meaningful window.
 
-**Warning signs:**
-- Error responses contain stack traces with URLs that include tokens
-- Request logging shows `PRIVATE-TOKEN` headers in server logs
-- The axios/got error object is logged directly (`console.error(err)` or `logger.error(err)`)
+**Prevention:**
+- When toggling `is_admin` to `false`, call `sessionStore.destroyByUserId(userId)` the same way deactivation does it — force the user to re-authenticate.
+- Or re-read `is_admin` from the DB on each request inside `requireAuth` (adds a DB query per request; acceptable since better-sqlite3 is synchronous and cheap).
+- Do not rely solely on session-cached `is_admin` for the bypass decision; at minimum invalidate sessions on demotion.
+
+**Detection:**
+- Demote an admin in the UI; their existing session should immediately lose access to action triggers. Test: POST to `/api/actions/1/trigger` with the demoted user's session cookie; expect 403.
 
 **Phase to address:**
-Backend foundation phase (before any GitLab API calls are wired up). Build the sanitized logging layer first.
+Admin bypass phase. Invalidation logic must be added in the same code change that implements the bypass — not as a follow-up.
 
 ---
 
-### Pitfall 2: Authorization Enforced Only on the Frontend (Missing Backend Checks)
+### Pitfall A2: Admin Bypass Silently Breaks the `permission_count` Column in the Users Table UI
 
 **What goes wrong:**
-The frontend hides action buttons based on the user's permissions, but the backend API endpoints that actually trigger GitLab pipelines do not independently re-verify that the authenticated user has permission for the requested action. An attacker who knows the endpoint URL sends a direct POST request and triggers any action regardless of what the UI shows.
-
-This is OWASP API Security Top 10 (2023) #5: Broken Function Level Authorization.
+`AdminUsersPage.tsx` displays a `permission_count` column sourced from `GET /api/admin/users`. After the bypass is in place, admins will show `permission_count: 0` (or whatever their actual row count is) while implicitly having access to all actions. The column becomes misleading — an admin with 0 explicit grants appears to have no access, but actually has full access.
 
 **Why it happens:**
-Permissions are wired up in the UI because that's visible and testable. Backend authorization is added "later" and sometimes never. The proxy nature of the architecture makes it worse — developers think "the user is authenticated, so the request is authorized."
+The `permission_count` value is derived from a `COUNT` join on `userActionPermissions` rows. The bypass is purely runtime logic — no DB change — so the count stays accurate to the permission table, not to effective access.
 
-**How to avoid:**
-- Implement a server-side authorization middleware that runs on every action-triggering endpoint
-- Middleware must check: (1) session is valid, (2) user has explicit permission for the specific `action_id` in the request
-- Default deny: if no permission record exists, reject with 403
-- Authorization check must query the database, not trust any client-supplied value
-- Write integration tests that verify 403 is returned when a user requests an action they don't have permission for
+**Consequences:**
+Admins might try to grant themselves explicit permissions to "fix" the apparent zero count, cluttering the permission table. Operators reading the user list may incorrectly assess access. This is a correctness/UX problem, not a security problem, but it will cause confusion in production.
 
-**Warning signs:**
-- Action trigger endpoints exist without a dedicated `checkPermission(userId, actionId)` call
-- Middleware only checks `isAuthenticated`, not `hasPermissionForAction`
-- Frontend permission state is stored in JWT claims (means it can be forged)
+**Prevention:**
+- For admin users, display "All actions (admin)" or render the Permissions column as "—" with a tooltip rather than showing a numeric count.
+- The frontend `PermissionPanel` should also reflect that admin users have implicit access — either disable the panel for admins or add a header note.
+- The backend `GET /api/admin/users` can return an `is_admin` flag (already present in `AdminUser` interface) and the frontend can branch on it.
+
+**Detection:**
+Open the Users admin page after granting a user admin role. Their `permission_count` still shows a number that reflects only explicit grants, not implicit access.
 
 **Phase to address:**
-Auth and permissions phase. The authorization check middleware should be built before any action endpoints are wired to GitLab.
+Admin bypass phase. Frontend display should be updated in the same phase, not deferred.
 
 ---
 
-### Pitfall 3: LDAP Injection via Unsanitized User Input
+### Pitfall A3: `GET /api/actions` Returns Inactive Actions for Admins if the Query is Naively Broadened
 
 **What goes wrong:**
-LDAP search filters constructed from user-supplied credentials without escaping allow injection. A username or password containing LDAP special characters (`*`, `(`, `)`, `\`, `NUL`) can rewrite the filter logic. Classic example: username `*` with any password matches all users, bypassing authentication. This is the LDAP equivalent of SQL injection.
+The current `GET /api/actions` for regular users applies `.where(eq(actions.is_active, 1))` via the `INNER JOIN` on `userActionPermissions`. When rewriting for admins to skip the join (a `SELECT * FROM actions WHERE is_active = 1`), it is easy to accidentally omit the `is_active` filter, returning inactive/archived actions to admins on the dashboard.
 
 **Why it happens:**
-Developers who are aware of SQL injection don't always know LDAP has analogous injection risks. Simple string concatenation to build the filter like `(&(sAMAccountName=${username})(userPassword=${password}))` is the trap.
+The `is_active` filter is currently part of the `INNER JOIN` condition for regular users. When branching the query for admins, the developer writes the admin path as a plain `db.select().from(actions)` without carrying the `is_active` constraint over.
 
-**How to avoid:**
-- Use `ldapjs`'s built-in `escapeLDAPFilter()` / `ldap.escape()` on all user-supplied values before inserting into LDAP search filters
-- Validate username against a strict allowlist regex (e.g., `^[a-zA-Z0-9._-]{1,64}$`) before it ever reaches the LDAP query
-- Use bind-based authentication (bind as the user with their credentials) rather than search-then-compare where possible — bind failures indicate invalid credentials without exposing filter injection surface
-- Never log raw LDAP filters that contain user input
+**Consequences:**
+Admins see deactivated/archived actions on the dashboard and can attempt to trigger them. The trigger endpoint separately checks `action.is_active !== 1` and returns 404, so this is an information disclosure and UX confusion issue, not a privilege escalation.
 
-**Warning signs:**
-- LDAP filter strings are built with ES6 template literals using unsanitized inputs
-- Login succeeds with `*` as the username
-- The `ldapjs` escape function is not imported anywhere in auth code
+**Prevention:**
+- Always include `.where(eq(actions.is_active, 1))` in both the admin and regular-user branches of `GET /api/actions`.
+- Write a test: deactivate an action, fetch `/api/actions` as admin, assert the deactivated action is absent.
 
 **Phase to address:**
-Auth phase. LDAP escape should be the first line written in any LDAP auth function, before the connection logic.
+Admin bypass phase. The `is_active` filter should be explicit in both code paths.
 
 ---
 
-### Pitfall 4: Unauthenticated SSE Endpoint Enables Connection Exhaustion
+### Pitfall A4: Audit Log Does Not Record Admin-Bypassed Triggers Differently
 
 **What goes wrong:**
-The SSE endpoint that streams real-time pipeline status is accessible without authentication, or authentication is only checked once at connection open but not re-validated. Attackers or misconfigured clients open thousands of persistent SSE connections. Each open connection holds a file descriptor and memory. The server runs out of resources and becomes unavailable to legitimate users.
+The trigger endpoint currently logs `action.triggered` for all users. After the bypass, an admin triggering an action will have the same audit log entry as a regular permitted user. There is no way to distinguish "admin triggered without a permission grant" from "user triggered with explicit permission" in the audit trail.
 
 **Why it happens:**
-SSE connections are long-lived HTTP responses, which developers often think of differently from REST endpoints. Authentication middleware is sometimes applied only to POST/PUT routes, not GET streaming routes. The denial-of-service risk isn't obvious during development with one or two test connections.
+The audit log `detail` JSON is built before the permission check branch is added. The format is hardcoded as `{ action_id, action_name, outcome }` — the bypass condition is invisible in the log.
 
-**How to avoid:**
-- Apply the same session authentication middleware to SSE endpoints as to all other API routes — no exceptions
-- Set a per-user SSE connection limit (e.g., 3 concurrent connections per user); reject new connections beyond the limit with 429
-- Implement a heartbeat ping (every 30s) and close connections that don't acknowledge after two missed pings
-- Track all open SSE clients in a server-side registry; remove them on `req.on('close', ...)` and `req.on('finish', ...)`
-- Set `res.setTimeout()` to terminate connections that have been idle too long
+**Consequences:**
+For compliance or incident investigation, knowing whether a trigger came from a bypassed admin is material. Without it, the audit log is less useful.
 
-**Warning signs:**
-- SSE endpoint returns 200 and starts streaming without checking `req.session` or a valid token
-- The active-clients set grows without bound and is never pruned
-- Memory usage climbs after running load tests with many concurrent clients
+**Prevention:**
+- Add a `via` field to the audit log `detail`: `{ action_id, action_name, outcome, via: 'admin_bypass' | 'permission_grant' }`.
+- The existing `auditLog` table uses a freeform `TEXT detail` column, so no schema migration is needed — just update the JSON payload.
 
 **Phase to address:**
-Real-time status phase. Connection lifecycle management and auth guards must be the first things implemented, before any pipeline event logic.
+Admin bypass phase. Log the bypass path from day one — retrofitting audit fields is expensive when you need to reconstruct historical access.
 
 ---
 
-### Pitfall 5: SQLite "Database is Locked" Errors Under Concurrent Writes
+## Critical Pitfalls (Deployment ZIP)
+
+### Pitfall B1: Hardcoded Image Names in the Production Compose File Break Versioned Deployments
 
 **What goes wrong:**
-SQLite allows only one writer at a time. When SSE polling, audit log writes, and user action triggers all happen concurrently, write transactions collide. The default journal mode results in `SQLITE_BUSY` errors returned to users. Enabling WAL mode fixes most cases, but WAL still serializes writers — long-running write transactions (e.g., ones that make network calls mid-transaction) block all other writes and cause timeout cascades.
+The production `docker-compose.prod.yml` (or equivalent) references images as `backend` and `frontend` — Docker Compose build targets. If the deployer is consuming pre-built images from a registry (the intended use case for a distributable ZIP), those names don't resolve. Conversely, if the file is written to build-from-source, deployers who want to run a specific tagged version can't pin it without editing the file.
 
 **Why it happens:**
-SQLite's concurrency model is misunderstood. Developers accustomed to Postgres assume row-level locking is the default. The "database is locked" error only appears under load, not during development with one active user.
+The generator script is written with a single mental model (build-on-deploy) when the distribution requirement is to support both pulling from a registry and building locally. The `--image-tag` and `--registry` parameters are added but are only substituted in some places.
 
-**How to avoid:**
-- Enable WAL mode immediately: `PRAGMA journal_mode=WAL;` and `PRAGMA synchronous=NORMAL;` on database open
-- Use `better-sqlite3` (synchronous API) rather than asynchronous wrappers — it avoids callback-ordering bugs and makes transaction boundaries explicit
-- Keep write transactions short: never make network calls, external API requests, or sleeps inside a SQLite transaction
-- Set `PRAGMA busy_timeout=5000;` so that write contention retries for 5 seconds instead of failing immediately
-- For the audit log (write-heavy), use a dedicated write queue that serializes writes through a single worker rather than relying on SQLite's internal locking
+**Consequences:**
+Deployers who pull the ZIP and run `docker compose up` hit either a build step they didn't expect or an image pull that fails because no registry is configured.
 
-**Warning signs:**
-- Code performs a GitLab API call inside a `db.transaction()` block
-- `SQLITE_BUSY` errors appear in logs during multi-user testing
-- WAL file grows without bound (checkpoint starvation from long-lived readers)
+**Prevention:**
+- The generator script should produce two distinct modes with a clear flag: `--mode build` (uses `build:` directive with `image:` tag for caching) and `--mode pull` (uses `image: registry/name:tag`, no `build:` directive).
+- Default to `--mode pull` for distributable ZIPs since the intent is "download and run", not "download and compile".
+- Document in the generated `README.txt` exactly which mode was used and how to switch.
+
+**Detection:**
+Run the generated ZIP on a clean machine without the repository. `docker compose up` should start without building Dockerfiles.
 
 **Phase to address:**
-Database foundation phase. WAL mode, busy timeout, and the write queue pattern should be configured before any feature-level database queries are written.
+Deployment ZIP phase.
+
+---
+
+### Pitfall B2: Generator Script Commits or Bundles `secrets/gitlab_token` Into the ZIP
+
+**What goes wrong:**
+The generator script collects all necessary files for a self-contained deployment. If it naively `cp -r` the project directory, it picks up `secrets/gitlab_token` (the actual production token), `.env` (with `SESSION_SECRET`), and `config.yaml` (with LDAP bind credentials). A deployer who receives the ZIP and unpacks it now has every secret.
+
+**Why it happens:**
+Generator scripts are written once by the author who understands which files are secrets. The script is then handed to someone else who runs it on their local repo — where the secrets are real. Or the script is run in CI and the ZIP is uploaded as a release artifact.
+
+**Consequences:**
+If the ZIP is stored in an artifact repository, shared drive, or uploaded as a GitHub Release asset, credentials leak to anyone with access to that asset.
+
+**Prevention:**
+- Explicitly whitelist what goes into the ZIP — do not `cp -r` the project root. The whitelist should be: `docker-compose.prod.yml`, `nginx.conf` (if needed), `config.example.yaml`, `.env.example`, generated `README.txt`, and nothing else.
+- The generator script must NOT include `secrets/`, `config.yaml`, `.env`, or `*.local` files.
+- Verify with a `zipinfo` check in the script or CI: if any of `secrets/`, `*.env`, `config.yaml` appear in the output archive, fail with an error.
+
+**Detection:**
+Generate the ZIP and run `unzip -l output.zip | grep -E 'secrets|\.env|gitlab_token'`. Expect zero results.
+
+**Phase to address:**
+Deployment ZIP phase. The whitelist must be the first decision in script design.
+
+---
+
+### Pitfall B3: Port Variable Not Substituted in All Compose Stanzas
+
+**What goes wrong:**
+The `PUBLISH_PORT` variable is substituted in the `frontend.ports` stanza (`- "${PUBLISH_PORT:-80}:80"`) but is forgotten in the `healthcheck`, nginx config comments, or any documentation strings embedded in the compose file. Deployers on port 8080 see a compose file that internally says "port 80" in multiple places, creating confusion about which port is canonical.
+
+**Why it happens:**
+Port is substituted in the obvious location (the `ports:` key) but overlooked in secondary locations. The nginx `listen 80` directive inside the nginx container is also a fixed port (the container-internal port) — developers mistake this for the published port and change it, breaking the container networking.
+
+**Consequences:**
+Minor: documentation confusion and support questions. The app works but new deployers are confused about whether to use 80 or their chosen port in URLs.
+
+**Prevention:**
+- Clearly distinguish "published port" (configurable, maps to host) from "container port" (always 80 inside nginx container). The compose `ports:` maps `${PUBLISH_PORT}:80` — the second `80` is the fixed internal port and should never be substituted.
+- Add a comment in the generated compose file: `# Published port — change PUBLISH_PORT in .env. Container-internal port 80 is fixed.`
+
+**Phase to address:**
+Deployment ZIP phase.
+
+---
+
+### Pitfall B4: `backend.depends_on: ldap` Causes the Production Compose to Fail Without LDAP
+
+**What goes wrong:**
+The existing `docker-compose.yml` has `backend.depends_on: ldap`. If the production compose file is derived by editing the development one rather than generated from scratch, that dependency persists. When the deployer runs `docker compose up` without the `ldap` service defined, Docker Compose errors out with "service 'ldap' doesn't exist" or the backend fails its health check waiting for a service that never starts.
+
+**Why it happens:**
+Copy-paste from dev compose to prod compose. The `depends_on` key is not obviously wrong — it looks like it might be optional or ignored.
+
+**Consequences:**
+Deployment fails on first run for any deployer who does not have an in-compose LDAP container. Since the ZIP is explicitly described as "no test LDAP", this will hit every production deployer.
+
+**Prevention:**
+- The generator script must start from a clean production template — never edit the dev compose in-place.
+- The production template has no `ldap:` service, no `depends_on: ldap`, and no `ldap/seed.ldif` volume mount.
+- Add an explicit comment: `# LDAP is an external service — configure in config.yaml under ldap: block`.
+
+**Detection:**
+Run `docker compose -f docker-compose.prod.yml config` on a machine without the `ldap` service defined. The command should succeed without warnings.
+
+**Phase to address:**
+Deployment ZIP phase.
+
+---
+
+## Critical Pitfalls (Version Injection)
+
+### Pitfall C1: `import.meta.env.VITE_APP_VERSION` Is `undefined` in `offline.html`
+
+**What goes wrong:**
+`offline.html` is a standalone static file in `frontend/public/` — it is served directly by nginx without going through the React app or Vite's module system. Vite only replaces `import.meta.env.VITE_*` variables in files it processes (JS/TS modules). A string like `const version = "%%VITE_APP_VERSION%%"` in `offline.html` will not be substituted by Vite; it will appear literally in the browser.
+
+**Why it happens:**
+Developers see that Vite injects `VITE_*` variables into React components and assume the same substitution applies to all files in `public/`. Vite explicitly does NOT process files in `public/` — they are copied verbatim to `dist/`.
+
+**Consequences:**
+The offline page displays `%%VITE_APP_VERSION%%` or `undefined` as the version string instead of the actual version. The rest of the app shows the correct version.
+
+**Prevention:**
+- Use Vite's `html` plugin hooks (`transformIndexHtml`) to inject the version into `index.html`, not `offline.html`.
+- For `offline.html`, use a post-build script (`npm run postbuild`) that runs `sed` or a Node.js script to substitute a placeholder like `__APP_VERSION__` after Vite has built the output.
+- Alternatively, use the Vite `vite-plugin-html` plugin to process `offline.html` as a template.
+- Verify: after `npm run build`, inspect `dist/offline.html` and confirm it contains the actual version string, not a placeholder.
+
+**Detection:**
+After build, run `grep 'APP_VERSION\|undefined\|%%' dist/offline.html`. Any match indicates the substitution did not work.
+
+**Phase to address:**
+Version injection phase. The offline page substitution mechanism must be chosen before implementation begins.
+
+---
+
+### Pitfall C2: `git describe` Fails in Docker Build Context (No `.git` Directory)
+
+**What goes wrong:**
+The version injection approach runs `git describe --tags --always HEAD` during `npm run build` to get the current version. Docker's build context is sent to the Docker daemon and excludes `.git` by default (or via `.dockerignore`). Inside the Dockerfile `RUN npm run build` step, `git` is not available and/or the `.git` directory is not in the build context, so `git describe` returns an error or empty string. The version is injected as `""` or `"undefined"`.
+
+**Why it happens:**
+Local builds work because the developer has `.git` and git installed. The Docker build environment is a clean Alpine container (`node:22-alpine`) with no git installed and no `.git` directory copied.
+
+**Consequences:**
+Deployed containers always show an empty or broken version string, making the feature useless for the primary use case (verifying what is deployed).
+
+**Prevention:**
+- Inject the version as a build argument into the Docker build: `docker build --build-arg APP_VERSION=$(git describe --tags --always) ...`.
+- In `frontend/Dockerfile`, pass the arg through to the npm build step: `ARG APP_VERSION\nENV VITE_APP_VERSION=$APP_VERSION`.
+- In the production compose file: `args:\n  APP_VERSION: ${APP_VERSION:-dev}` under `build:` (for build-from-source mode) or set `environment: VITE_APP_VERSION` for pulled images.
+- For pulled pre-built images, the version is baked in at CI build time — deployers don't need to set it.
+- Add `git` to `.dockerignore` exclusion reasoning: never copy `.git` into the Docker context; instead always pass version as a build arg.
+
+**Detection:**
+Build the Docker image without `--build-arg APP_VERSION`, then run the container and check the footer. It should show `dev` (the fallback), not an empty string or error.
+
+**Phase to address:**
+Version injection phase. The build arg mechanism must be wired before the Vite env variable is referenced in the component.
+
+---
+
+### Pitfall C3: PWA Service Worker Caches a Stale `index.html` After Version Upgrade
+
+**What goes wrong:**
+The Vite PWA plugin (Workbox) caches `index.html` as part of the precache manifest. On deployment of a new version, the old service worker continues serving the cached `index.html` with the old version string to returning users until the service worker update cycle completes. Users see the old version in the footer even after a redeploy, which defeats the point of the version display.
+
+**Why it happens:**
+Workbox's precache strategy handles cache invalidation via a content hash in the manifest. If `index.html` is not hashed in the manifest (Workbox has special handling for the navigation fallback), the cached copy may not be invalidated when only the version string changes. The `registerType: 'autoUpdate'` in `vite.config.ts` will eventually update the SW, but there is a window where stale versions are shown.
+
+**Consequences:**
+During the deployment window, some users see the old version, others see the new version. This is confusing during incident response ("what version is actually deployed?").
+
+**Prevention:**
+- The version should be served from the backend API (`GET /api/health` or a dedicated `GET /api/version`) so it reflects the running container, not the cached frontend asset. The footer then fetches from the API rather than reading `import.meta.env.VITE_APP_VERSION`.
+- If build-time injection is preferred (simpler), accept that the version in the footer lags the SW update cycle and document this. The version in the footer reflects the cached bundle, not necessarily the current server.
+- A hybrid approach: show the build-time version as a fallback, but overlay with the server-reported version once fetched.
+
+**Detection:**
+Deploy a new version. Open the app in a browser that previously visited it. Check the footer version. It should update within one page navigation cycle if `autoUpdate` is configured correctly.
+
+**Phase to address:**
+Version injection phase. Decide on API-sourced vs. build-time-injected before writing any code.
+
+---
+
+### Pitfall C4: Version String Displayed to Unauthenticated Users via `offline.html`
+
+**What goes wrong:**
+`offline.html` is served without authentication — it is the PWA fallback page and must be accessible without a session. Embedding the version string in `offline.html` means the deployed version is visible to unauthenticated users who are in an offline state or whose request to `/` fails.
+
+**Why it happens:**
+The todo explicitly asks for the version on the offline page. The security implication (version exposure to unauthenticated users) is not obvious because the page is "just an error page."
+
+**Consequences:**
+Low risk. Version disclosure is a minor information leak — attackers can target known-vulnerable versions. For an internal tool this is negligible. However, for the security-conscious deployment pattern this app uses (single super-user token, CI/CD access), version disclosure in unauthenticated responses should be a conscious decision.
+
+**Prevention:**
+- Accept the risk explicitly and document it as an intentional tradeoff — the operational benefit of version visibility outweighs the minor information leak for an internal tool.
+- If version disclosure is a concern, omit the version from `offline.html` and only show it on authenticated pages (the in-app footer).
+- Do not include the patch-level version (e.g., show `v1.1` not `v1.1.3`) in the unauthenticated page to reduce the specificity of the disclosure.
+
+**Phase to address:**
+Version injection phase. The decision about offline.html inclusion should be explicit, not accidental.
 
 ---
 
 ## Moderate Pitfalls
 
-### Pitfall 6: Service Worker Caches Authenticated API Responses
+### Pitfall D1: Admin Bypass Not Reflected in the `notifyPermissionsChanged` SSE Event
 
 **What goes wrong:**
-The PWA service worker, configured for offline support, intercepts API responses and caches them. This includes the pipeline status endpoint, user session data, or action lists. When a user logs out, the cached responses remain in the browser and are served to the next user who opens the app on the same device — even if they authenticate as a different user.
+When a user's admin status changes (grant or revoke), the `notifyPermissionsChanged` SSE mechanism (in `pipeline-poller.ts`) is not called. Regular permission changes call `refreshUserSsePermissions` in `permissionRoutes`. Admin promotion does not go through that path — it goes through `PATCH /api/admin/users/:id` which updates `is_admin` in the DB but doesn't trigger an SSE permissions-changed event.
 
-**Why it happens:**
-Service worker caching is added late in development and configured to cache all GET responses for offline support. Developers focus on caching static assets and don't separate authenticated API routes from cacheable resources.
+**Consequences:**
+An admin who is promoted while on the dashboard does not get an SSE event that refreshes their action list. They must manually reload the page to see all actions. The `permittedActionIds` set on their SSE client object is also stale (the `isAdmin` flag is set at SSE connection time from `request.session.is_admin` — which is session-cached).
 
-**How to avoid:**
-- Never cache any API responses from `/api/*` routes in the service worker — only cache static assets (JS bundles, CSS, icons, manifest.json)
-- Set `Cache-Control: no-store` on all authenticated API endpoints so the browser's HTTP cache also doesn't cache them
-- On logout, call `caches.delete()` for all runtime caches in the service worker to prevent stale session data persisting
-- Scope the service worker to cache only explicitly allowlisted paths, using an allowlist not a blocklist
-
-**Warning signs:**
-- The service worker has `event.respondWith(cache.match(event.request))` without excluding `/api/` paths
-- Stale pipeline status is shown after a forced refresh
-- A second user on the same device sees the previous user's action list without logging in
+**Prevention:**
+- When promoting a user to admin, if they have active SSE connections, send a `permissions-changed` event so their dashboard auto-refreshes. The simplest approach is to call `notifyPermissionsChanged(userId, allActionIds)` on promotion.
+- When demoting, the session should be destroyed (see Pitfall A1), so this is automatically resolved.
 
 **Phase to address:**
-PWA phase. The allowlist-only cache strategy should be the first implementation choice before any caching logic is added.
+Admin bypass phase. Test: promote a user while their dashboard is open; verify the action list expands without a manual reload.
 
 ---
 
-### Pitfall 7: Audit Log is Mutable (Records Can Be Deleted or Updated)
+### Pitfall D2: `.env.example` in the ZIP Includes Non-Production Variables
 
 **What goes wrong:**
-The audit log is implemented as a regular database table with full CRUD. An admin can delete inconvenient entries, or a bug in update logic accidentally modifies records. The audit trail loses its trustworthiness as evidence.
+The dev `.env` includes variables like `LDAP_ADMIN_PASSWORD` (used by the test LDAP container), `NODE_ENV=development`, and possibly debug flags. If the generator script copies `.env` to `.env.example` in the ZIP, deployers see these variables and copy them into their production `.env`.
 
-**Why it happens:**
-Audit log is built as CRUD because that's the default pattern. Immutability requires deliberate design choices (append-only writes, no UPDATE/DELETE granted to the application user).
+**Consequences:**
+Deployers accidentally run production containers in development mode (reduced security, verbose logging, missing startup checks). Worse, they see LDAP variables that only apply to the bundled test container and get confused about what LDAP config is needed.
 
-**How to avoid:**
-- The application database user must have only INSERT and SELECT on the `audit_logs` table — no UPDATE or DELETE
-- Never expose a "delete audit entry" API endpoint, even for admins
-- Use `STRICT` and `NOT NULL` constraints on all audit columns to prevent partial writes
-- Add `created_at` as a server-assigned timestamp (`DEFAULT (datetime('now'))`) — never trust client-supplied timestamps
-- For corrections, append a correction event with a reference to the original entry ID; never modify the original row
-
-**Warning signs:**
-- The audit log admin view has a delete button
-- The ORM model for audit logs inherits from a base class that includes `update()` and `destroy()` methods
-- Timestamps are passed from the frontend rather than generated server-side
+**Prevention:**
+- Maintain a separate `deploy/.env.example` in the repository with only production-relevant variables: `SESSION_SECRET=`, `PORT=3000`, `PUBLISH_PORT=80`. Add comments for each variable.
+- The generator script should use this template, not `.env`.
 
 **Phase to address:**
-Database foundation phase. Audit log schema should be designed append-only before any feature uses it.
+Deployment ZIP phase.
 
 ---
 
-### Pitfall 8: GitLab API Rate Limits Not Handled (Requests Silently Fail)
+### Pitfall D3: `vite.config.ts` `define` vs `import.meta.env` Version Injection Behaves Differently in Tests and SSR
 
 **What goes wrong:**
-The application triggers GitLab pipeline actions and polls status via the GitLab API using a single super-user token. GitLab enforces rate limits and returns HTTP 429 with a `Retry-After` header when limits are exceeded. If the application does not handle 429 responses, users see unexplained failures or the system silently drops status updates without any indication that rate limiting is occurring.
+Two patterns exist for build-time injection in Vite: `define: { '__APP_VERSION__': ... }` (global constant) and `import.meta.env.VITE_APP_VERSION` (env var). The `define` approach works in all contexts but requires TypeScript declaration (`declare const __APP_VERSION__: string`) to avoid type errors. The `import.meta.env` approach works naturally but the variable appears as `undefined` during Vitest unit tests unless explicitly mocked.
 
 **Why it happens:**
-Rate limiting only manifests under real-world load. Development environments rarely hit limits. The 429 error is easy to mistake for a generic failure and gets swallowed by generic error handlers.
+Developers pick whichever pattern they see first in examples. The difference only surfaces when test coverage is added or when server-side rendering is attempted.
 
-**How to avoid:**
-- Implement a GitLab API client wrapper that inspects every response status
-- On 429: read the `Retry-After` header, wait the specified duration, then retry with exponential backoff (max 3 retries)
-- Surface rate limit events in server logs with a structured log entry so the operator can detect when they're hitting limits
-- For status polling, implement a polling budget: if a project's status requests are being rate-limited, back off the poll interval for that project
-- Monitor authenticated API request counts — GitLab includes `RateLimit-Remaining` headers
+**Consequences:**
+Minor: either type errors (`__APP_VERSION__` is not defined) or test failures where the version component renders `undefined`.
 
-**Warning signs:**
-- The GitLab API client has no retry logic for 429 responses
-- Pipeline status stops updating for some projects but not others during heavy use
-- Server logs show 429 errors that are caught and silently discarded
+**Prevention:**
+- For this app (pure client-side React, no SSR, Vitest for testing), prefer `import.meta.env.VITE_APP_VERSION` — it integrates naturally with Vite's env system.
+- In `vite.config.ts`, set it via `define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(version) }` loaded from `git describe`.
+- Add a `VITE_APP_VERSION` entry to TypeScript's `env.d.ts` (or `vite-env.d.ts`) to avoid type errors.
+- In Vitest config, set `define: { 'import.meta.env.VITE_APP_VERSION': '"test"' }` so tests get a stable value.
 
 **Phase to address:**
-GitLab integration phase. Build the API client with retry logic before any endpoint is wired up.
-
----
-
-### Pitfall 9: JWT Tokens Cannot Be Invalidated on Admin-Forced Password Reset
-
-**What goes wrong:**
-The project requires admin-forced password resets with mandatory change on next login. If session management uses stateless JWTs, a user with a forced reset still has a valid JWT and can bypass the password change requirement for the duration of the token's lifetime. The same applies if an admin revokes a user's access — the user's existing JWT remains valid until expiry.
-
-**Why it happens:**
-JWTs are chosen for simplicity (no server-side session store needed). The forced-change-on-login requirement is implemented as a flag in the database, but a valid JWT bypasses database lookups on each request.
-
-**How to avoid:**
-- Use server-side sessions (express-session with a SQLite session store) instead of stateless JWTs for this application
-- With server-side sessions, the `forcePasswordChange` flag is checked on every request by querying the session store
-- When an admin resets a password or revokes access, invalidate the existing session immediately by deleting it from the store
-- If JWTs are used, they must be short-lived (15 minutes) with a refresh flow that checks the `forcePasswordChange` flag at refresh time — not at initial issue time
-
-**Warning signs:**
-- JWTs have a 24-hour or longer expiry
-- The `forcePasswordChange` flag is only checked during login, not on every authenticated request
-- Admin can revoke a user but the user continues to have API access
-
-**Phase to address:**
-Auth phase. Session strategy must be decided and implemented before user management features are built on top of it.
-
----
-
-### Pitfall 10: Docker Compose Environment Variables Expose the GitLab Token
-
-**What goes wrong:**
-The GitLab API token is set as a `docker-compose.yml` environment variable (`GITLAB_TOKEN: "glpat-xxxxx"`). This file is checked into git. Anyone with repository access — including CI/CD logs if the repository is cloned in a pipeline — can read the token. Docker environment variables are also visible to all processes inside the container and via `docker inspect` to any user with Docker daemon access.
-
-**Why it happens:**
-Environment variables are the simplest configuration mechanism and are universally documented as the way to pass secrets to containers. Developers copy examples from Docker documentation that show environment variables in compose files.
-
-**How to avoid:**
-- Use Docker Compose `secrets` (file-based mounts under `/run/secrets/`) instead of environment variables for the GitLab token
-- The application reads the token from `/run/secrets/gitlab_token` at startup, not from `process.env`
-- Store the actual token value in a file that is `.gitignore`d (e.g., `secrets/gitlab_token.txt`) and referenced in `docker-compose.yml` as `file: ./secrets/gitlab_token.txt`
-- Document in the README that this file must never be committed
-- Add `secrets/` to `.gitignore`
-
-**Warning signs:**
-- `GITLAB_TOKEN` appears in `docker-compose.yml` as a literal value
-- The secrets file path is committed to git
-- `docker inspect <container>` shows the token in the environment section
-
-**Phase to address:**
-Infrastructure/deployment phase. Secret mounting strategy should be established in the initial Docker Compose setup before any token value is written.
+Version injection phase.
 
 ---
 
 ## Minor Pitfalls
 
-### Pitfall 11: LDAP Connection Pooling Ignored (New TCP Connection per Login)
+### Pitfall E1: Permission Count Badge Shows for Admin Users on the Users Page
 
 **What goes wrong:**
-Each LDAP authentication opens a new TCP connection to the Active Directory server, authenticates, and closes. Under simultaneous logins (e.g., team standup where everyone opens the app), the AD server throttles or drops connections. LDAP connection setup is slow (~100ms per round trip) making the login experience sluggish.
+After the bypass is in place, the Users admin page still shows a numeric `permission_count` for admin users. This count reflects explicit grants only. Admins may have 0 grants but full access, making the UI misleading. There is also no UI indication that "this user is an admin and doesn't need explicit permissions."
 
-**How to avoid:**
-Use `ldapjs` with a connection pool or a persistent bound connection. Authenticate against the pool rather than creating a new connection per request. Implement connection health checks to handle pool connections that were dropped by the AD server.
+**Prevention:**
+Render "All (admin)" or a dash `—` for admin users in the Permissions column. Consider disabling the `Permissions` expand button for admin users or showing a tooltip explaining admin bypass. See Pitfall A2.
 
 **Phase to address:**
-Auth phase.
+Admin bypass phase (UI update).
 
 ---
 
-### Pitfall 12: Pipeline Status Polling Creates N×M GitLab API Requests
+### Pitfall E2: ZIP Generator Script Does Not Validate `git describe` Before Running
 
 **What goes wrong:**
-The backend polls GitLab status for every active pipeline across every project on a fixed interval. With 50 configured actions across 10 GitLab projects and a 10-second poll interval, that's 50+ API calls every 10 seconds from a single token — saturating the rate limit quickly and adding unnecessary load to GitLab.
+The generator script may call `git describe --tags --always` to embed a version in the generated README. On machines with no git, or in repos with no tags, this fails silently or outputs `fatal: not a git repository`. The version is then empty or a git error message embedded in the README.
 
-**How to avoid:**
-- Poll at the project level (one request per project, not per action), then fan out status to all actions within that project
-- Use GitLab's webhook support to receive push-based status updates rather than polling — webhooks eliminate the polling overhead entirely
-- Fall back to polling only for status reconciliation if webhooks are missed
-- Implement an adaptive poll interval: slow down polling for pipelines in a terminal state (success/failed); poll more frequently for running pipelines
+**Prevention:**
+- Guard the call: `VERSION=$(git describe --tags --always 2>/dev/null || echo "unknown")`
+- Never embed a version string that is a git error message.
 
 **Phase to address:**
-Real-time status phase.
+Deployment ZIP phase.
 
 ---
 
-### Pitfall 13: Password Reset Flow Leaks User Account Existence
+### Pitfall E3: `offline.html` Version Injection Requires Separate Post-Build Step Not in `npm run build`
 
 **What goes wrong:**
-The admin-reset password flow returns different responses for "user exists" vs. "user not found," or the forced-change login check behaves differently for valid vs. invalid usernames. An attacker enumerates which usernames are registered in the system.
+If `offline.html` version injection is implemented as a post-build sed substitution, it only runs when developers remember to invoke it. The standard `npm run build` command will produce an `offline.html` with an unresolved placeholder if the post-build step is not wired into the `build` script in `package.json`.
 
-**How to avoid:**
-- Return the same HTTP status and response body regardless of whether the username exists during password reset initiation
-- Use constant-time comparison for password checks to prevent timing attacks on username enumeration
-- Rate-limit the login endpoint to 5 attempts per minute per IP
+**Prevention:**
+- Wire the offline.html substitution into `package.json`'s `build` script using `&&`: `"build": "tsc -b && vite build && node scripts/inject-version.js"`.
+- The injection script reads `dist/offline.html`, substitutes `__APP_VERSION__`, and writes back.
+- Verify in CI that `dist/offline.html` never contains unresolved placeholders.
 
 **Phase to address:**
-Auth phase.
+Version injection phase.
 
 ---
 
-## Technical Debt Patterns
+## Phase-Specific Warnings
 
-| Shortcut | Immediate Benefit | Long-term Cost | When Acceptable |
-|----------|-------------------|----------------|-----------------|
-| Hardcode GitLab token in `.env` file | Quick to set up locally | Token committed to git, leaked in CI logs | Never — use secrets mounts from day one |
-| Single monolithic auth middleware (only checks `isAuthenticated`) | Faster initial development | Per-action authorization requires a rewrite of all endpoint guards | Never — build per-action checks from the start |
-| Poll every action individually for status | Simple implementation | Rate limit exhaustion at scale; N×M API calls | Only acceptable with ≤5 total actions; refactor immediately at >10 |
-| Store session in memory (no session store) | Zero setup | All sessions lost on server restart; no multi-process support | Only acceptable in earliest prototype; use SQLite session store before first user |
-| Trust `forcePasswordChange` flag from JWT payload | Avoids DB lookup per request | Admin-forced resets and revocations are ineffective | Never — this flag must be authoritative from the database |
+| Phase Topic | Likely Pitfall | Mitigation |
+|-------------|---------------|------------|
+| Admin bypass backend | Stale session still carries old `is_admin` after demotion | Invalidate session on `is_admin=false` toggle |
+| Admin bypass backend | `GET /api/actions` for admin omits `is_active` filter | Explicit `.where(eq(actions.is_active, 1))` in both branches |
+| Admin bypass audit log | Trigger log doesn't distinguish bypass vs. explicit grant | Add `via` field to audit log detail JSON |
+| Admin bypass SSE | `isAdmin` flag on SSE client is stale after promotion | Call `notifyPermissionsChanged` on admin promotion |
+| Admin bypass frontend | Permission count misleading for admins | Show "All (admin)" or "—" for admin users in Users page |
+| Deployment ZIP | Secrets accidentally bundled in ZIP | Use explicit file whitelist in generator; never `cp -r` project root |
+| Deployment ZIP | `depends_on: ldap` in prod compose | Start from clean production template, never edit dev compose |
+| Deployment ZIP | `PUBLISH_PORT` only substituted in ports stanza | Add comments distinguishing container port vs. published port |
+| Deployment ZIP | `.env.example` includes dev-only variables | Maintain separate `deploy/.env.example` with production variables only |
+| Version injection | `offline.html` is in `public/` — Vite does not process it | Post-build substitution script wired into `npm run build` |
+| Version injection | `git describe` unavailable in Docker build context | Pass version as `--build-arg APP_VERSION` to Docker build |
+| Version injection | PWA SW serves stale cached version after redeploy | Consider API-sourced version or document the SW update lag |
+| Version injection | Version visible on unauthenticated `offline.html` | Accept or omit — document the decision explicitly |
 
 ---
 
-## Integration Gotchas
+## Integration Gotchas (v1.1 Additions)
 
 | Integration | Common Mistake | Correct Approach |
 |-------------|----------------|------------------|
-| GitLab Pipelines API | Triggering a pipeline returns 201 but the pipeline may queue and never start if quota is exhausted — treat 201 as "accepted," not "running" | Poll the returned pipeline ID for status transitions; surface "pending" state to the user |
-| GitLab Manual Jobs | `play` endpoint returns the job object; the job may be "waiting for resource" — not immediately "running" | Handle `waiting_for_resource` and `pending` as in-progress states in the status display |
-| LDAP bind over cleartext port 389 | LDAP traffic is plaintext and can be intercepted on the network; developers test with port 389 and never switch | Always use LDAPS (port 636) or StartTLS in production; reject connections that downgrade |
-| GitLab rate limit headers | Ignoring `RateLimit-Remaining` headers until a 429 is received | Proactively back off when `RateLimit-Remaining` drops below a threshold (e.g., 10% of limit) |
-| SQLite and Node.js async event loop | Using `sqlite3` (async) inside an Express route handler creates race conditions for the same connection | Use `better-sqlite3` (synchronous) — its synchronous API eliminates async ordering bugs in single-process Node.js |
+| `request.session.is_admin` in bypass | Session value may be stale after admin toggle | Re-fetch from DB on each request, or destroy session on demotion |
+| Docker build args | `VITE_APP_VERSION` not set in Dockerfile `ARG` chain | `ARG APP_VERSION` then `ENV VITE_APP_VERSION=$APP_VERSION` before `RUN npm run build` |
+| Workbox / VitePWA | Cached `index.html` serves old version post-deploy | Accept SW update lag or source version from backend API |
+| Bash generator on macOS | `sed -i` requires extension argument on macOS (`sed -i ''`) vs. Linux (`sed -i`) | Use `perl -pi` or a Node.js replacement script for cross-platform compatibility |
+| Docker Compose secrets in prod ZIP | Deployers may not know to run `mkdir secrets && echo token > secrets/gitlab_token` | Include a `setup.sh` first-run script that creates the secrets directory and prompts for the token |
 
 ---
 
-## Performance Traps
-
-| Trap | Symptoms | Prevention | When It Breaks |
-|------|----------|------------|----------------|
-| Polling every action individually for GitLab status | Rate limit 429 errors; stale status for some actions | Poll at project level, fan out to actions | ~20+ actions across 5+ projects |
-| SSE connection per user per browser tab | Memory growth; too many open file descriptors | Deduplicate: one SSE channel per user, multiplex action updates | >50 concurrent users |
-| No SQLite WAL mode | "Database is locked" errors under concurrent audit log writes | Enable WAL + busy timeout on startup | >3 concurrent users triggering actions |
-| Synchronous LDAP auth blocking the event loop | Login hangs all other requests during the bind round-trip | Use async LDAP client; never block the event loop | Any production load |
-| Full pipeline object fetched to display status | Unnecessary large payloads; slow status updates | Fetch only `id`, `status`, `finished_at` fields using GitLab's `fields` parameter or targeted endpoints | Not a problem at small scale but wasteful |
-
----
-
-## Security Mistakes
+## Security Mistakes (v1.1 Additions)
 
 | Mistake | Risk | Prevention |
 |---------|------|------------|
-| GitLab token in environment variable in compose file | Token exposed in git history, CI logs, `docker inspect` | Use Docker Compose file-based secrets; read token from `/run/secrets/gitlab_token` |
-| Authorization check only on frontend | Any user can trigger any action by hitting the API directly | Server-side per-action authorization middleware on every trigger endpoint |
-| LDAP filter built from unsanitized user input | LDAP injection; authentication bypass with `*` as username | Escape all user input with `ldapjs.escape()` before building LDAP filters |
-| Error responses include GitLab token in message | Token leakage to end users | Sanitize error objects before responding; strip credential headers from logged requests |
-| SSE endpoint has no authentication | Unauthenticated users can connect; DoS via connection exhaustion | Apply session auth middleware to SSE route; enforce per-user connection limit |
-| Service worker caches `/api/*` responses | Sensitive data cached in browser; shared across sessions | Cache static assets only; set `Cache-Control: no-store` on all API routes |
-| Audit log rows are mutable | Admins or bugs can alter or delete evidence | Remove UPDATE/DELETE grants from application DB user on the audit table |
+| Admin bypass does not destroy sessions on demotion | Demoted admin retains full action access for session lifetime | Call `sessionStore.destroyByUserId` on `is_admin` → false toggle |
+| ZIP includes `config.yaml` or `secrets/` | Credentials distributed to all ZIP recipients | Whitelist-only file inclusion in generator script |
+| Version string reveals exact patch version on unauthenticated page | Minor version disclosure; attacker can target known-vulnerable builds | Intentional decision: accept for internal tool, or omit from `offline.html` |
 
 ---
 
-## UX Pitfalls
+## "Looks Done But Isn't" Checklist (v1.1 Additions)
 
-| Pitfall | User Impact | Better Approach |
-|---------|-------------|-----------------|
-| Action trigger gives no feedback while pipeline queues | Users click trigger multiple times thinking it failed | Show optimistic "Queued" state immediately after trigger; poll for status |
-| Pipeline status shows only "running/success/failed" with no timestamp | Users don't know if "success" is from 3 days ago or 30 seconds ago | Always show `finished_at` or `started_at` relative timestamp alongside status |
-| Real-time status updates stop without notice | Users think the dashboard is broken | Reconnect SSE automatically with exponential backoff; show a "reconnecting..." indicator |
-| Permission denied shown as generic 403 | Users don't know why they can't trigger an action | Return a descriptive message: "You don't have permission for this action. Contact your admin." |
-| Forced password change screen has no explanation | Users are confused why login immediately redirects | Show a clear banner: "Your password was reset by an admin. Please choose a new password." |
-
----
-
-## "Looks Done But Isn't" Checklist
-
-- [ ] **Authentication:** LDAP bind succeeds in dev with cleartext — verify LDAPS is enforced in production config before first deploy
-- [ ] **Authorization:** UI hides unauthorized actions — verify backend returns 403 for direct API calls from unauthorized users (write an integration test)
-- [ ] **Audit log:** Records are created — verify UPDATE and DELETE are blocked at the database layer, not just missing from the application
-- [ ] **SSE:** Status updates work in dev — verify memory doesn't grow with 50 concurrent clients connected for 10 minutes (run a load test)
-- [ ] **Token security:** App starts up — verify `docker inspect` does not show the GitLab token in the environment output
-- [ ] **Session invalidation:** Admin reset sets `forcePasswordChange` — verify the user with an active session is still required to change password on next request (not just on next login)
-- [ ] **LDAP injection:** Login works with valid credentials — verify login fails (not succeeds) when username is `*`
-- [ ] **Rate limiting:** Actions trigger successfully — verify the app retries gracefully on GitLab 429 responses rather than showing an error
-
----
-
-## Recovery Strategies
-
-| Pitfall | Recovery Cost | Recovery Steps |
-|---------|---------------|----------------|
-| GitLab token leaked via logs | HIGH | Rotate token immediately in GitLab; update Docker secret; audit logs for any unauthorized use; notify team |
-| Authorization bypass discovered | HIGH | Immediately add server-side per-action checks; audit log all requests made by affected users; notify affected project owners |
-| Audit log records deleted | HIGH | Cannot recover deleted records; implement append-only constraints; restore from backup if available |
-| SQLite WAL not enabled (locked errors) | LOW | Add `PRAGMA journal_mode=WAL` to database initialization; no data migration needed; restart service |
-| SSE memory leak | MEDIUM | Restart service (clears connections); then add proper `req.on('close', cleanup)` handlers before next deploy |
-| Token in docker-compose.yml committed to git | HIGH | Rotate the token; rewrite git history to remove the commit (or mark repo as compromised); switch to file-based secrets |
-
----
-
-## Pitfall-to-Phase Mapping
-
-| Pitfall | Prevention Phase | Verification |
-|---------|------------------|--------------|
-| Token leakage via logs/errors | Backend foundation | Test: trigger a 401 from GitLab, inspect error response for token presence |
-| Missing backend authorization | Auth & permissions | Test: authenticated user POSTs to action endpoint they don't have permission for; assert 403 |
-| LDAP injection | Auth phase | Test: login with username `*`; assert login fails |
-| Unauthenticated SSE DoS | Real-time status phase | Test: unauthenticated request to SSE endpoint; assert 401 |
-| SQLite concurrent write errors | Database foundation | Test: 10 concurrent writes; assert no SQLITE_BUSY errors |
-| Service worker API caching | PWA phase | Test: log out, inspect browser cache; assert no authenticated API responses cached |
-| Mutable audit log | Database foundation | Test: attempt SQL UPDATE on audit_logs table via app user; assert permission denied |
-| GitLab 429 not handled | GitLab integration | Test: mock GitLab returning 429; assert app retries rather than returning error to user |
-| JWT cannot be invalidated | Auth phase | Test: admin forces password reset, user's existing session is denied on next request |
-| Docker Compose token exposure | Infrastructure phase | Test: `docker inspect <container>` does not show GitLab token in Env section |
+- [ ] **Admin bypass:** Admin trigger works — verify demoting a user removes access within the same session (session invalidated on demotion)
+- [ ] **Admin bypass:** Admin sees all actions on dashboard — verify deactivated actions are NOT shown (is_active filter present in admin branch)
+- [ ] **Admin bypass:** Audit log records trigger — verify log detail includes `via: 'admin_bypass'` for admin triggers
+- [ ] **Admin bypass:** SSE connection established — verify newly promoted admin gets action list refresh without page reload
+- [ ] **Deployment ZIP:** ZIP generated — verify `unzip -l output.zip` shows no `secrets/`, `config.yaml`, or `.env` files
+- [ ] **Deployment ZIP:** `docker compose -f output/docker-compose.prod.yml up` — verify no `ldap` service dependency error
+- [ ] **Deployment ZIP:** Port substitution — verify `PUBLISH_PORT=9090 docker compose up` exposes on 9090, not 80
+- [ ] **Version injection:** Footer shows version — verify on machine without git (confirms Docker build arg mechanism works)
+- [ ] **Version injection:** `offline.html` shows version — verify `grep '__APP_VERSION__' dist/offline.html` returns nothing after build
+- [ ] **Version injection:** PWA installed — verify version in footer matches server after deploying a new version (accounts for SW cache)
 
 ---
 
 ## Sources
 
+**Carried from v1.0 research (HIGH confidence):**
 - [OWASP API Security Top 10 2023 — A05: Broken Function Level Authorization](https://owasp.org/API-Security/editions/2023/en/0xa5-broken-function-level-authorization/)
-- [OWASP Top 10 2025 — A01: Broken Access Control](https://owasp.org/Top10/A01_2021-Broken_Access_Control/)
-- [OWASP Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)
-- [GitLab Token Overview](https://docs.gitlab.com/security/tokens/) — token lifecycle and leak risks (HIGH confidence)
-- [GitLab Rate Limits](https://docs.gitlab.com/security/rate_limits/) — 429 behavior and `Retry-After` header (HIGH confidence)
-- [GitLab Personal Access Token Remediation — GitGuardian](https://www.gitguardian.com/remediation/gitlab-personal-access-token) — token leak remediation (MEDIUM confidence)
-- [LDAP Injection — Imperva](https://www.imperva.com/learn/application-security/ldap-injection/) — LDAP injection mechanics and prevention (MEDIUM confidence)
-- [LDAP Escaping in Node.js — MojoAuth](https://mojoauth.com/escaping/ldap-escaping-in-nodejs/) — ldapjs escape functions (MEDIUM confidence)
-- [SQLite Concurrent Writes and Database Locked Errors](https://tenthousandmeters.com/blog/sqlite-concurrent-writes-and-database-is-locked-errors/) — WAL mode tradeoffs (MEDIUM confidence)
-- [SQLite WAL Mode — Official Docs](https://sqlite.org/wal.html) — checkpoint starvation, WAL writer serialization (HIGH confidence)
-- [better-sqlite3 Performance Docs](https://github.com/WiseLibs/better-sqlite3/blob/master/docs/performance.md) — synchronous API advantages (HIGH confidence)
-- [NestJS SSE Memory Leak Issue #11601](https://github.com/nestjs/nest/issues/11601) — EventEmitter listener buildup (MEDIUM confidence, real-world report)
-- [Docker Compose Secrets — Official Docs](https://docs.docker.com/compose/how-tos/use-secrets/) — file-based secrets vs env vars (HIGH confidence)
-- [Docker Secrets Security — Wiz](https://www.wiz.io/academy/container-security/docker-secrets) — env var exposure risks (MEDIUM confidence)
-- [Service Worker Security Best Practices — ZeePalm](https://www.zeepalm.com/blog/service-worker-security-best-practices-2024-guide) — cache poisoning and sensitive data (MEDIUM confidence)
-- [PWA Caching — MDN](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Caching) — cache scope and strategy (HIGH confidence)
-- [Compliance by Design: Tamper-Proof Audit Logs — Mattermost](https://mattermost.com/blog/compliance-by-design-18-tips-to-implement-tamper-proof-audit-logs/) — append-only design patterns (MEDIUM confidence)
-- [Ian London: Don't Use JWTs for Sessions](https://ianlondon.github.io/posts/dont-use-jwts-for-sessions/) — JWT invalidation pitfalls (MEDIUM confidence)
-- [CI/CD Control Plane Security — CyberArk](https://docs.cyberark.com/digital-blueprint/latest/en/content/ci-cd-consoles.htm) — privilege escalation in CI/CD consoles (MEDIUM confidence)
-- [Multi-User Session Isolation Failure — Penligent](https://www.penligent.ai/hackinglabs/openclaw-multi-user-session-isolation-failure-authorization-bypass-and-privilege-escalation/) — session boundary failures in multi-user systems (MEDIUM confidence)
+- [Docker Compose Secrets — Official Docs](https://docs.docker.com/compose/how-tos/use-secrets/)
+- [SQLite WAL Mode — Official Docs](https://sqlite.org/wal.html)
+
+**v1.1 additions (HIGH confidence — verified against official docs):**
+- [Vite Env Variables and Modes — Official Docs](https://vitejs.dev/guide/env-and-mode) — `VITE_*` substitution scope, `define` vs `import.meta.env`
+- [Vite Static Asset Handling — public/ directory](https://vitejs.dev/guide/assets#the-public-directory) — files in `public/` are not processed by Vite
+- [VitePWA / Workbox precaching — injectManifest](https://vite-pwa-org.netlify.app/guide/) — precache manifest and cache invalidation behavior
+- [@fastify/session — Official Docs](https://github.com/fastify/session) — session store interface and destroy methods
+- [Docker ARG and ENV interaction — Official Docs](https://docs.docker.com/build/building/variables/) — build args must be declared before use; scoped to build stage
+
+**v1.1 additions (MEDIUM confidence — verified with multiple sources):**
+- [Workbox Navigation Preload / cache strategy](https://developer.chrome.com/docs/workbox/navigation-preload) — SW update lifecycle and stale content window
+- [git describe behavior in CI](https://git-scm.com/docs/git-describe) — requires tags; fails on shallow clones without `--fetch-depth 0`
 
 ---
-*Pitfalls research for: GitLab Helper — API proxy dashboard with elevated credentials*
-*Researched: 2026-03-01*
+
+*Pitfalls research for: GitLab Helper — v1.1 milestone (admin bypass, deployment ZIP, version display)*
+*Researched: 2026-03-02*
