@@ -233,7 +233,7 @@ gitlab:
 **Step 2: Set your GitLab token**
 
 ```bash
-echo "glpat-your-gitlab-token-here" > secrets/gitlab_token
+echo "glpat-YOUR_TOKEN" > secrets/gitlab_token
 chmod 600 secrets/gitlab_token
 ```
 
@@ -354,7 +354,7 @@ For Swarm mode, use `docker stack deploy` with externally-managed secrets.
 **1. Create the Swarm secret:**
 
 ```bash
-echo "glpat-your-gitlab-token-here" | docker secret create gitlab_token -
+echo "glpat-YOUR_TOKEN" | docker secret create gitlab_token -
 ```
 
 **2. Update `docker-compose.yml` to use external secrets:**
