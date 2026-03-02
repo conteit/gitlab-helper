@@ -12,10 +12,15 @@ RUN npm ci
 
 # Copy source and compile TypeScript
 COPY . .
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
 RUN npm run build
 
 # Runtime stage: minimal image with only production dependencies
 FROM node:22-alpine AS runtime
+
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
 
 # Install native build tools so better-sqlite3 native addon is rebuilt
 # for the runtime architecture (avoids copying build-stage binaries)
