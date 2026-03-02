@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Shield, ShieldOff, UserCheck, UserX, Settings2, ChevronDown, ChevronUp } from 'lucide-react'
+import { Shield, ShieldOff, UserCheck, UserX, Settings2, ChevronDown, ChevronUp, Key } from 'lucide-react'
 import { cn } from '../../lib/utils'
 
 interface AdminUser {
@@ -40,10 +40,8 @@ function Badge({
       className={cn(
         'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
         variant === 'default' && 'bg-secondary text-secondary-foreground',
-        variant === 'success' &&
-          'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-        variant === 'danger' &&
-          'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
+        variant === 'success' && 'bg-green-600 text-white',
+        variant === 'danger' && 'bg-red-600 text-white',
         variant === 'muted' && 'bg-muted text-muted-foreground',
         variant === 'admin' && 'bg-primary/10 text-primary',
       )}
@@ -81,6 +79,7 @@ function PermissionPanel({ user, onClose, onPermissionCountChange }: PermissionP
   const [savingId, setSavingId] = useState<number | null>(null)
   const [bulkSaving, setBulkSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [permSearch, setPermSearch] = useState('')
 
   const loadPermissions = useCallback(async () => {
     setLoadingActions(true)
@@ -164,6 +163,10 @@ function PermissionPanel({ user, onClose, onPermissionCountChange }: PermissionP
     }
   }
 
+  const filteredActions = permSearch.trim()
+    ? allActions.filter((a) => a.name.toLowerCase().includes(permSearch.toLowerCase()))
+    : allActions
+
   return (
     <tr>
       <td colSpan={7} className="px-4 pb-4 pt-0">
@@ -173,7 +176,7 @@ function PermissionPanel({ user, onClose, onPermissionCountChange }: PermissionP
               Permissions for {user.display_name ?? user.username}
             </h3>
             <button
-              onClick={onClose}
+              onClick={() => { setPermSearch(''); onClose() }}
               className="text-xs text-muted-foreground hover:text-foreground transition-colors"
             >
               Close
@@ -196,6 +199,16 @@ function PermissionPanel({ user, onClose, onPermissionCountChange }: PermissionP
             <p className="text-sm text-muted-foreground">No actions configured</p>
           ) : (
             <>
+              <div className="mb-3">
+                <input
+                  type="text"
+                  placeholder="Search actions..."
+                  value={permSearch}
+                  onChange={(e) => setPermSearch(e.target.value)}
+                  className="w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                />
+              </div>
+
               <div className="mb-3 flex gap-2">
                 <button
                   onClick={() => void handleBulk(true)}
@@ -214,34 +227,38 @@ function PermissionPanel({ user, onClose, onPermissionCountChange }: PermissionP
               </div>
 
               <div className="max-h-64 overflow-y-auto space-y-1">
-                {allActions.map((action) => {
-                  const granted = grantedIds.has(action.id)
-                  const saving = savingId === action.id || bulkSaving
-                  return (
-                    <label
-                      key={action.id}
-                      className={cn(
-                        'flex items-center gap-3 rounded-md px-3 py-2 text-sm',
-                        saving
-                          ? 'cursor-not-allowed opacity-50'
-                          : 'cursor-pointer hover:bg-accent/50',
-                      )}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={granted}
-                        disabled={saving}
-                        onChange={() => void handleToggle(action.id, granted)}
-                        className="h-4 w-4 rounded border-border accent-primary"
-                      />
-                      <span className="flex-1 text-foreground">{action.name}</span>
-                      <Badge variant={action.type === 'scheduled_pipeline' ? 'default' : 'muted'}>
-                        {action.type === 'scheduled_pipeline' ? 'Schedule' : 'Manual'}
-                      </Badge>
-                      {!action.is_active && <Badge variant="danger">Inactive</Badge>}
-                    </label>
-                  )
-                })}
+                {filteredActions.length === 0 ? (
+                  <p className="text-sm text-muted-foreground px-3 py-2">No actions match your search</p>
+                ) : (
+                  filteredActions.map((action) => {
+                    const granted = grantedIds.has(action.id)
+                    const saving = savingId === action.id || bulkSaving
+                    return (
+                      <label
+                        key={action.id}
+                        className={cn(
+                          'flex items-center gap-3 rounded-md px-3 py-2 text-sm',
+                          saving
+                            ? 'cursor-not-allowed opacity-50'
+                            : 'cursor-pointer hover:bg-accent/50',
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={granted}
+                          disabled={saving}
+                          onChange={() => void handleToggle(action.id, granted)}
+                          className="h-4 w-4 rounded border-border accent-primary"
+                        />
+                        <span className="flex-1 text-foreground">{action.name}</span>
+                        <Badge variant={action.type === 'scheduled_pipeline' ? 'default' : 'muted'}>
+                          {action.type === 'scheduled_pipeline' ? 'Schedule' : 'Manual'}
+                        </Badge>
+                        {!action.is_active && <Badge variant="danger">Inactive</Badge>}
+                      </label>
+                    )
+                  })
+                )}
               </div>
             </>
           )}
@@ -251,12 +268,163 @@ function PermissionPanel({ user, onClose, onPermissionCountChange }: PermissionP
   )
 }
 
+interface ResetPasswordDialogProps {
+  user: AdminUser
+  onClose: () => void
+}
+
+function ResetPasswordDialog({ user, onClose }: ResetPasswordDialogProps) {
+  const [resetPassword, setResetPassword] = useState('')
+  const [generatedPassword, setGeneratedPassword] = useState<string | null>(null)
+  const [isResetting, setIsResetting] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [successMessage, setSuccessMessage] = useState<string | null>(null)
+
+  const handleGenerate = async () => {
+    setIsResetting(true)
+    setError(null)
+    setGeneratedPassword(null)
+    setCopied(false)
+    try {
+      const res = await fetch(`/api/auth/reset-password/${user.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'random' }),
+      })
+      if (!res.ok) {
+        const body = (await res.json()) as { error?: string }
+        throw new Error(body.error ?? 'Failed to generate password')
+      }
+      const { temporary_password } = (await res.json()) as { temporary_password: string }
+
+      try {
+        await navigator.clipboard.writeText(temporary_password)
+        setCopied(true)
+        setSuccessMessage('Password reset. Copied to clipboard!')
+        setTimeout(() => onClose(), 2000)
+      } catch {
+        // Clipboard unavailable — show password for manual copy
+        setGeneratedPassword(temporary_password)
+        setSuccessMessage('Password reset. Copy it manually below.')
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to reset password')
+    } finally {
+      setIsResetting(false)
+    }
+  }
+
+  const handleManualReset = async () => {
+    if (!resetPassword) return
+    setIsResetting(true)
+    setError(null)
+    try {
+      const res = await fetch(`/api/auth/reset-password/${user.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'manual', password: resetPassword }),
+      })
+      if (!res.ok) {
+        const body = (await res.json()) as { error?: string }
+        throw new Error(body.error ?? 'Failed to reset password')
+      }
+      setSuccessMessage('Password reset successfully.')
+      setTimeout(() => onClose(), 1500)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to reset password')
+    } finally {
+      setIsResetting(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+      <div className="w-full max-w-md rounded-lg border border-border bg-background p-6 shadow-xl">
+        <h2 className="mb-1 text-base font-semibold text-foreground">
+          Reset password for {user.display_name ?? user.username}
+        </h2>
+        <p className="mb-4 text-sm text-muted-foreground">
+          The user will be required to change their password on next login.
+        </p>
+
+        {error && (
+          <div className="mb-4 rounded-md bg-red-50 dark:bg-red-900/20 px-3 py-2 text-sm text-red-700 dark:text-red-400">
+            {error}
+          </div>
+        )}
+
+        {successMessage && !generatedPassword && (
+          <div className="mb-4 rounded-md bg-green-50 dark:bg-green-900/20 px-3 py-2 text-sm text-green-700 dark:text-green-400">
+            {copied && '✓ '}{successMessage}
+          </div>
+        )}
+
+        {generatedPassword && (
+          <div className="mb-4 rounded-md border border-border bg-muted/50 p-3">
+            <p className="mb-1 text-xs font-medium text-muted-foreground">
+              Clipboard unavailable — copy manually:
+            </p>
+            <code className="block select-all break-all text-sm font-mono text-foreground">
+              {generatedPassword}
+            </code>
+          </div>
+        )}
+
+        <div className="mb-4">
+          <label className="mb-1.5 block text-sm font-medium text-foreground">
+            Generate a random password
+          </label>
+          <button
+            onClick={() => void handleGenerate()}
+            disabled={isResetting}
+            className="w-full rounded-md bg-secondary px-3 py-2 text-sm font-medium text-secondary-foreground hover:bg-secondary/80 disabled:opacity-50 transition-colors"
+          >
+            {isResetting ? 'Generating...' : 'Generate & Copy to Clipboard'}
+          </button>
+        </div>
+
+        <div className="mb-4">
+          <label className="mb-1.5 block text-sm font-medium text-foreground">
+            Or set a specific password
+          </label>
+          <input
+            type="text"
+            value={resetPassword}
+            onChange={(e) => setResetPassword(e.target.value)}
+            placeholder="Enter new password"
+            className="mb-2 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          />
+          <button
+            onClick={() => void handleManualReset()}
+            disabled={isResetting || !resetPassword}
+            className="w-full rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
+          >
+            {isResetting ? 'Resetting...' : 'Reset Password'}
+          </button>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            onClick={onClose}
+            disabled={isResetting}
+            className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function AdminUsersPage() {
   const [users, setUsers] = useState<AdminUser[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [expandedUserId, setExpandedUserId] = useState<number | null>(null)
   const [togglingId, setTogglingId] = useState<number | null>(null)
+  const [resetDialogUserId, setResetDialogUserId] = useState<number | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -316,8 +484,19 @@ export function AdminUsersPage() {
     setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, permission_count: count } : u)))
   }
 
+  const resetDialogUser = resetDialogUserId !== null
+    ? users.find((u) => u.id === resetDialogUserId) ?? null
+    : null
+
   return (
     <div>
+      {resetDialogUser && (
+        <ResetPasswordDialog
+          user={resetDialogUser}
+          onClose={() => setResetDialogUserId(null)}
+        />
+      )}
+
       <div className="mb-6">
         <h1 className="text-xl font-semibold text-foreground">Users</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -409,6 +588,16 @@ export function AdminUsersPage() {
                             <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                           )}
                         </button>
+
+                        {user.auth_source === 'local' && (
+                          <button
+                            onClick={() => setResetDialogUserId(user.id)}
+                            title="Reset password"
+                            className="rounded-md border border-border px-2 py-1.5 text-xs font-medium text-muted-foreground hover:bg-accent transition-colors"
+                          >
+                            <Key className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        )}
 
                         {!user.is_protected && (
                           <button
