@@ -25,6 +25,7 @@ interface AdminUser {
   username: string
   display_name: string | null
   is_active: number
+  is_admin: number
   auth_source: 'local' | 'ldap'
 }
 
@@ -115,7 +116,7 @@ function ActionPermissionPanel({ actionId, onClose, onCountChange, onCountSet }:
         const grantees = (await granteesRes.json()) as ActionGrantee[]
 
         if (!cancelled) {
-          setAllUsers(users)
+          setAllUsers(users.filter((u) => !u.is_admin))
           const granted = new Set(grantees.map((g) => g.user_id))
           setGrantedIds(granted)
           onCountSetRef.current(granted.size)
