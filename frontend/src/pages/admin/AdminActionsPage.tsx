@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router'
 import { Plus, Pencil, Trash2, Zap } from 'lucide-react'
+import { relativeTime } from '../../lib/relative-time'
 
 interface AdminAction {
   id: number
@@ -15,24 +16,6 @@ interface AdminAction {
   last_triggered_at: string | null
   trigger_count: number
   last_status: string | null
-}
-
-function relativeTime(dateStr: string | null): string {
-  if (!dateStr) return 'Never'
-  const date = new Date(dateStr)
-  const nowMs = Date.now()
-  const diffMs = nowMs - date.getTime()
-  const diffSec = Math.floor(diffMs / 1000)
-
-  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
-
-  if (diffSec < 60) return rtf.format(-diffSec, 'second')
-  const diffMin = Math.floor(diffSec / 60)
-  if (diffMin < 60) return rtf.format(-diffMin, 'minute')
-  const diffHr = Math.floor(diffMin / 60)
-  if (diffHr < 24) return rtf.format(-diffHr, 'hour')
-  const diffDay = Math.floor(diffHr / 24)
-  return rtf.format(-diffDay, 'day')
 }
 
 function StatusBadge({ status }: { status: string | null }) {
