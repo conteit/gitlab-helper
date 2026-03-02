@@ -10,6 +10,7 @@ import {
   type SortMode,
 } from '../components/dashboard/DashboardControls'
 import { useActionStream } from '../hooks/useActionStream'
+import { useAppConfig } from '../hooks/useAppConfig'
 import { useInstallPrompt } from '../hooks/useInstallPrompt'
 import { useAuth } from '../context/AuthContext'
 
@@ -95,6 +96,7 @@ export function DashboardPage() {
   const prefs = loadPreferences()
   const { user } = useAuth()
   const isAdmin = user?.is_admin ?? false
+  const { gitlab_url: gitlabBaseUrl } = useAppConfig()
 
   const [actions, setActions] = useState<DashboardAction[]>([])
   const [loading, setLoading] = useState(true)
@@ -263,6 +265,7 @@ export function DashboardPage() {
               key={action.id}
               action={action}
               compact={compact}
+              gitlabBaseUrl={gitlabBaseUrl}
               onTrigger={handleTrigger}
               isTriggering={triggeringIds.has(action.id)}
               justFailed={justFailedIds.has(action.id)}
@@ -283,6 +286,7 @@ export function DashboardPage() {
                   key={action.id}
                   action={action}
                   compact={compact}
+                  gitlabBaseUrl={gitlabBaseUrl}
                   onTrigger={handleTrigger}
                   isTriggering={triggeringIds.has(action.id)}
                   justFailed={justFailedIds.has(action.id)}
