@@ -42,7 +42,7 @@
 
 Plans:
 - [x] 06-01-PLAN.md — Backend admin bypass (actions GET/POST, demotion guard, session invalidation, permission filtering)
-- [ ] 06-02-PLAN.md — Frontend admin UI (dashboard muting, users page display, permission panel group entry, flash message)
+- [x] 06-02-PLAN.md — Frontend admin UI (dashboard muting, users page display, permission panel group entry, flash message)
 
 ### Phase 7: Version Display
 **Goal**: The app footer displays the running version — exact git tag on tagged commits and tag+short-SHA on untagged commits — injected at build time with no runtime API call required
@@ -76,6 +76,6 @@ Plans:
 | 3. Pipeline Proxy and Admin | v1.0 | 6/6 | Complete | 2026-03-01 |
 | 4. Dashboard and Real-Time | v1.0 | 4/4 | Complete | 2026-03-01 |
 | 5. Gap Closure | v1.0 | 3/3 | Complete | 2026-03-02 |
-| 6. Admin Permission Bypass | v1.1 | 1/2 | In progress | - |
+| 6. Admin Permission Bypass | v1.1 | 2/2 | In progress | - |
 | 7. Version Display | v1.1 | 0/TBD | Not started | - |
 | 8. Production Deployment ZIP | v1.1 | 0/TBD | Not started | - |

@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Hardening
 status: in_progress
-last_updated: "2026-03-02T10:03:00.000Z"
+last_updated: "2026-03-02T09:12:00.000Z"
 progress:
   total_phases: 3
   completed_phases: 0
-  total_plans: 1
-  completed_plans: 1
+  total_plans: 2
+  completed_plans: 2
 ---
 
 # Project State
@@ -23,24 +23,24 @@ See: .planning/PROJECT.md (updated 2026-03-02)
 ## Current Position
 
 Phase: 6 of 8 (Admin Permission Bypass)
-Plan: 1 of 3 complete
+Plan: 2 of 3 complete
 Status: In progress
-Last activity: 2026-03-02 — Completed plan 06-01 (admin permission bypass backend)
+Last activity: 2026-03-02 — Completed plan 06-02 (admin permission bypass frontend)
 
-Progress: [█░░░░░░░░░] 10%
+Progress: [██░░░░░░░░] 20%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 1 (this milestone)
-- Average duration: ~3 min
-- Total execution time: ~3 min
+- Total plans completed: 2 (this milestone)
+- Average duration: ~5 min
+- Total execution time: ~9 min
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 06 (Admin Permission Bypass) | 1 | ~3 min | ~3 min |
+| 06 (Admin Permission Bypass) | 2 | ~9 min | ~5 min |
 
 *Updated after each plan completion*
 
@@ -49,6 +49,9 @@ Progress: [█░░░░░░░░░] 10%
 ### Decisions
 
 Recent decisions affecting current work:
+- [06-02]: Flash message uses location.state (ephemeral) rather than localStorage — clears naturally on navigation without cleanup logic
+- [06-02]: Pinned All admin users row rendered outside filteredUsers loop so search never hides it
+- [06-02]: Admin promotion collapses any open permission panel for the promoted user via setExpandedUserId callback
 - [06-01]: Admin GET /api/actions uses separate query branch (no inner join) rather than conditional WHERE — cleaner separation
 - [06-01]: Action existence + is_active check runs before admin bypass in POST trigger — inactive actions blocked for all users
 - [06-01]: Self-demotion guard placed before config-protected guard to fail fast
@@ -67,5 +70,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-02
-Stopped at: Completed 06-01-PLAN.md (admin permission bypass backend)
+Stopped at: Completed 06-02-PLAN.md (admin permission bypass frontend)
 Resume file: None
