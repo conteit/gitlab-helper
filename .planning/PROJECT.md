@@ -24,12 +24,13 @@ Developers can safely trigger specific GitLab pipeline actions without needing e
 - ✓ PWA support for mobile/offline access — v1.0
 - ✓ SQLite storage for low-footprint deployment — v1.0
 - ✓ Docker Compose deployment — v1.0
+- ✓ Admin users implicitly bypass action permissions (no manual grants needed) — v1.1
+- ✓ Distributable production deployment ZIP (bash generator script, configurable port + image tag/registry, no test LDAP) — v1.1
+- ✓ App version displayed in page footer (git tag or tag+SHA for non-tag commits) — v1.1
 
 ### Active
 
-- [ ] Admin users implicitly bypass action permissions (no manual grants needed)
-- [ ] Distributable production deployment ZIP (bash generator script, configurable port + image tag/registry, no test LDAP)
-- [ ] App version displayed in page footer (git tag or tag+SHA for non-tag commits)
+(None — planning next milestone)
 
 ### Out of Scope
 
@@ -40,17 +41,19 @@ Developers can safely trigger specific GitLab pipeline actions without needing e
 - GitLab OAuth login — LDAP + local auth covers the use case
 - Pipeline variables at trigger time — actions are pre-configured; user-supplied variables defeat security model
 - Multi-tenant support — single admin manages all; run second instance if needed
+- Version in offline.html — requires post-build script for Vite public/ files; marginal value
+- Helm chart / Kubernetes deployment — Docker Compose on single VM covers the use case
 
 ## Context
 
 - **Problem:** GitLab's access control doesn't allow fine-grained pipeline action permissions. Developers need to trigger specific scheduled pipelines and play manual jobs but lack the required project-level access.
-- **Shipped:** v1.0 MVP on 2026-03-02 — 7,341 LOC TypeScript/TSX/CSS
+- **Shipped:** v1.1 Hardening on 2026-03-02 — 8,701 LOC TypeScript/TSX/CSS/Bash
 - **Tech stack:** Fastify v5 + React 19 + SQLite (WAL mode) + Drizzle ORM + Tailwind CSS v4 + shadcn/ui
-- **Deployment:** Docker Compose (nginx frontend, Fastify backend, SQLite volume)
+- **Deployment:** Docker Compose (nginx frontend, Fastify backend, SQLite volume) with `build-release.sh` for production ZIP generation
 - **Team size:** 15-50 users with 20-50 configured actions across multiple GitLab projects
 - **Single token architecture:** One GitLab API token (super-user) configured server-side and used to proxy all actions. Centralizes audit.
 - **LDAP/AD:** Organization uses Active Directory for identity. LDAP integration provides SSO-like login but permissions remain app-managed.
-- **Known tech debt:** Audit log filter stale event names, unused single-user endpoint, minor type mismatches (see MILESTONES.md)
+- **Known tech debt:** See MILESTONES.md for v1.0 and v1.1 tech debt items
 
 ## Constraints
 
@@ -75,6 +78,12 @@ Developers can safely trigger specific GitLab pipeline actions without needing e
 | Session-based auth (not JWT) | Instant session invalidation on password reset and permission revocation | ✓ Good — critical for security model |
 | Custom migration runner (not drizzle-kit) | Needed trigger DDL that drizzle-kit can't generate | ✓ Good — supports append-only audit enforcement |
 | Cursor pagination for audit log | Stable under concurrent inserts, avoids timestamp collisions | ✓ Good |
+| Admin bypass via session flag (not role table) | Simple is_admin column, no RBAC overhead for single admin role | ✓ Good — clean bypass model |
+| Separate query branch for admin GET /api/actions | Avoids complex OR with NULL join; cleaner separation | ✓ Good |
+| Session invalidation on admin demotion | Reuses existing destroyByUserId pattern from user deactivation | ✓ Good — instant access revocation |
+| Build-time version injection (not runtime API) | No fetch overhead, works offline, Docker ARG with 'dev' fallback | ✓ Good |
+| Heredoc compose generation (not sed/awk on dev compose) | Prevents LDAP depends_on inheritance; clean Stack-compatible output | ✓ Good |
+| Two-layer secrets guard in build-release.sh | zipinfo path check + unzip content grep for glpat- tokens | ✓ Good — defense in depth |
 
 ---
-*Last updated: 2026-03-02 after v1.1 milestone started*
+*Last updated: 2026-03-02 after v1.1 milestone*
