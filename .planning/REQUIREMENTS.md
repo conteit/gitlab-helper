@@ -1,0 +1,85 @@
+# Requirements: GitLab Helper
+
+**Defined:** 2026-03-02
+**Core Value:** Developers can safely trigger specific GitLab pipeline actions without needing elevated GitLab permissions, with full audit trail and access control.
+
+## v1.1 Requirements
+
+Requirements for v1.1 Hardening release. Each maps to roadmap phases.
+
+### Admin Permissions
+
+- [ ] **ADMIN-01**: Admin users can trigger any action without explicit permission grants
+- [ ] **ADMIN-02**: Admin users see all actions on the dashboard regardless of permission table
+- [ ] **ADMIN-03**: Demoting an admin invalidates their active session immediately
+- [ ] **ADMIN-04**: Users admin table shows "All (admin)" instead of permission count for admin users
+- [ ] **ADMIN-05**: Permission expand panel is hidden for admin users on the users page
+- [ ] **ADMIN-06**: Action permission list shows a disabled, always-selected "All admin users" entry instead of listing admin users individually
+
+### Version Display
+
+- [ ] **VER-01**: App version is displayed in the main app footer
+- [ ] **VER-02**: Version shows git tag on tagged commits (e.g., `v1.1.0`)
+- [ ] **VER-03**: Version shows tag+SHA on non-tag commits (e.g., `v1.1.0-abc1234`)
+- [ ] **VER-04**: Version is injected at build time via Docker build-arg for CI builds
+
+### Deployment Packaging
+
+- [ ] **DEPLOY-01**: Bash generator script produces production `docker-compose.yml` with configurable port
+- [ ] **DEPLOY-02**: Generator script accepts image tag and registry parameters for Docker image references
+- [ ] **DEPLOY-03**: Production compose includes only frontend, backend, and nginx gateway (no test LDAP)
+- [ ] **DEPLOY-04**: ZIP contains example `config.yml` and secrets skeleton
+- [ ] **DEPLOY-05**: Generator script validates output ZIP has no secrets-like paths (zipinfo check)
+
+## Future Requirements
+
+Deferred to future release. Tracked but not in current roadmap.
+
+### Audit Enhancements
+
+- **AUDIT-01**: Audit log marks admin bypass triggers with `via: admin_bypass` field
+
+### Deployment Enhancements
+
+- **DEPLOY-06**: Automated CI pipeline for building and publishing Docker images
+- **DEPLOY-07**: Version tagging automation (tag triggers image build + ZIP generation)
+
+## Out of Scope
+
+| Feature | Reason |
+|---------|--------|
+| Version in offline.html | Requires post-build script for Vite public/ files; marginal value |
+| API-sourced version endpoint | Build-time injection sufficient; avoids runtime fetch overhead |
+| Role-based admin levels | Single admin role sufficient for 15-50 user teams |
+| Helm chart / Kubernetes deployment | Docker Compose on single VM covers the use case |
+
+## Traceability
+
+Which phases cover which requirements. Updated during roadmap creation.
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| ADMIN-01 | — | Pending |
+| ADMIN-02 | — | Pending |
+| ADMIN-03 | — | Pending |
+| ADMIN-04 | — | Pending |
+| ADMIN-05 | — | Pending |
+| ADMIN-06 | — | Pending |
+| VER-01 | — | Pending |
+| VER-02 | — | Pending |
+| VER-03 | — | Pending |
+| VER-04 | — | Pending |
+| DEPLOY-01 | — | Pending |
+| DEPLOY-02 | — | Pending |
+| DEPLOY-03 | — | Pending |
+| DEPLOY-04 | — | Pending |
+| DEPLOY-05 | — | Pending |
+
+**Coverage:**
+- v1.1 requirements: 15 total
+- Mapped to phases: 0
+- Unmapped: 15 ⚠️
+
+---
+*Requirements defined: 2026-03-02*
+*Last updated: 2026-03-02 after initial definition*
