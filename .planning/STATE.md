@@ -139,6 +139,9 @@ Recent decisions affecting current work:
 ### Pending Todos
 
 1. **Admin users bypass action permissions** (api) — Admins should have implicit access to all actions without manual permission grants
+2. **Improve action permissions expand UX on users page** (ui)
+3. **Improve user status readability in admin table** (ui)
+4. **Create distributable deployment script without LDAP** (tooling) — Production deployment bundle without bundled LDAP, configurable port
 
 ### Blockers/Concerns
 
