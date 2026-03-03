@@ -26,6 +26,17 @@ interface GitLabJob {
   [key: string]: unknown;
 }
 
+interface GitLabBranch {
+  name: string;
+  default: boolean;
+  [key: string]: unknown;
+}
+
+interface GitLabTag {
+  name: string;
+  [key: string]: unknown;
+}
+
 export async function gitlabProxyRoutes(
   fastify: FastifyInstance,
   opts: { gitLabClient: GitLabClient }
@@ -109,4 +120,43 @@ export async function gitlabProxyRoutes(
       return reply.status(502).send({ error: 'Failed to reach GitLab' });
     }
   });
+
+  // GET /api/admin/gitlab/projects/:id/refs
+  fastify.get<{ Params: { id: string }; Querystring: { search?: string } }>(
+    '/projects/:id/refs',
+    async (request, reply) => {
+      const { id } = request.params;
+      const search = request.query.search ?? '';
+
+      const [branchesResult, tagsResult] = await Promise.allSettled([
+        gitLabClient.get<GitLabBranch[]>(
+          `/projects/${id}/repository/branches?search=${encodeURIComponent(search)}&per_page=20`
+        ),
+        gitLabClient.get<GitLabTag[]>(
+          `/projects/${id}/repository/tags?search=${encodeURIComponent(search)}&per_page=10`
+        ),
+      ]);
+
+      // If both failed, return an error
+      if (branchesResult.status === 'rejected' && tagsResult.status === 'rejected') {
+        const err = branchesResult.reason as unknown;
+        if (err instanceof GitLabApiError) {
+          return reply.status(err.status).send({ error: err.message });
+        }
+        return reply.status(502).send({ error: 'Failed to reach GitLab' });
+      }
+
+      const branches =
+        branchesResult.status === 'fulfilled'
+          ? branchesResult.value.map((b) => ({ name: b.name, type: 'branch' as const, default: b.default }))
+          : [];
+
+      const tags =
+        tagsResult.status === 'fulfilled'
+          ? tagsResult.value.map((t) => ({ name: t.name, type: 'tag' as const, default: false }))
+          : [];
+
+      return reply.send([...branches, ...tags]);
+    }
+  );
 }
