@@ -311,7 +311,7 @@ function RefSearch({
     setQuery('')
     setResults([])
     setOpen(false)
-    onChange('main')
+    onChange('')
   }
 
   if (!projectId) {
@@ -336,7 +336,7 @@ function RefSearch({
             setQuery(e.target.value)
             onChange(e.target.value)
           }}
-          placeholder="e.g., main"
+          placeholder="Search branches or tags..."
           className="w-full rounded-md border border-input bg-background px-3 py-2 pr-8 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
         />
         <div className="absolute inset-y-0 right-2 flex items-center">
@@ -469,7 +469,7 @@ export function AdminActionFormPage() {
     gitlab_project_id: null,
     pipeline_schedule_id: null,
     gitlab_job_name: '',
-    gitlab_ref: 'main',
+    gitlab_ref: '',
     category: '',
     gitlab_project_name: '',
   })
@@ -577,6 +577,20 @@ export function AdminActionFormPage() {
     }
   }, [form.gitlab_project_id, form.type, fetchSchedules, fetchJobs])
 
+  const fetchDefaultRef = useCallback(async (projectId: number) => {
+    try {
+      const res = await fetch(`/api/admin/gitlab/projects/${projectId}/refs?search=`)
+      if (!res.ok) return
+      const refs = await res.json() as GitLabRef[]
+      const defaultRef = refs.find((r) => r.default)
+      if (defaultRef) {
+        setForm((prev) => prev.gitlab_project_id === projectId ? { ...prev, gitlab_ref: defaultRef.name } : prev)
+      }
+    } catch {
+      // Non-blocking — ref field remains empty, user can type manually
+    }
+  }, [])
+
   const handleProjectChange = (projectId: number, label: string) => {
     setProjectLabel(label)
     setForm((prev) => ({
@@ -585,10 +599,13 @@ export function AdminActionFormPage() {
       gitlab_project_name: label || '',
       pipeline_schedule_id: null,
       gitlab_job_name: '',
-      gitlab_ref: 'main',
+      gitlab_ref: '',
     }))
     setSchedules([])
     setJobs([])
+    if (projectId) {
+      void fetchDefaultRef(projectId)
+    }
   }
 
   const validate = (): boolean => {
