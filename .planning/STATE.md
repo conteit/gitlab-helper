@@ -23,7 +23,7 @@ See: .planning/PROJECT.md (updated 2026-03-02)
 ## Current Position
 
 Milestone: v1.1 Hardening — COMPLETE (shipped 2026-03-02)
-Last activity: 2026-03-02 — Milestone archived
+Last activity: 2026-03-03 - Completed quick task 1: Add branch/ref search to action form
 
 Progress: [██████████] 100%
 
@@ -40,6 +40,12 @@ None
 ### Blockers/Concerns
 
 None
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 1 | Add branch/ref search to action form | 2026-03-03 | 28a1c8d | [1-add-branch-ref-search-to-action-form](./quick/1-add-branch-ref-search-to-action-form/) |
 
 ## Session Continuity
 
