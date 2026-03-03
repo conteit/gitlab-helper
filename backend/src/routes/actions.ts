@@ -6,11 +6,6 @@ import { GitLabClient, GitLabApiError } from '../gitlab/client.js';
 import { requireAuth } from '../middleware/require-auth.js';
 import { sseClients, broadcastStatusUpdate, type SseClient } from '../services/pipeline-poller.js';
 
-interface GitLabPipeline {
-  id: number;
-  [key: string]: unknown;
-}
-
 interface GitLabJobItem {
   id: number;
   name: string;
@@ -289,29 +284,23 @@ export async function actionRoutes(
           `/projects/${action.gitlab_project_id}/pipeline_schedules/${action.pipeline_schedule_id}/play`
         );
       } else {
-        // manual_job: multi-step flow
-        // 1. Create pipeline
-        const pipeline = await gitLabClient.post<GitLabPipeline>(
-          `/projects/${action.gitlab_project_id}/pipeline`,
-          { ref: action.gitlab_ref }
-        );
-        const pipelineId = pipeline.id;
-
-        // 2. List manual jobs in the new pipeline
+        // manual_job: find existing manual job on the ref and play it
+        // This avoids creating a new pipeline (which fails when workflow:rules
+        // don't allow API-sourced pipelines).
         const jobs = await gitLabClient.get<GitLabJobItem[]>(
-          `/projects/${action.gitlab_project_id}/pipelines/${pipelineId}/jobs?scope=manual`
+          `/projects/${action.gitlab_project_id}/jobs?scope=manual&per_page=100`
         );
 
-        // 3. Find job by name
-        const job = jobs.find((j) => j.name === action.gitlab_job_name);
+        // Find the latest job matching name and ref
+        const job = jobs.find(
+          (j) => j.name === action.gitlab_job_name && j.ref === action.gitlab_ref
+        );
         if (!job) {
-          // Job not ready yet — race condition, caller should retry
-          return reply.status(409).send({
-            error: 'Manual job not ready — retry in a few seconds',
+          return reply.status(404).send({
+            error: `No manual job "${action.gitlab_job_name}" found on ref "${action.gitlab_ref}"`,
           });
         }
 
-        // 4. Play the job
         await gitLabClient.post(`/projects/${action.gitlab_project_id}/jobs/${job.id}/play`);
       }
 

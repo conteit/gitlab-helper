@@ -45,11 +45,6 @@ const updateActionSchema = z.object({
   gitlab_project_name: z.string().optional(),
 });
 
-interface GitLabPipeline {
-  id: number;
-  [key: string]: unknown;
-}
-
 interface GitLabJobItem {
   id: number;
   name: string;
@@ -225,16 +220,18 @@ export async function actionAdminRoutes(
           `/projects/${action.gitlab_project_id}/pipeline_schedules/${action.pipeline_schedule_id}/play`
         );
       } else {
-        const pipeline = await gitLabClient.post<GitLabPipeline>(
-          `/projects/${action.gitlab_project_id}/pipeline`,
-          { ref: action.gitlab_ref }
-        );
+        // Find existing manual job on the ref (avoids creating a new pipeline
+        // which fails when workflow:rules don't allow API-sourced pipelines)
         const jobs = await gitLabClient.get<GitLabJobItem[]>(
-          `/projects/${action.gitlab_project_id}/pipelines/${pipeline.id}/jobs?scope=manual`
+          `/projects/${action.gitlab_project_id}/jobs?scope=manual&per_page=100`
         );
-        const job = jobs.find((j) => j.name === action.gitlab_job_name);
+        const job = jobs.find(
+          (j) => j.name === action.gitlab_job_name && j.ref === action.gitlab_ref
+        );
         if (!job) {
-          return reply.status(409).send({ error: 'Manual job not ready — retry in a few seconds' });
+          return reply.status(404).send({
+            error: `No manual job "${action.gitlab_job_name}" found on ref "${action.gitlab_ref}"`,
+          });
         }
         await gitLabClient.post(`/projects/${action.gitlab_project_id}/jobs/${job.id}/play`);
       }
