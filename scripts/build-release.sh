@@ -118,10 +118,13 @@ echo "--- Generating deployment archive ---"
 cat > "${ARCHIVE_DIR}/docker-compose.yml" << EOF
 services:
   frontend:
-    image: ${REGISTRY}/gitlab-helper-frontend:${TAG}
+    image: ${REGISTRY}/gitlab-helper-frontend:\${TAG}
     restart: unless-stopped
     ports:
       - "\${PORT:-80}:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # - ./tls:/etc/nginx/ssl/:ro
     depends_on:
       - backend
     deploy:
@@ -129,7 +132,7 @@ services:
         condition: on-failure
 
   backend:
-    image: ${REGISTRY}/gitlab-helper-backend:${TAG}
+    image: ${REGISTRY}/gitlab-helper-backend:\${TAG}
     restart: unless-stopped
     secrets:
       - gitlab_token
@@ -139,6 +142,8 @@ services:
     environment:
       - SQLITE_PATH=/app/data/app.db
       - SESSION_SECRET=\${SESSION_SECRET}
+      - LDAP_BIND_DN=\${LDAP_BIND_DN}
+      - LDAP_BIND_PASSWORD=\${LDAP_BIND_PASSWORD}
     expose:
       - "3000"
     healthcheck:
@@ -160,16 +165,79 @@ volumes:
 EOF
 
 # ---------------------------------------------------------------------------
+# 6b. Generate legacy docker-compose for Docker Compose v1 (format 3.2)
+# ---------------------------------------------------------------------------
+cat > "${ARCHIVE_DIR}/docker-compose.legacy.yml" << EOF
+version: "3.2"
+
+services:
+  frontend:
+    image: ${REGISTRY}/gitlab-helper-frontend:\${TAG}
+    restart: unless-stopped
+    ports:
+      - "\${PORT:-80}:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # - ./tls:/etc/nginx/ssl/:ro
+    depends_on:
+      - backend
+
+  backend:
+    image: ${REGISTRY}/gitlab-helper-backend:\${TAG}
+    restart: unless-stopped
+    secrets:
+      - gitlab_token
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+      - sqlite_data:/app/data
+    environment:
+      - SQLITE_PATH=/app/data/app.db
+      - SESSION_SECRET=\${SESSION_SECRET}
+      - LDAP_BIND_DN=\${LDAP_BIND_DN}
+      - LDAP_BIND_PASSWORD=\${LDAP_BIND_PASSWORD}
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+secrets:
+  gitlab_token:
+    file: ./secrets/gitlab_token
+
+volumes:
+  sqlite_data:
+EOF
+
+# ---------------------------------------------------------------------------
 # 7. Validate generated compose (create stub .env first, remove after)
 # ---------------------------------------------------------------------------
-echo "SESSION_SECRET=placeholder_for_validation_only" > "${ARCHIVE_DIR}/.env"
+cat > "${ARCHIVE_DIR}/.env" << STUBEOF
+TAG=placeholder
+SESSION_SECRET=placeholder_for_validation_only
+LDAP_BIND_DN=
+LDAP_BIND_PASSWORD=
+STUBEOF
 
 echo "Validating generated docker-compose.yml..."
 if ! docker compose -f "${ARCHIVE_DIR}/docker-compose.yml" config --quiet 2>&1; then
   echo "ERROR: Generated docker-compose.yml is invalid" >&2
   exit 1
 fi
-echo "Compose validation: OK"
+echo "Compose validation (modern): OK"
+
+if command -v docker-compose &>/dev/null; then
+  echo "Validating generated docker-compose.legacy.yml..."
+  if ! docker-compose -f "${ARCHIVE_DIR}/docker-compose.legacy.yml" config --quiet 2>&1; then
+    echo "ERROR: Generated docker-compose.legacy.yml is invalid" >&2
+    exit 1
+  fi
+  echo "Compose validation (legacy): OK"
+else
+  echo "Skipping legacy compose validation (docker-compose v1 not found)"
+fi
 
 rm -f "${ARCHIVE_DIR}/.env"
 
@@ -192,18 +260,101 @@ cp "${PROJECT_ROOT}/frontend/nginx.conf" "${ARCHIVE_DIR}/nginx.conf"
 echo "nginx.conf: copied"
 
 # ---------------------------------------------------------------------------
-# 11. Generate .env with auto-generated SESSION_SECRET
+# 10b. Generate tls/ directory with README
 # ---------------------------------------------------------------------------
-GENERATED_SESSION_SECRET=$(openssl rand -hex 32)
+mkdir -p "${ARCHIVE_DIR}/tls"
 
-cat > "${ARCHIVE_DIR}/.env" << 'ENVEOF'
+cat > "${ARCHIVE_DIR}/tls/README.txt" << 'TLSEOF'
+TLS Certificate Directory
+=========================
+
+Place your TLS certificate and key files in this directory:
+
+  tls/cert.pem     — Full certificate chain (PEM format)
+  tls/key.pem      — Private key (PEM format)
+
+To enable TLS, uncomment the TLS volume in docker-compose.yml (or
+docker-compose.legacy.yml):
+
+  volumes:
+    - ./tls:/etc/nginx/ssl/:ro
+
+Then update nginx.conf to listen on 443 with ssl and reference:
+
+  ssl_certificate     /etc/nginx/ssl/cert.pem;
+  ssl_certificate_key /etc/nginx/ssl/key.pem;
+
+Make sure to also update app.base_url in config.yaml to your HTTPS URL.
+TLSEOF
+
+echo "tls/README.txt: generated"
+
+# ---------------------------------------------------------------------------
+# 10c. Generate deploy.sh
+# ---------------------------------------------------------------------------
+cat > "${ARCHIVE_DIR}/deploy.sh" << 'DEPLOYEOF'
+#!/usr/bin/env bash
+set -euo pipefail
+
+# deploy.sh — Start or stop GitLab Helper with automatic Docker version detection.
+# Usage: ./deploy.sh up | down
+
+ACTION="${1:-}"
+if [[ "$ACTION" != "up" && "$ACTION" != "down" ]]; then
+  echo "Usage: ./deploy.sh up | down" >&2
+  exit 1
+fi
+
+# --- Detect Docker version and choose compose command / file ---
+DOCKER_VERSION=$(docker version --format '{{.Server.Version}}' 2>/dev/null || echo "0.0.0")
+DOCKER_MAJOR=$(echo "$DOCKER_VERSION" | cut -d. -f1)
+
+if [[ "$DOCKER_MAJOR" -le 18 ]]; then
+  COMPOSE_CMD="docker-compose"
+  COMPOSE_FILE="docker-compose.legacy.yml"
+  echo "Detected Docker $DOCKER_VERSION — using legacy docker-compose with $COMPOSE_FILE"
+else
+  COMPOSE_CMD="docker compose"
+  COMPOSE_FILE="docker-compose.yml"
+  echo "Detected Docker $DOCKER_VERSION — using Docker Compose v2 with $COMPOSE_FILE"
+fi
+
+# --- First-run: generate SESSION_SECRET if missing ---
+if [[ ! -f .env ]] || ! grep -q '^SESSION_SECRET=.\+' .env; then
+  echo "Generating SESSION_SECRET..."
+  SESSION_SECRET=$(openssl rand -hex 32)
+  if [[ -f .env ]]; then
+    # Remove empty SESSION_SECRET line if present, then append
+    sed -i.bak '/^SESSION_SECRET=/d' .env && rm -f .env.bak
+  fi
+  echo "SESSION_SECRET=${SESSION_SECRET}" >> .env
+  echo "SESSION_SECRET written to .env"
+fi
+
+# --- Run compose ---
+if [[ "$ACTION" == "up" ]]; then
+  $COMPOSE_CMD -f "$COMPOSE_FILE" up -d
+elif [[ "$ACTION" == "down" ]]; then
+  $COMPOSE_CMD -f "$COMPOSE_FILE" down
+fi
+DEPLOYEOF
+
+chmod +x "${ARCHIVE_DIR}/deploy.sh"
+echo "deploy.sh: generated"
+
+# ---------------------------------------------------------------------------
+# 11. Generate .env
+# ---------------------------------------------------------------------------
+cat > "${ARCHIVE_DIR}/.env" << ENVEOF
 # Auto-generated by build-release.sh — customize as needed
 # NEVER commit this file to version control
+TAG=${TAG}
+SQLITE_PATH=/app/data/app.db
+LDAP_BIND_DN=
+LDAP_BIND_PASSWORD=
 ENVEOF
-printf 'SESSION_SECRET=%s\n' "${GENERATED_SESSION_SECRET}" >> "${ARCHIVE_DIR}/.env"
-printf 'SQLITE_PATH=/app/data/app.db\n' >> "${ARCHIVE_DIR}/.env"
 
-echo ".env: generated with auto-generated SESSION_SECRET"
+echo ".env: generated (SESSION_SECRET will be auto-created by deploy.sh on first run)"
 
 # ---------------------------------------------------------------------------
 # 12. Generate README.md
@@ -216,8 +367,7 @@ without needing elevated GitLab permissions, with full audit trail and access co
 
 ## Prerequisites
 
-- Docker Engine 20.10+ (or Docker Desktop)
-- Docker Compose v2+ (`docker compose` — not the legacy `docker-compose`)
+- Docker Engine 17.12+ (legacy) or 20.10+ (recommended)
 - A GitLab Personal Access Token with `api` scope
 
 ## Quick Start
@@ -248,20 +398,40 @@ chmod 600 secrets/gitlab_token
 **Step 3: Start the application**
 
 ```bash
-docker compose up -d
+./deploy.sh up
 ```
+
+The deploy script automatically detects your Docker version and uses the appropriate
+compose file. On first run it generates a `SESSION_SECRET` in `.env`.
 
 The application will be available at `http://your-server-ip` on port 80 (default).
-To use a different host port, set the `PORT` environment variable before starting:
-
-```bash
-PORT=8080 docker compose up -d
-```
+To use a different host port, set `PORT` in `.env` before starting.
 
 On first startup, an admin password is printed to the logs:
 
 ```bash
 docker compose logs backend | grep "Admin password"
+```
+
+To stop the application:
+
+```bash
+./deploy.sh down
+```
+
+---
+
+## Legacy Docker Support
+
+If your Docker Engine version is 18.x or older, `deploy.sh` automatically uses
+`docker-compose` (v1) with `docker-compose.legacy.yml`. This file uses Compose
+format 3.2 and omits features unsupported by older Docker versions.
+
+You can also invoke docker-compose directly:
+
+```bash
+docker-compose -f docker-compose.legacy.yml up -d
+docker-compose -f docker-compose.legacy.yml down
 ```
 
 ---
@@ -285,14 +455,29 @@ docker compose logs backend | grep "Admin password"
 
 | Variable | Description | Required |
 |----------|-------------|----------|
-| `SESSION_SECRET` | Cookie signing secret (auto-generated) | Yes |
+| `TAG` | Docker image tag (set at build time) | Yes |
+| `SESSION_SECRET` | Cookie signing secret (auto-generated by `deploy.sh`) | Yes |
 | `SQLITE_PATH` | SQLite database file path | Yes |
+| `LDAP_BIND_DN` | LDAP bind distinguished name | No |
+| `LDAP_BIND_PASSWORD` | LDAP bind password | No |
 
 ### secrets/gitlab_token
 
 Plain text file containing your GitLab Personal Access Token. Required scopes: `api`.
 
 Generate at: **GitLab → User Settings → Access Tokens**
+
+---
+
+## Nginx Customization
+
+The `nginx.conf` file is mounted into the frontend container as a volume. You can
+edit it directly to customize proxy settings, add headers, or change listen ports.
+Changes take effect after restarting the frontend container:
+
+```bash
+./deploy.sh down && ./deploy.sh up
+```
 
 ---
 
@@ -321,9 +506,37 @@ LDAP_BIND_PASSWORD=your-bind-password
 
 ## TLS / HTTPS
 
-The included nginx configuration listens on port 80 internally. For HTTPS, place a
-reverse proxy (nginx, Caddy, Traefik) in front of the container and forward traffic
-to the published port.
+### Option A: Built-in TLS (certificate in container)
+
+1. Place your certificate and key in the `tls/` directory (see `tls/README.txt`):
+
+   ```
+   tls/cert.pem     — Full certificate chain
+   tls/key.pem      — Private key
+   ```
+
+2. Uncomment the TLS volume in `docker-compose.yml` (or `docker-compose.legacy.yml`):
+
+   ```yaml
+   volumes:
+     - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+     - ./tls:/etc/nginx/ssl/:ro    # <-- uncomment this line
+   ```
+
+3. Update `nginx.conf` to listen on 443 with SSL:
+
+   ```nginx
+   listen 443 ssl;
+   ssl_certificate     /etc/nginx/ssl/cert.pem;
+   ssl_certificate_key /etc/nginx/ssl/key.pem;
+   ```
+
+4. Update `app.base_url` in `config.yaml` to your HTTPS URL.
+
+### Option B: External reverse proxy
+
+Place a reverse proxy (nginx, Caddy, Traefik) in front of the container and forward
+traffic to the published port.
 
 **Example Caddy configuration:**
 
@@ -433,8 +646,8 @@ docker compose ps
 
 ## Upgrading
 
-1. Pull the new image: `docker compose pull`
-2. Restart: `docker compose up -d`
+1. Update the `TAG` in `.env` to the new version
+2. Pull and restart: `./deploy.sh down && ./deploy.sh up`
 
 The SQLite database in `sqlite_data` volume persists across upgrades.
 
@@ -495,4 +708,4 @@ echo "  1. Copy ${ARCHIVE_NAME}.zip to your deployment server"
 echo "  2. Extract: unzip ${ARCHIVE_NAME}.zip && cd ${ARCHIVE_NAME}"
 echo "  3. Edit config.yaml (set base_url, gitlab.base_url)"
 echo "  4. Set your GitLab token: echo 'glpat-...' > secrets/gitlab_token"
-echo "  5. Start: docker compose up -d"
+echo "  5. Start: ./deploy.sh up (auto-detects Docker version, generates SESSION_SECRET on first run)"
