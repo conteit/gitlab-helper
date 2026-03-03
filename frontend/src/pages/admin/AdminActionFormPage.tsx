@@ -25,6 +25,12 @@ interface GitLabJob {
   ref: string
 }
 
+interface GitLabRef {
+  name: string
+  type: 'branch' | 'tag'
+  default: boolean
+}
+
 interface ActionFormData {
   name: string
   description: string
@@ -234,6 +240,150 @@ function ProjectSearch({
   )
 }
 
+// ---------- RefSearch ----------
+
+function RefSearch({
+  projectId,
+  value,
+  onChange,
+}: {
+  projectId: number | null
+  value: string
+  onChange: (ref: string) => void
+}) {
+  const [query, setQuery] = useState(value)
+  const [open, setOpen] = useState(false)
+  const [results, setResults] = useState<GitLabRef[]>([])
+  const [isSearching, setIsSearching] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const debouncedQuery = useDebounce(query, 300)
+
+  // Keep query in sync when value prop changes externally (edit mode)
+  useEffect(() => {
+    if (value && !query) {
+      setQuery(value)
+    }
+  }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!projectId || debouncedQuery.length < 1) {
+      setResults([])
+      setOpen(false)
+      return
+    }
+    setIsSearching(true)
+    setError(null)
+    fetch(`/api/admin/gitlab/projects/${projectId}/refs?search=${encodeURIComponent(debouncedQuery)}`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`Search failed: ${res.status}`)
+        return res.json() as Promise<GitLabRef[]>
+      })
+      .then((data) => {
+        setResults(data)
+        setOpen(true)
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : 'Search failed')
+      })
+      .finally(() => setIsSearching(false))
+  }, [debouncedQuery, projectId])
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClick)
+    return () => document.removeEventListener('mousedown', handleClick)
+  }, [])
+
+  const handleSelect = (ref: GitLabRef) => {
+    setQuery(ref.name)
+    setOpen(false)
+    setResults([])
+    onChange(ref.name)
+  }
+
+  const handleClear = () => {
+    setQuery('')
+    setResults([])
+    setOpen(false)
+    onChange('main')
+  }
+
+  if (!projectId) {
+    return (
+      <input
+        type="text"
+        disabled
+        placeholder="Select a project first"
+        className="w-full rounded-md border border-input bg-muted px-3 py-2 text-sm text-muted-foreground placeholder:text-muted-foreground cursor-not-allowed"
+      />
+    )
+  }
+
+  return (
+    <div ref={containerRef} className="relative">
+      <div className="relative">
+        <input
+          id="ref"
+          type="text"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            onChange(e.target.value)
+          }}
+          placeholder="e.g., main"
+          className="w-full rounded-md border border-input bg-background px-3 py-2 pr-8 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        />
+        <div className="absolute inset-y-0 right-2 flex items-center">
+          {isSearching ? (
+            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+          ) : query ? (
+            <button
+              type="button"
+              onClick={handleClear}
+              className="text-muted-foreground hover:text-foreground"
+              aria-label="Clear ref"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          ) : (
+            <ChevronDown className="h-4 w-4 text-muted-foreground" />
+          )}
+        </div>
+      </div>
+
+      {error && (
+        <p className="mt-1 text-xs text-destructive">{error}</p>
+      )}
+
+      {open && results.length > 0 && (
+        <ul className="absolute z-50 mt-1 w-full rounded-md border border-border bg-background shadow-lg max-h-52 overflow-auto">
+          {results.map((ref) => (
+            <li key={`${ref.type}-${ref.name}`}>
+              <button
+                type="button"
+                onClick={() => handleSelect(ref)}
+                className="w-full px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground transition-colors"
+              >
+                <span className="text-muted-foreground text-xs">({ref.type}) </span>
+                <span className="font-medium">{ref.name}</span>
+                {ref.default && (
+                  <span className="ml-2 text-xs text-muted-foreground">default</span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 // ---------- CategoryCombobox ----------
 
 function CategoryCombobox({
@@ -435,6 +585,7 @@ export function AdminActionFormPage() {
       gitlab_project_name: label || '',
       pipeline_schedule_id: null,
       gitlab_job_name: '',
+      gitlab_ref: 'main',
     }))
     setSchedules([])
     setJobs([])
@@ -683,64 +834,62 @@ export function AdminActionFormPage() {
           </div>
         )}
 
-        {/* Manual Job: job picker + ref */}
+        {/* Manual Job: job picker */}
         {form.type === 'manual_job' && form.gitlab_project_id && (
-          <>
-            <div className="space-y-1">
-              <label htmlFor="job" className="block text-sm font-medium text-foreground">
-                Manual Job <span className="text-destructive">*</span>
-              </label>
-              {isLoadingJobs ? (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Loading jobs…
-                </div>
-              ) : jobsError ? (
-                <div className="space-y-1">
-                  <p className="text-xs text-destructive">{jobsError}</p>
-                  <button
-                    type="button"
-                    onClick={() => form.gitlab_project_id && void fetchJobs(form.gitlab_project_id)}
-                    className="text-xs text-muted-foreground hover:text-foreground underline"
-                  >
-                    Retry
-                  </button>
-                </div>
-              ) : (
-                <select
-                  id="job"
-                  value={form.gitlab_job_name}
-                  onChange={(e) => setForm((p) => ({ ...p, gitlab_job_name: e.target.value }))}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          <div className="space-y-1">
+            <label htmlFor="job" className="block text-sm font-medium text-foreground">
+              Manual Job <span className="text-destructive">*</span>
+            </label>
+            {isLoadingJobs ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Loading jobs…
+              </div>
+            ) : jobsError ? (
+              <div className="space-y-1">
+                <p className="text-xs text-destructive">{jobsError}</p>
+                <button
+                  type="button"
+                  onClick={() => form.gitlab_project_id && void fetchJobs(form.gitlab_project_id)}
+                  className="text-xs text-muted-foreground hover:text-foreground underline"
                 >
-                  <option value="">Select a job…</option>
-                  {jobs.map((j) => (
-                    <option key={j.name} value={j.name}>
-                      {j.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {validationErrors.gitlab_job_name && (
-                <p className="text-xs text-destructive">{validationErrors.gitlab_job_name}</p>
-              )}
-            </div>
+                  Retry
+                </button>
+              </div>
+            ) : (
+              <select
+                id="job"
+                value={form.gitlab_job_name}
+                onChange={(e) => setForm((p) => ({ ...p, gitlab_job_name: e.target.value }))}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="">Select a job…</option>
+                {jobs.map((j) => (
+                  <option key={j.name} value={j.name}>
+                    {j.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {validationErrors.gitlab_job_name && (
+              <p className="text-xs text-destructive">{validationErrors.gitlab_job_name}</p>
+            )}
+          </div>
+        )}
 
-            <div className="space-y-1">
-              <label htmlFor="ref" className="block text-sm font-medium text-foreground">
-                Git Ref
-              </label>
-              <input
-                id="ref"
-                type="text"
-                value={form.gitlab_ref}
-                onChange={(e) => setForm((p) => ({ ...p, gitlab_ref: e.target.value }))}
-                placeholder="main"
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-              <p className="text-xs text-muted-foreground">Branch or tag to trigger the pipeline on.</p>
-            </div>
-          </>
+        {/* Git Ref: shown for both action types when a project is selected */}
+        {form.gitlab_project_id && (
+          <div className="space-y-1">
+            <label htmlFor="ref" className="block text-sm font-medium text-foreground">
+              Git Ref
+            </label>
+            <RefSearch
+              projectId={form.gitlab_project_id}
+              value={form.gitlab_ref}
+              onChange={(ref) => setForm((p) => ({ ...p, gitlab_ref: ref }))}
+            />
+            <p className="text-xs text-muted-foreground">Branch or tag to trigger the pipeline on.</p>
+          </div>
         )}
 
         {/* Test Trigger (edit mode only) */}
