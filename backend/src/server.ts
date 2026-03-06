@@ -11,7 +11,7 @@ import { authRoutes } from './routes/auth.js';
 import { adminRoutes } from './routes/admin/index.js';
 import { actionRoutes } from './routes/actions.js';
 import { GitLabClient } from './gitlab/client.js';
-import { startPipelinePoller, stopPipelinePoller } from './services/pipeline-poller.js';
+import { startPipelinePoller } from './services/pipeline-poller.js';
 
 // Extend Fastify session type (active once @fastify/session is registered below)
 declare module 'fastify' {
@@ -110,18 +110,18 @@ export async function buildServer(
     gitLabClient,
   });
 
-  // Start pipeline poller when server is ready; stop it when server closes
-  let pollerTimer: NodeJS.Timeout | undefined;
+  // Start pipeline poller when server is ready; stop it when server closes.
+  // startPipelinePoller returns a stop() function that clears both the poll
+  // timer and the SSE sweep timer.
+  let stopPoller: (() => void) | undefined;
   fastify.addHook('onReady', async () => {
     if (gitLabClient) {
       const intervalMs = (config?.gitlab?.polling_interval_seconds ?? 30) * 1000;
-      pollerTimer = startPipelinePoller(gitLabClient, intervalMs);
+      stopPoller = startPipelinePoller(gitLabClient, intervalMs);
     }
   });
   fastify.addHook('onClose', async () => {
-    if (pollerTimer !== undefined) {
-      stopPipelinePoller(pollerTimer);
-    }
+    stopPoller?.();
   });
 
   return fastify;

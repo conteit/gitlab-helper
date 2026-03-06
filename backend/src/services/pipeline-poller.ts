@@ -3,15 +3,33 @@ import { db } from '../db/index.js';
 import { actions } from '../db/schema.js';
 import { GitLabClient, GitLabApiError } from '../gitlab/client.js';
 
+// Maximum number of concurrent SSE connections per user.
+// Prevents runaway accumulation when a client reconnects without closing old connections.
+export const MAX_SSE_CONNECTIONS_PER_USER = 5;
+
 // SSE client registry: userId -> set of SseClient objects.
 // Each SseClient carries permission metadata so broadcastStatusUpdate can filter.
 export interface SseClient {
-  send: (data: string) => void;
+  send: (data: string) => boolean;
+  evict: () => void;
   isAdmin: boolean;
   permittedActionIds: Set<number>;
 }
 
 export const sseClients: Map<number, Set<SseClient>> = new Map();
+
+/**
+ * Remove a single SSE client from the registry (e.g. after a failed write).
+ * Cleans up the per-user Set and removes the userId key if no connections remain.
+ */
+export function evictSseClient(userId: number, client: SseClient): void {
+  const userClients = sseClients.get(userId);
+  if (!userClients) return;
+  userClients.delete(client);
+  if (userClients.size === 0) {
+    sseClients.delete(userId);
+  }
+}
 
 // GitLab pipeline status response shapes
 interface GitLabPipelineSchedule {
@@ -31,6 +49,8 @@ interface GitLabPipelineSummary {
  * Broadcast a status update to SSE clients that are permitted to see this action.
  * Admin clients receive all broadcasts. Non-admin clients only receive events for
  * actions in their permittedActionIds set.
+ *
+ * Dead clients (failed writes) are evicted immediately so they cannot accumulate.
  */
 export function broadcastStatusUpdate(
   actionId: number,
@@ -38,15 +58,17 @@ export function broadcastStatusUpdate(
   updatedAt: string
 ): void {
   const payload = JSON.stringify({ actionId, status, updatedAt });
-  for (const [, clients] of sseClients) {
+  for (const [userId, clients] of sseClients) {
     for (const client of clients) {
       if (!client.isAdmin && !client.permittedActionIds.has(actionId)) {
         continue;
       }
-      try {
-        client.send(payload);
-      } catch {
-        // Client may have disconnected — ignore send errors
+      const alive = client.send(payload);
+      if (!alive) {
+        // send() returned false — the underlying stream is no longer writable.
+        // Evict now so this dead entry never accumulates.
+        client.evict();
+        console.log(`[pipeline-poller] Evicted dead SSE client for user ${userId} during broadcast`);
       }
     }
   }
@@ -61,12 +83,44 @@ export function notifyPermissionsChanged(userId: number, newPermittedIds: Set<nu
   if (!clients) return;
   for (const client of clients) {
     client.permittedActionIds = newPermittedIds;
-    try {
-      client.send(JSON.stringify({ type: 'permissions-changed' }));
-    } catch {
-      // Client may have disconnected — ignore send errors
+    const alive = client.send(JSON.stringify({ type: 'permissions-changed' }));
+    if (!alive) {
+      client.evict();
+      console.log(`[pipeline-poller] Evicted dead SSE client for user ${userId} during permissions update`);
     }
   }
+}
+
+/**
+ * Sweep all registered SSE clients and evict any that are no longer writable.
+ * Called on a periodic timer so zombie connections are cleaned up even if no
+ * broadcast events occur (e.g. during quiet periods).
+ */
+export function sweepDeadSseClients(): void {
+  let evicted = 0;
+  for (const [userId, clients] of sseClients) {
+    for (const client of clients) {
+      // Probe with an empty SSE comment; a dead stream returns false or throws.
+      const alive = client.send('');
+      if (!alive) {
+        client.evict();
+        evicted++;
+        console.log(`[pipeline-poller] Sweep evicted dead SSE client for user ${userId}`);
+      }
+    }
+  }
+  if (evicted > 0) {
+    console.log(`[pipeline-poller] Sweep complete — evicted ${evicted} dead client(s), ${countSseClients()} remaining`);
+  }
+}
+
+/** Count total active SSE connections across all users (for diagnostics). */
+export function countSseClients(): number {
+  let total = 0;
+  for (const clients of sseClients.values()) {
+    total += clients.size;
+  }
+  return total;
 }
 
 /**
@@ -140,25 +194,54 @@ async function pollOnce(gitLabClient: GitLabClient): Promise<void> {
 
 /**
  * Start the pipeline polling loop.
- * Returns the interval timer so the caller can stop it via stopPipelinePoller().
+ * Returns a stop function so the caller can cleanly shut everything down.
+ *
+ * Guard against poll cycle overlap: if the previous pollOnce() call has not
+ * finished by the time the next interval fires, skip that cycle rather than
+ * letting work accumulate.
+ *
+ * Also starts the SSE sweep timer (runs every sweepIntervalMs, default 60s)
+ * to proactively evict dead connections even during quiet periods.
  */
 export function startPipelinePoller(
   gitLabClient: GitLabClient,
-  intervalMs: number = 30_000
-): NodeJS.Timeout {
-  console.log(`[pipeline-poller] Starting — interval ${intervalMs}ms`);
-  const timer = setInterval(() => {
-    pollOnce(gitLabClient).catch((err) => {
-      console.error('[pipeline-poller] Unhandled error in poll cycle:', err);
-    });
+  intervalMs: number = 30_000,
+  sweepIntervalMs: number = 60_000
+): () => void {
+  console.log(`[pipeline-poller] Starting — poll interval ${intervalMs}ms, sweep interval ${sweepIntervalMs}ms`);
+
+  let polling = false;
+  const pollTimer = setInterval(() => {
+    if (polling) {
+      console.warn('[pipeline-poller] Previous poll still running — skipping this cycle');
+      return;
+    }
+    polling = true;
+    pollOnce(gitLabClient)
+      .catch((err) => {
+        console.error('[pipeline-poller] Unhandled error in poll cycle:', err);
+      })
+      .finally(() => {
+        polling = false;
+      });
   }, intervalMs);
-  return timer;
+
+  const sweepTimer = setInterval(() => {
+    sweepDeadSseClients();
+  }, sweepIntervalMs);
+
+  return function stop(): void {
+    clearInterval(pollTimer);
+    clearInterval(sweepTimer);
+    console.log('[pipeline-poller] Stopped');
+  };
 }
 
 /**
- * Stop the pipeline poller started by startPipelinePoller().
+ * @deprecated Use the stop function returned by startPipelinePoller() instead.
+ * Kept for backward compatibility — calls clearInterval on a legacy timer handle.
  */
 export function stopPipelinePoller(timer: NodeJS.Timeout): void {
   clearInterval(timer);
-  console.log('[pipeline-poller] Stopped');
+  console.log('[pipeline-poller] Stopped (legacy)');
 }

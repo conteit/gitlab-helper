@@ -4,7 +4,13 @@ import { db } from '../db/index.js';
 import { actions, userActionPermissions, auditLog } from '../db/schema.js';
 import { GitLabClient, GitLabApiError } from '../gitlab/client.js';
 import { requireAuth } from '../middleware/require-auth.js';
-import { sseClients, broadcastStatusUpdate, type SseClient } from '../services/pipeline-poller.js';
+import {
+  sseClients,
+  evictSseClient,
+  broadcastStatusUpdate,
+  MAX_SSE_CONNECTIONS_PER_USER,
+  type SseClient,
+} from '../services/pipeline-poller.js';
 
 interface GitLabJobItem {
   id: number;
@@ -176,6 +182,21 @@ export async function actionRoutes(
     const userId = request.session.user_id;
     const raw = reply.raw;
 
+    // Enforce per-user connection limit before accepting this connection.
+    // Evicts the oldest connection first to make room if the limit is already reached.
+    // This prevents zombie connections from accumulating indefinitely regardless of
+    // how long a proxy (e.g. nginx) keeps the upstream TCP connection alive.
+    const existingUserClients = sseClients.get(userId);
+    if (existingUserClients && existingUserClients.size >= MAX_SSE_CONNECTIONS_PER_USER) {
+      // Evict the first (oldest) client to make room for the new one
+      const [oldest] = existingUserClients;
+      oldest.evict();
+      fastify.log.warn(
+        { userId, limit: MAX_SSE_CONNECTIONS_PER_USER },
+        '[actions/stream] SSE connection limit reached for user — evicted oldest connection'
+      );
+    }
+
     // Take over the response — Fastify won't touch it after this
     reply.hijack();
 
@@ -188,18 +209,51 @@ export async function actionRoutes(
     });
     raw.write(':ok\n\n');
 
-    // Heartbeat every 30s to keep proxies/load balancers from closing idle connections
-    const heartbeat = setInterval(() => {
-      if (!raw.destroyed) {
-        raw.write(':heartbeat\n\n');
+    /**
+     * Evict this client from the registry and stop its heartbeat.
+     * Idempotent — safe to call multiple times (e.g. from heartbeat AND close handler).
+     */
+    let evicted = false;
+    const doEvict = (): void => {
+      if (evicted) return;
+      evicted = true;
+      clearInterval(heartbeat);
+      evictSseClient(userId, client);
+    };
+
+    /**
+     * Write data to the SSE stream.
+     * Returns true if the write succeeded (stream still alive), false if the stream
+     * is no longer writable — callers should evict the client when false is returned.
+     *
+     * Empty string sends an SSE comment (':  ') used by sweep probes; non-empty strings
+     * are sent as SSE data events.
+     */
+    const sender = (data: string): boolean => {
+      if (raw.destroyed || !raw.writable) return false;
+      try {
+        const line = data === '' ? ': \n\n' : `data: ${data}\n\n`;
+        return raw.write(line);
+      } catch {
+        return false;
+      }
+    };
+
+    // Heartbeat every 30s to keep the connection alive through proxies.
+    // If the write fails (stream no longer writable), evict immediately rather than
+    // letting the dead entry sit in the registry until nginx eventually closes the TCP leg.
+    // eslint-disable-next-line prefer-const
+    let heartbeat: NodeJS.Timeout;
+    heartbeat = setInterval(() => {
+      const alive = sender('');
+      if (!alive) {
+        doEvict();
+        fastify.log.info(
+          { userId },
+          '[actions/stream] Heartbeat write failed — evicted dead SSE client'
+        );
       }
     }, 30_000);
-
-    // Sender function for the SSE client registry
-    const sender = (data: string): void => {
-      if (raw.destroyed) return;
-      raw.write(`data: ${data}\n\n`);
-    };
 
     // Load permitted action IDs at connection time so broadcastStatusUpdate can filter
     const isAdmin = Boolean(request.session.is_admin);
@@ -216,7 +270,7 @@ export async function actionRoutes(
       permittedActionIds = new Set(perms.map((p) => p.action_id));
     }
 
-    const client: SseClient = { send: sender, isAdmin, permittedActionIds };
+    const client: SseClient = { send: sender, evict: doEvict, isAdmin, permittedActionIds };
 
     // Register in the global sseClients map
     if (!sseClients.has(userId)) {
@@ -224,16 +278,11 @@ export async function actionRoutes(
     }
     sseClients.get(userId)!.add(client);
 
-    // Clean up on disconnect
+    // Clean up on disconnect — this fires when the TCP connection actually closes.
+    // With an nginx proxy this may be delayed by proxy_read_timeout, so doEvict()
+    // above provides the primary early-eviction path for zombie connections.
     raw.on('close', () => {
-      clearInterval(heartbeat);
-      const userClients = sseClients.get(userId);
-      if (userClients) {
-        userClients.delete(client);
-        if (userClients.size === 0) {
-          sseClients.delete(userId);
-        }
-      }
+      doEvict();
     });
   });
 
