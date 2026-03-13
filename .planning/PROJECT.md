@@ -30,7 +30,16 @@ Developers can safely trigger specific GitLab pipeline actions without needing e
 
 ### Active
 
-(None — planning next milestone)
+<!-- Current scope: v1.4 GitLab Instance Monitoring & Artifact Cleanup -->
+
+- [ ] Instance Health Bar — persistent ambient-awareness strip showing storage pressure, Sidekiq load, and cleanup entry point
+- [ ] Storage & Cleanup Admin Section — overview dashboard with donut chart, top projects by artifact size, Sidekiq status
+- [ ] Artifact Explorer — project drill-down with filtering, selection, cleanup preview, CSV export
+- [ ] Cleanup Execution — batched GraphQL artifact deletion with progress tracking, abort capability
+- [ ] Cleanup Verification — post-deletion storage polling with convergence tracking
+- [ ] Cleanup History — IndexedDB-backed audit log of all cleanup operations
+- [ ] Sidekiq Health Monitoring — compound metrics polling with health status indicators
+- [ ] GraphQL Integration — artifact listing and bulk deletion via GitLab GraphQL API
 
 ### Out of Scope
 
@@ -85,5 +94,17 @@ Developers can safely trigger specific GitLab pipeline actions without needing e
 | Heredoc compose generation (not sed/awk on dev compose) | Prevents LDAP depends_on inheritance; clean Stack-compatible output | ✓ Good |
 | Two-layer secrets guard in build-release.sh | zipinfo path check + unzip content grep for glpat- tokens | ✓ Good — defense in depth |
 
+## Current Milestone: v1.4 GitLab Instance Monitoring & Artifact Cleanup
+
+**Goal:** Add ambient GitLab instance health monitoring and managed artifact cleanup workflows to the PWA, enabling admins to monitor storage pressure and Sidekiq load, explore artifacts per project, and execute bulk cleanups with full lifecycle tracking.
+
+**Target features:**
+- Instance Health Bar (persistent strip above footer with storage gauge, Sidekiq summary, cleanup quick action)
+- Storage & Cleanup Admin Section (overview dashboard, artifact explorer, cleanup execution + verification)
+- Cleanup History (IndexedDB audit log with export capability)
+- GraphQL API integration for artifact listing and bulk deletion
+
+**Spec:** `gitlab-monitoring-spec.md` (detailed architecture, API integration, UX state machine)
+
 ---
-*Last updated: 2026-03-02 after v1.1 milestone*
+*Last updated: 2026-03-13 after v1.4 milestone start*
