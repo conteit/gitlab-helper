@@ -77,34 +77,23 @@ export function StorageGauge({ isAdmin }: StorageGaugeProps) {
   }
 
   const barColor = STATUS_COLOR[storage.status] ?? 'bg-muted'
-  const usedWidth = Math.min(100, Math.max(0, storage.usedPercent))
 
   const gaugeContent = (
     <div
-      role="progressbar"
-      aria-valuenow={storage.usedPercent}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-label={`Storage: ${formatBytes(storage.totalBytes)}${storage.usedPercent > 0 ? ` (${storage.usedPercent.toFixed(1)}% used)` : ''}`}
+      aria-label={`Storage: ${formatBytes(storage.totalBytes)}`}
       className="flex items-center gap-2"
     >
-      {/* Progress track */}
+      {/* Status bar — always full width, color encodes absolute usage tier */}
       <div className="relative h-2 w-28 rounded-full bg-muted overflow-hidden">
         <div
-          className={`h-full rounded-full transition-all duration-300 ${barColor}`}
-          style={{ width: `${usedWidth}%` }}
+          className={`h-full w-full rounded-full transition-colors duration-300 ${barColor}`}
         />
       </div>
 
-      {/* Size label */}
+      {/* Size label — shows absolute bytes, no percentage (no quota available) */}
       <div className="flex flex-col">
         <span className="text-xs font-medium leading-tight text-foreground">
           {formatBytes(storage.totalBytes)}
-          {storage.usedPercent > 0 && (
-            <span className="text-muted-foreground ml-1">
-              ({storage.usedPercent.toFixed(1)}%)
-            </span>
-          )}
         </span>
         {lastScannedRelative && (
           <span className="text-xs text-muted-foreground leading-tight">

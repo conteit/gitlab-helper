@@ -89,10 +89,24 @@ export interface ActiveCleanup {
 /**
  * Compute storage health status from a usage percentage.
  * green: < 60%, amber: 60–79.9%, red: >= 80%
+ * Kept for Phase 12 when a disk quota may be configured.
  */
 export function getStorageStatus(percent: number): HealthStatus {
   if (percent >= 80) return 'red';
   if (percent >= 60) return 'amber';
+  return 'green';
+}
+
+const GB = 1024 * 1024 * 1024;
+
+/**
+ * Compute storage health status based on absolute byte thresholds.
+ * GitLab self-managed has no total disk quota API, so we use absolute usage:
+ * green: < 50 GB, amber: 50–100 GB, red: >= 100 GB
+ */
+export function getAbsoluteStorageStatus(totalBytes: number): HealthStatus {
+  if (totalBytes >= 100 * GB) return 'red';
+  if (totalBytes >= 50 * GB) return 'amber';
   return 'green';
 }
 
@@ -162,7 +176,7 @@ export function buildStorageSnapshot(projects: ProjectWithStats[]): StorageSnaps
     usedPercent: 0,
     byType,
     topProjects,
-    status: getStorageStatus(0),
+    status: getAbsoluteStorageStatus(totalBytes),
     lastScannedAt: new Date(),
   };
 }
@@ -215,7 +229,7 @@ export function buildStorageSummarySnapshot(summary: StorageSummary): StorageSna
     usedPercent: 0,
     byType: {},
     topProjects: [],
-    status: getStorageStatus(0),
+    status: getAbsoluteStorageStatus(summary.totalBytes),
     lastScannedAt: new Date(summary.lastScannedAt),
   };
 }

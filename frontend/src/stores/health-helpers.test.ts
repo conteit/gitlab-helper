@@ -1,12 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import {
   getStorageStatus,
+  getAbsoluteStorageStatus,
   getSidekiqStatus,
   buildStorageSnapshot,
   buildSidekiqSnapshot,
   buildStorageSummarySnapshot,
 } from './health-helpers';
 import type { ProjectWithStats, SidekiqCompoundMetrics, StorageSummary } from './health-helpers';
+
+const GB = 1024 * 1024 * 1024;
 
 describe('getStorageStatus', () => {
   it('returns green for 0%', () => {
@@ -31,6 +34,32 @@ describe('getStorageStatus', () => {
 
   it('returns red for 100%', () => {
     expect(getStorageStatus(100)).toBe('red');
+  });
+});
+
+describe('getAbsoluteStorageStatus', () => {
+  it('returns green for 0 bytes', () => {
+    expect(getAbsoluteStorageStatus(0)).toBe('green');
+  });
+
+  it('returns green for 10 GB', () => {
+    expect(getAbsoluteStorageStatus(10 * GB)).toBe('green');
+  });
+
+  it('returns amber for 50 GB', () => {
+    expect(getAbsoluteStorageStatus(50 * GB)).toBe('amber');
+  });
+
+  it('returns amber for 75 GB', () => {
+    expect(getAbsoluteStorageStatus(75 * GB)).toBe('amber');
+  });
+
+  it('returns red for 100 GB', () => {
+    expect(getAbsoluteStorageStatus(100 * GB)).toBe('red');
+  });
+
+  it('returns red for 200 GB', () => {
+    expect(getAbsoluteStorageStatus(200 * GB)).toBe('red');
   });
 });
 
@@ -130,6 +159,11 @@ describe('buildStorageSnapshot', () => {
     expect(snapshot.lastScannedAt).toBeInstanceOf(Date);
     expect(snapshot.lastScannedAt!.getTime()).toBeGreaterThanOrEqual(before.getTime());
     expect(snapshot.lastScannedAt!.getTime()).toBeLessThanOrEqual(after.getTime());
+  });
+
+  it('sets status to green for small absolute usage (1000 bytes)', () => {
+    const snapshot = buildStorageSnapshot([makeProject(1, { storage_size: 1000 })]);
+    expect(snapshot.status).toBe('green');
   });
 });
 
