@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.4
 milestone_name: GitLab Instance Monitoring & Artifact Cleanup
-status: planning
-stopped_at: Phase 11 context gathered
-last_updated: "2026-03-13T20:45:13.099Z"
-last_activity: 2026-03-13 — v1.4 roadmap created; 32 requirements mapped across phases 10-15
+status: in-progress
+stopped_at: Completed 11-01-PLAN.md
+last_updated: "2026-03-13T21:23:00Z"
+last_activity: 2026-03-13 — Phase 11 Plan 01 complete: Zustand health store, helper functions, storage summary endpoint
 progress:
   total_phases: 6
   completed_phases: 1
-  total_plans: 3
-  completed_plans: 3
-  percent: 100
+  total_plans: 4
+  completed_plans: 4
+  percent: 40
 ---
 
 # Project State
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-13)
 
 **Core value:** Developers can safely trigger specific GitLab pipeline actions without needing elevated GitLab permissions, with full audit trail and access control.
-**Current focus:** Phase 10 — Backend Proxy & API Foundation (v1.4 start)
+**Current focus:** Phase 11 — State Stores & Health Bar
 
 ## Current Position
 
-Phase: 10 of 15 (Backend Proxy & API Foundation)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-03-13 — v1.4 roadmap created; 32 requirements mapped across phases 10-15
+Phase: 11 of 15 (State Stores & Health Bar)
+Plan: 1 of TBD in current phase
+Status: In progress — Plan 01 complete
+Last activity: 2026-03-13 — Phase 11 Plan 01 complete: Zustand health store, helper functions, storage summary endpoint
 
-Progress: [██████████] 100% (Phase 10 complete — 3/3 plans; phases 1-9 complete in prior milestones)
+Progress: [████------] 40% (Phase 11 in progress — 1/? plans; phases 1-10 complete)
 
 ## Accumulated Context
 
@@ -49,6 +49,9 @@ Recent decisions affecting v1.4:
 - [Phase 10-backend-proxy-api-foundation]: Monitoring plugin registers only when all 3 services are present — prevents partial registration when GitLab is not configured
 - [Phase 10-backend-proxy-api-foundation]: CleanupExecutor.start() throws on concurrency — route maps to 409 with structured activeCleanup context
 - [Phase 10-backend-proxy-api-foundation]: Individual batch errors continue loop; 429 triggers exponential backoff retry for same batch
+- [Phase 11-state-stores-health-bar]: Module-level timer handles outside Zustand state prevent re-renders and duplicate polling intervals
+- [Phase 11-state-stores-health-bar]: buildStorageSummarySnapshot sets status=green (usedPercent=0) for non-admin path — no disk quota tracked
+- [Phase 11-state-stores-health-bar]: Non-admin users fetch /api/monitoring/storage-summary (not /api/admin/monitoring/storage/projects) — returns aggregate totals only
 
 ### Pending Todos
 
@@ -57,7 +60,6 @@ None
 ### Blockers/Concerns
 
 - [Phase 14]: Locked-artifact error string from GitLab GraphQL response needs validation against a real self-managed instance before the batch executor is finalised (MEDIUM confidence per research)
-- [Phase 11]: New polling timers must follow centralised lifecycle pattern — two prior production incidents (v1.2.1, v1.3.1) from unmanaged timers
 
 ### Quick Tasks Completed
 
@@ -67,6 +69,6 @@ None
 
 ## Session Continuity
 
-Last session: 2026-03-13T20:45:13.096Z
-Stopped at: Phase 11 context gathered
-Resume file: .planning/phases/11-state-stores-health-bar/11-CONTEXT.md
+Last session: 2026-03-13T21:23:00Z
+Stopped at: Completed 11-01-PLAN.md
+Resume file: .planning/phases/11-state-stores-health-bar/11-01-SUMMARY.md
