@@ -38,16 +38,14 @@ created: 2026-03-13
 
 | Task ID | Plan | Wave | Requirement | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|-----------|-------------------|-------------|--------|
-| 11-01-01 | 01 | 1 | HBAR-01 | unit | `npx vitest run useInstanceHealthStore.test.ts` | ❌ W0 | ⬜ pending |
-| 11-01-02 | 01 | 1 | HBAR-02 | unit | `npx vitest run useInstanceHealthStore.test.ts` | ❌ W0 | ⬜ pending |
-| 11-01-03 | 01 | 1 | HBAR-05 | unit | `npx vitest run useInstanceHealthStore.test.ts` | ❌ W0 | ⬜ pending |
-| 11-02-01 | 02 | 1 | HBAR-01 | manual | Browser: Health Bar visible on all pages | N/A | ⬜ pending |
-| 11-02-02 | 02 | 1 | HBAR-03 | manual | Browser: cleanup progress ring visible | N/A | ⬜ pending |
-| 11-02-03 | 02 | 1 | HBAR-04 | manual | Browser: expanded panel shows breakdown | N/A | ⬜ pending |
-| 11-03-01 | 03 | 2 | HBAR-05 | unit | `npx vitest run useInstanceHealthStore.test.ts` | ❌ W0 | ⬜ pending |
-| 11-03-02 | 03 | 2 | HBAR-06 | manual | DevTools: single interval per poll type | N/A | ⬜ pending |
+| 11-01-01 | 01 | 1 | HBAR-01 | unit | `npx vitest run useInstanceHealthStore.test.ts` | :x: W0 | :white_large_square: pending |
+| 11-01-02 | 01 | 1 | HBAR-02 | unit | `npx vitest run useInstanceHealthStore.test.ts` | :x: W0 | :white_large_square: pending |
+| 11-01-03 | 01 | 1 | HBAR-05 | unit | `npx vitest run useInstanceHealthStore.test.ts` | :x: W0 | :white_large_square: pending |
+| 11-02-01 | 02 | 2 | HBAR-01 | manual | Browser: Health Bar visible on all pages | N/A | :white_large_square: pending |
+| 11-02-02 | 02 | 2 | HBAR-03 | manual | Browser: cleanup progress ring visible | N/A | :white_large_square: pending |
+| 11-02-03 | 02 | 2 | HBAR-04 | manual | Browser: expanded panel shows breakdown | N/A | :white_large_square: pending |
 
-*Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
+*Status: :white_large_square: pending · :white_check_mark: green · :x: red · :warning: flaky*
 
 ---
 
