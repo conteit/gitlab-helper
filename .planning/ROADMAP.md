@@ -52,7 +52,7 @@
   3. `intToGid()` converts an integer artifact ID to `gid://gitlab/Ci::JobArtifact/<n>` format and is covered by unit tests
   4. Initiating a second cleanup while one is already active returns a 409 with a clear error message
   5. SSE cleanup progress stream reuses existing SSE infrastructure and delivers batch progress events to the browser
-**Plans:** 1/3 plans executed
+**Plans:** 2/3 plans executed
 Plans:
 - [ ] 10-01-PLAN.md — GraphQL client extension + GID helpers (TDD)
 - [ ] 10-02-PLAN.md — Service classes + monitoring routes + server wiring
@@ -131,7 +131,7 @@ Plans:
 | 7. Version Display | v1.1 | 2/2 | Complete | 2026-03-02 |
 | 8. Production Deployment ZIP | v1.1 | 1/1 | Complete | 2026-03-02 |
 | 9. v1.1 Polish | v1.1 | 1/1 | Complete | 2026-03-02 |
-| 10. Backend Proxy & API Foundation | 1/3 | In Progress|  | - |
+| 10. Backend Proxy & API Foundation | 2/3 | In Progress|  | - |
 | 11. State Stores & Health Bar | v1.4 | 0/TBD | Not started | - |
 | 12. Storage Overview Dashboard | v1.4 | 0/TBD | Not started | - |
 | 13. Artifact Explorer | v1.4 | 0/TBD | Not started | - |

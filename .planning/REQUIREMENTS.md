@@ -55,7 +55,7 @@ Requirements for GitLab Instance Monitoring & Artifact Cleanup milestone.
 
 ### API Integration
 
-- [ ] **API-01**: Backend proxies all GitLab API calls (REST for statistics/Sidekiq, GraphQL for artifacts/deletion) through the existing admin token — no GitLab credentials exposed to frontend
+- [x] **API-01**: Backend proxies all GitLab API calls (REST for statistics/Sidekiq, GraphQL for artifacts/deletion) through the existing admin token — no GitLab credentials exposed to frontend
 - [x] **API-02**: Backend provides GraphQL proxy endpoint for artifact listing and bulk deletion mutations with proper error handling (GraphQL 200-OK error model)
 - [ ] **API-03**: Only one cleanup operation can be active at a time; concurrent cleanup attempts are blocked
 - [ ] **API-04**: Cleanup execution progress streams to frontend via SSE (reusing existing SSE infrastructure), while Sidekiq and storage metrics use frontend polling
@@ -90,7 +90,7 @@ Requirements for GitLab Instance Monitoring & Artifact Cleanup milestone.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| API-01 | Phase 10 | Pending |
+| API-01 | Phase 10 | Complete |
 | API-02 | Phase 10 | Complete |
 | API-03 | Phase 10 | Pending |
 | API-04 | Phase 10 | Pending |

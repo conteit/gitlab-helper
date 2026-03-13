@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.4
 milestone_name: GitLab Instance Monitoring & Artifact Cleanup
 status: planning
-stopped_at: Completed 10-01-PLAN.md (GID helpers + GraphQL client)
-last_updated: "2026-03-13T20:14:42.612Z"
+stopped_at: Completed 10-02-PLAN.md (monitoring routes + service wiring)
+last_updated: "2026-03-13T20:18:35.242Z"
 last_activity: 2026-03-13 — v1.4 roadmap created; 32 requirements mapped across phases 10-15
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 3
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -45,6 +45,8 @@ Recent decisions affecting v1.4:
 - [v1.4 planning]: Storage scan suspended during cleanup execution — both share the same admin token rate-limit budget (2000 req/10 min)
 - [Phase 10-backend-proxy-api-foundation]: graphql() POSTs to /api/graphql (not /api/v4/graphql) — GitLab GraphQL endpoint is at the API root
 - [Phase 10-backend-proxy-api-foundation]: GitLabGraphQLError stores full errors array as public readonly for programmatic caller access
+- [Phase 10-backend-proxy-api-foundation]: CleanupExecutor stub created in plan 10-02 for server wiring completeness — Plan 03 replaces with full batch implementation
+- [Phase 10-backend-proxy-api-foundation]: Monitoring plugin registers only when all 3 services are present — prevents partial registration when GitLab is not configured
 
 ### Pending Todos
 
@@ -63,6 +65,6 @@ None
 
 ## Session Continuity
 
-Last session: 2026-03-13T20:14:42.610Z
-Stopped at: Completed 10-01-PLAN.md (GID helpers + GraphQL client)
+Last session: 2026-03-13T20:18:35.240Z
+Stopped at: Completed 10-02-PLAN.md (monitoring routes + service wiring)
 Resume file: None
