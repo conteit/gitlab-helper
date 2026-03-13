@@ -5,6 +5,7 @@ import { formatBytes } from '../../lib/format-bytes'
 
 interface HealthBarExpandedProps {
   onClose: () => void
+  toggleRef: React.RefObject<HTMLButtonElement | null>
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -32,7 +33,7 @@ const STATUS_COLOR: Record<string, string> = {
  * Admin-only: rendered by HealthBar when isExpanded and user is admin.
  * Closes on Escape or click-outside.
  */
-export function HealthBarExpanded({ onClose }: HealthBarExpandedProps) {
+export function HealthBarExpanded({ onClose, toggleRef }: HealthBarExpandedProps) {
   const panelRef = useRef<HTMLDivElement>(null)
 
   const storage = useInstanceHealthStore((s) => s.storage)
@@ -48,16 +49,22 @@ export function HealthBarExpanded({ onClose }: HealthBarExpandedProps) {
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [onClose])
 
-  // Close on click-outside
+  // Close on click-outside — exclude the toggle button so that clicking it while
+  // the panel is open doesn't trigger onClose before the button's own click
+  // handler fires (which would net-cancel: close then re-open).
   useEffect(() => {
     function handleMouseDown(e: MouseEvent) {
-      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
+      const target = e.target as Node
+      if (
+        panelRef.current && !panelRef.current.contains(target) &&
+        (!toggleRef.current || !toggleRef.current.contains(target))
+      ) {
         onClose()
       }
     }
     document.addEventListener('mousedown', handleMouseDown)
     return () => document.removeEventListener('mousedown', handleMouseDown)
-  }, [onClose])
+  }, [onClose, toggleRef])
 
   // Compute max byType value for proportional bars
   const byTypeEntries = storage?.byType ? Object.entries(storage.byType) : []

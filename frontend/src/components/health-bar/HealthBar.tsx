@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { ChevronUp } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useInstanceHealthStore } from '../../stores/useInstanceHealthStore'
@@ -23,11 +24,16 @@ export function HealthBar() {
 
   const isAdmin = user?.is_admin ?? false
 
+  // Ref passed to HealthBarExpanded so the click-outside handler can exclude
+  // the toggle button — prevents the race where mousedown closes the panel and
+  // the subsequent click re-opens it.
+  const toggleRef = useRef<HTMLButtonElement>(null)
+
   return (
     <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-background">
       {/* Expanded panel — admin only */}
       {isAdmin && isExpanded && (
-        <HealthBarExpanded onClose={() => setExpanded(false)} />
+        <HealthBarExpanded onClose={() => setExpanded(false)} toggleRef={toggleRef} />
       )}
 
       {/* Collapsed bar */}
@@ -45,6 +51,7 @@ export function HealthBar() {
         {/* Expand toggle — admin only */}
         {isAdmin && (
           <button
+            ref={toggleRef}
             onClick={() => setExpanded(!isExpanded)}
             className="rounded-md p-1 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
             aria-label={isExpanded ? 'Collapse health details' : 'Expand health details'}
