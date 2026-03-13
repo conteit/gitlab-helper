@@ -34,7 +34,7 @@
 **Milestone Goal:** Add ambient GitLab instance health monitoring and managed artifact cleanup workflows, enabling admins to monitor storage pressure and Sidekiq load, explore artifacts per project, and execute bulk cleanups with full lifecycle tracking.
 
 - [x] **Phase 10: Backend Proxy & API Foundation** — Fastify monitoring routes, GraphQL client, and SSE/concurrency contracts (completed 2026-03-13)
-- [ ] **Phase 11: State Stores & Health Bar** — Zustand stores with centralised polling lifecycle and persistent ambient Health Bar
+- [x] **Phase 11: State Stores & Health Bar** — Zustand stores with centralised polling lifecycle and persistent ambient Health Bar (completed 2026-03-13)
 - [ ] **Phase 12: Storage Overview Dashboard** — Storage breakdown charts, top-projects ranking, and Sidekiq status panel
 - [ ] **Phase 13: Artifact Explorer** — Per-project virtual-scrolled artifact table with filtering, selection, preview, and CSV export
 - [ ] **Phase 14: Cleanup Execution & Verification** — Batched GraphQL deletion with SSE progress, abort, and post-deletion verification
@@ -68,7 +68,7 @@ Plans:
   3. Sidekiq data polls every 30 seconds; the status dot changes color in real time when Sidekiq health changes
   4. Expanding the Health Bar reveals storage breakdown by type, top 3 projects by artifact size, Sidekiq queue detail, and any active cleanup operation
   5. Navigating between pages does not spawn duplicate polling timers; DevTools shows a single interval for storage and a single interval for Sidekiq at all times
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 Plans:
 - [ ] 11-01-PLAN.md — Zustand store + pure helper functions with TDD tests
 - [ ] 11-02-PLAN.md — Health Bar UI components + AppLayout wiring
@@ -135,7 +135,7 @@ Plans:
 | 8. Production Deployment ZIP | v1.1 | 1/1 | Complete | 2026-03-02 |
 | 9. v1.1 Polish | v1.1 | 1/1 | Complete | 2026-03-02 |
 | 10. Backend Proxy & API Foundation | 3/3 | Complete    | 2026-03-13 | - |
-| 11. State Stores & Health Bar | 1/2 | In Progress|  | - |
+| 11. State Stores & Health Bar | 2/2 | Complete   | 2026-03-13 | - |
 | 12. Storage Overview Dashboard | v1.4 | 0/TBD | Not started | - |
 | 13. Artifact Explorer | v1.4 | 0/TBD | Not started | - |
 | 14. Cleanup Execution & Verification | v1.4 | 0/TBD | Not started | - |
