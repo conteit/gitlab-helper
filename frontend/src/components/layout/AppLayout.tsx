@@ -1,12 +1,26 @@
+import { useEffect } from 'react'
 import { Link, Outlet } from 'react-router'
 import { LogOut, Shield } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { useInstanceHealthStore } from '../../stores/useInstanceHealthStore'
+import { HealthBar } from '../health-bar/HealthBar'
 import { UserMenu } from './UserMenu'
 import { AppFooter } from './AppFooter'
 
 export function AppLayout() {
   const { user, logout } = useAuth()
   const isForced = user?.must_change_password === true
+  const startPolling = useInstanceHealthStore((s) => s.startPolling)
+  const stopPolling = useInstanceHealthStore((s) => s.stopPolling)
+  const isAdmin = user?.is_admin ?? false
+
+  // Single polling lifecycle per authenticated session.
+  // startPolling is idempotent — calling twice does not create duplicate timers.
+  // isAdmin controls endpoint selection: admin gets full data + Sidekiq; non-admin gets storage summary only.
+  useEffect(() => {
+    startPolling(isAdmin)
+    return () => stopPolling()
+  }, [startPolling, stopPolling, isAdmin])
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
@@ -54,12 +68,13 @@ export function AppLayout() {
       </header>
 
       {/* Main content */}
-      <main className="flex-1">
+      <main className="flex-1 pb-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6">
           <Outlet />
         </div>
       </main>
 
+      <HealthBar />
       <AppFooter />
     </div>
   )
