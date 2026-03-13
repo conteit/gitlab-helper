@@ -12,7 +12,7 @@ import { relativeTime } from '../lib/relative-time'
  * ages (e.g. transitions from 10s to 30s once the action is > 1 minute old).
  */
 export function useRelativeTime(isoString: string | null): string | null {
-  const [, tick] = useState(0)
+  const [counter, setCounter] = useState(0)
 
   useEffect(() => {
     if (!isoString) return
@@ -27,9 +27,10 @@ export function useRelativeTime(isoString: string | null): string | null {
     // Schedule the next tick using the interval appropriate for the current age.
     // Using setTimeout (re-scheduled on each tick) instead of setInterval means
     // the delay is recalculated every time, so it adapts as the timestamp ages.
-    const id = setTimeout(() => tick((n) => n + 1), getInterval())
+    // deps include `counter` (not `setCounter`) so each tick schedules the next one.
+    const id = setTimeout(() => setCounter((n) => n + 1), getInterval())
     return () => clearTimeout(id)
-  }, [isoString, tick])
+  }, [isoString, counter])
 
   if (!isoString) return null
   return relativeTime(isoString)

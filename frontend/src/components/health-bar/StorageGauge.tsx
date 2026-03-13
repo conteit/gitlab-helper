@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { useInstanceHealthStore } from '../../stores/useInstanceHealthStore'
@@ -31,8 +32,26 @@ export function StorageGauge({ isAdmin }: StorageGaugeProps) {
     storage?.lastScannedAt?.toISOString() ?? null
   )
 
-  const isOnCooldown =
-    lastRefreshAttempt !== null && Date.now() - lastRefreshAttempt < 30_000
+  // State-based cooldown: uses a timer so the button re-enables exactly when
+  // 30s expires (static computation would never trigger a re-render).
+  const [isOnCooldown, setIsOnCooldown] = useState(false)
+
+  useEffect(() => {
+    if (lastRefreshAttempt === null) {
+      setIsOnCooldown(false)
+      return
+    }
+    const elapsed = Date.now() - lastRefreshAttempt
+    if (elapsed >= 30_000) {
+      setIsOnCooldown(false)
+      return
+    }
+    // Currently in cooldown — set timer to clear it when the 30s window expires
+    setIsOnCooldown(true)
+    const remaining = 30_000 - elapsed
+    const id = setTimeout(() => setIsOnCooldown(false), remaining)
+    return () => clearTimeout(id)
+  }, [lastRefreshAttempt])
 
   function handleRefresh(e: React.MouseEvent) {
     e.stopPropagation()
