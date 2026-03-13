@@ -2,15 +2,26 @@ import type { FastifyInstance } from 'fastify';
 import { requireAdmin } from '../../middleware/require-admin.js';
 import { GitLabClient } from '../../gitlab/client.js';
 import type { SqliteSessionStore } from '../../auth/session-store.js';
+import type { StorageScanner } from '../../services/storage-scanner.js';
+import type { SidekiqMonitor } from '../../services/sidekiq-monitor.js';
+import type { CleanupExecutor } from '../../services/cleanup-executor.js';
 import { actionAdminRoutes } from './actions.js';
 import { gitlabProxyRoutes } from './gitlab-proxy.js';
 import { userAdminRoutes } from './users.js';
 import { permissionRoutes } from './permissions.js';
 import { auditLogRoutes } from './audit-log.js';
+import { monitoringRoutes } from './monitoring.js';
 
 export async function adminRoutes(
   fastify: FastifyInstance,
-  opts: { gitLabClient: GitLabClient | undefined; protectedAdminUsername: string | undefined; sessionStore: SqliteSessionStore }
+  opts: {
+    gitLabClient: GitLabClient | undefined;
+    protectedAdminUsername: string | undefined;
+    sessionStore: SqliteSessionStore;
+    storageScanner?: StorageScanner;
+    sidekiqMonitor?: SidekiqMonitor;
+    cleanupExecutor?: CleanupExecutor;
+  }
 ): Promise<void> {
   // All sub-routes automatically require admin via plugin-level hook
   fastify.addHook('preHandler', requireAdmin);
@@ -41,4 +52,14 @@ export async function adminRoutes(
 
   // Audit log routes at /api/admin/audit-log
   await fastify.register(auditLogRoutes, { prefix: '/audit-log' });
+
+  // Monitoring routes at /api/admin/monitoring (only if all services are available)
+  if (opts.storageScanner && opts.sidekiqMonitor && opts.cleanupExecutor) {
+    await fastify.register(monitoringRoutes, {
+      prefix: '/monitoring',
+      storageScanner: opts.storageScanner,
+      sidekiqMonitor: opts.sidekiqMonitor,
+      cleanupExecutor: opts.cleanupExecutor,
+    });
+  }
 }

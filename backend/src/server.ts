@@ -12,6 +12,9 @@ import { adminRoutes } from './routes/admin/index.js';
 import { actionRoutes } from './routes/actions.js';
 import { GitLabClient } from './gitlab/client.js';
 import { startPipelinePoller } from './services/pipeline-poller.js';
+import { StorageScanner } from './services/storage-scanner.js';
+import { SidekiqMonitor } from './services/sidekiq-monitor.js';
+import { CleanupExecutor } from './services/cleanup-executor.js';
 
 // Extend Fastify session type (active once @fastify/session is registered below)
 declare module 'fastify' {
@@ -76,8 +79,19 @@ export async function buildServer(
     saveUninitialized: false,
   });
 
+  // --- Monitoring services (only when gitLabClient is available) ---
+  let storageScanner: StorageScanner | undefined;
+  let sidekiqMonitor: SidekiqMonitor | undefined;
+  let cleanupExecutor: CleanupExecutor | undefined;
+
+  if (gitLabClient) {
+    storageScanner = new StorageScanner(gitLabClient);
+    sidekiqMonitor = new SidekiqMonitor(gitLabClient);
+    cleanupExecutor = new CleanupExecutor(gitLabClient);
+  }
+
   // --- Routes ---
-  await fastify.register(healthRoutes);
+  await fastify.register(healthRoutes, { sessionStore });
 
   // Public app config — exposes non-sensitive runtime info to the frontend.
   // Returns gitlab_url so the frontend can construct deep links into GitLab.
@@ -102,6 +116,9 @@ export async function buildServer(
     gitLabClient,
     protectedAdminUsername: config?.admin.username,
     sessionStore,
+    storageScanner,
+    sidekiqMonitor,
+    cleanupExecutor,
   });
 
   // Register user-facing action routes (prefix /api/actions) — guarded by requireAuth inside plugin
@@ -121,7 +138,10 @@ export async function buildServer(
     }
   });
   fastify.addHook('onClose', async () => {
+    cleanupExecutor?.abort();
     stopPoller?.();
+    // Stop the session store prune timer so it does not keep the process alive
+    sessionStore.stop();
   });
 
   return fastify;
