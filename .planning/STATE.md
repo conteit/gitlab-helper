@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v1.4
 milestone_name: GitLab Instance Monitoring & Artifact Cleanup
-status: defining_requirements
+status: ready_to_plan
 last_updated: "2026-03-13T00:00:00.000Z"
 progress:
-  total_phases: 0
+  total_phases: 6
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -18,20 +18,28 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-13)
 
 **Core value:** Developers can safely trigger specific GitLab pipeline actions without needing elevated GitLab permissions, with full audit trail and access control.
-**Current focus:** Defining requirements for v1.4
+**Current focus:** Phase 10 — Backend Proxy & API Foundation (v1.4 start)
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-03-13 — Milestone v1.4 started
+Phase: 10 of 15 (Backend Proxy & API Foundation)
+Plan: 0 of TBD in current phase
+Status: Ready to plan
+Last activity: 2026-03-13 — v1.4 roadmap created; 32 requirements mapped across phases 10-15
+
+Progress: [░░░░░░░░░░] 0% (v1.4; phases 1-9 complete in prior milestones)
 
 ## Accumulated Context
 
 ### Decisions
 
-None yet.
+Decisions are logged in PROJECT.md Key Decisions table.
+Recent decisions affecting v1.4:
+
+- [v1.4 planning]: All GitLab API calls (REST + GraphQL) proxy through Fastify backend — token never reaches browser
+- [v1.4 planning]: Two Zustand stores (instanceHealthStore, cleanupStore) own all polling timers with explicit start/stop lifecycle — direct lesson from v1.2.1/v1.3.1 CPU exhaustion incidents
+- [v1.4 planning]: Cleanup history stored in IndexedDB (local-first, PWA-consistent) — avoids SQLite schema changes and server storage growth
+- [v1.4 planning]: Storage scan suspended during cleanup execution — both share the same admin token rate-limit budget (2000 req/10 min)
 
 ### Pending Todos
 
@@ -39,7 +47,8 @@ None
 
 ### Blockers/Concerns
 
-None
+- [Phase 14]: Locked-artifact error string from GitLab GraphQL response needs validation against a real self-managed instance before the batch executor is finalised (MEDIUM confidence per research)
+- [Phase 11]: New polling timers must follow centralised lifecycle pattern — two prior production incidents (v1.2.1, v1.3.1) from unmanaged timers
 
 ### Quick Tasks Completed
 
@@ -50,5 +59,5 @@ None
 ## Session Continuity
 
 Last session: 2026-03-13
-Stopped at: Starting milestone v1.4
+Stopped at: v1.4 roadmap created; ready to plan Phase 10
 Resume file: None

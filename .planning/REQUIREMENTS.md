@@ -90,44 +90,44 @@ Requirements for GitLab Instance Monitoring & Artifact Cleanup milestone.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| HBAR-01 | — | Pending |
-| HBAR-02 | — | Pending |
-| HBAR-03 | — | Pending |
-| HBAR-04 | — | Pending |
-| HBAR-05 | — | Pending |
-| HBAR-06 | — | Pending |
-| STOR-01 | — | Pending |
-| STOR-02 | — | Pending |
-| STOR-03 | — | Pending |
-| STOR-04 | — | Pending |
-| STOR-05 | — | Pending |
-| ARTF-01 | — | Pending |
-| ARTF-02 | — | Pending |
-| ARTF-03 | — | Pending |
-| ARTF-04 | — | Pending |
-| ARTF-05 | — | Pending |
-| ARTF-06 | — | Pending |
-| CLEN-01 | — | Pending |
-| CLEN-02 | — | Pending |
-| CLEN-03 | — | Pending |
-| CLEN-04 | — | Pending |
-| CLEN-05 | — | Pending |
-| VRFY-01 | — | Pending |
-| VRFY-02 | — | Pending |
-| VRFY-03 | — | Pending |
-| HIST-01 | — | Pending |
-| HIST-02 | — | Pending |
-| HIST-03 | — | Pending |
-| API-01 | — | Pending |
-| API-02 | — | Pending |
-| API-03 | — | Pending |
-| API-04 | — | Pending |
+| API-01 | Phase 10 | Pending |
+| API-02 | Phase 10 | Pending |
+| API-03 | Phase 10 | Pending |
+| API-04 | Phase 10 | Pending |
+| HBAR-01 | Phase 11 | Pending |
+| HBAR-02 | Phase 11 | Pending |
+| HBAR-03 | Phase 11 | Pending |
+| HBAR-04 | Phase 11 | Pending |
+| HBAR-05 | Phase 11 | Pending |
+| HBAR-06 | Phase 11 | Pending |
+| STOR-01 | Phase 12 | Pending |
+| STOR-02 | Phase 12 | Pending |
+| STOR-03 | Phase 12 | Pending |
+| STOR-04 | Phase 12 | Pending |
+| STOR-05 | Phase 12 | Pending |
+| ARTF-01 | Phase 13 | Pending |
+| ARTF-02 | Phase 13 | Pending |
+| ARTF-03 | Phase 13 | Pending |
+| ARTF-04 | Phase 13 | Pending |
+| ARTF-05 | Phase 13 | Pending |
+| ARTF-06 | Phase 13 | Pending |
+| CLEN-01 | Phase 14 | Pending |
+| CLEN-02 | Phase 14 | Pending |
+| CLEN-03 | Phase 14 | Pending |
+| CLEN-04 | Phase 14 | Pending |
+| CLEN-05 | Phase 14 | Pending |
+| VRFY-01 | Phase 14 | Pending |
+| VRFY-02 | Phase 14 | Pending |
+| VRFY-03 | Phase 14 | Pending |
+| HIST-01 | Phase 15 | Pending |
+| HIST-02 | Phase 15 | Pending |
+| HIST-03 | Phase 15 | Pending |
 
 **Coverage:**
 - v1.4 requirements: 32 total
-- Mapped to phases: 0
-- Unmapped: 32 ⚠️
+- Mapped to phases: 32
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-03-13*
-*Last updated: 2026-03-13 after initial definition*
+*Last updated: 2026-03-13 after roadmap creation — all 32 requirements mapped to phases 10-15*
