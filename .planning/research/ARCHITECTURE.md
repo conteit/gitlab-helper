@@ -1,583 +1,535 @@
-# Architecture Patterns
+# Architecture Research
 
-**Domain:** Admin permission bypass, deployment ZIP packaging, build-time version injection
-**Project:** GitLab Helper v1.1 milestone (additive to existing v1.0 architecture)
-**Researched:** 2026-03-02
-**Confidence:** HIGH — based on direct inspection of the existing codebase
+**Domain:** GitLab Instance Monitoring & Artifact Cleanup (v1.4)
+**Project:** GitLab Helper — additive milestone on existing Fastify + React + SQLite architecture
+**Researched:** 2026-03-13
+**Confidence:** HIGH — based on direct codebase inspection and spec analysis
 
 ---
 
 ## Scope Note
 
-This document focuses exclusively on the three new v1.1 features. The existing v1.0 architecture
-(Fastify plugin system, Drizzle ORM, SSE pipeline poller, session-based auth, Docker Compose) is
-established and not changing structurally. Only integration points and delta changes are documented.
+This document focuses on v1.4 integration architecture only. The established v1.0–v1.3
+foundations (Fastify plugin system, Drizzle ORM, SSE pipeline poller, session auth, Docker
+Compose) are not changing structurally. Only integration delta and new component design are
+documented.
 
 ---
 
-## Existing Architecture Reference (v1.0)
+## System Overview
 
-### Relevant Component Map
+### Current Architecture (baseline)
 
 ```
-backend/src/
-  routes/
-    actions.ts          <-- MODIFIED: admin bypass in GET / and POST /:id/trigger
-    admin/
-      permissions.ts    <-- READ ONLY: no change needed
-  middleware/
-    require-auth.ts     <-- READ ONLY: no change needed
-    require-admin.ts    <-- READ ONLY: no change needed
-  services/
-    pipeline-poller.ts  <-- READ ONLY: SSE isAdmin bypass already implemented
-  db/schema.ts          <-- READ ONLY: users.is_admin column already present
+Browser (React 19 PWA)
+  AppLayout
+    Header + AppFooter          -- layout shell, always rendered
+    <Outlet />                  -- route-matched page content
 
+  Routes:
+    /                           -- DashboardPage
+    /admin                      -- AdminLayout > AdminActionsPage
+    /admin/users                -- AdminUsersPage
+    /admin/audit-log            -- AdminAuditLogPage
+
+  State: React Context (AuthContext only — no Zustand today)
+  API: plain fetch() calls to /api/*
+
+Backend (Fastify v5)
+  Plugin: adminRoutes (/api/admin)  -- requireAdmin hook
+    actionAdminRoutes
+    gitlabProxyRoutes
+    userAdminRoutes
+    permissionRoutes
+    auditLogRoutes
+  Plugin: actionRoutes (/api/actions) -- requireAuth hook
+  Services: pipeline-poller (setInterval + SSE broadcast)
+
+GitLabClient
+  .get<T>(path)     -- REST GET via PRIVATE-TOKEN header
+  .post<T>(path)    -- REST POST via PRIVATE-TOKEN header
+  (no GraphQL support yet)
+
+Storage: SQLite (WAL mode) via Drizzle ORM
+```
+
+### Target Architecture (v1.4 delta)
+
+```
+Browser (React 19 PWA)
+  AppLayout                             -- MODIFIED: insert HealthBar between <main> and <footer>
+    Header
+    <main>
+      <Outlet />                        -- unchanged
+    </main>
+    HealthBar (NEW — portal or sibling) -- persistent monitoring strip
+    AppFooter                           -- unchanged
+
+  New routes (all admin-gated):
+    /admin/storage                      -- StorageOverview (new page)
+    /admin/storage/explorer             -- ArtifactExplorer (new page, query param: ?project=ID)
+    /admin/storage/history              -- CleanupHistory (new page)
+
+  New state (Zustand — NEW dependency):
+    instanceHealthStore  -- storage scan results, Sidekiq health, polling state
+    cleanupStore         -- cleanup state machine, operation progress, history list
+
+  New client-side storage:
+    IndexedDB (via idb library — NEW dependency)  -- cleanup history persistence
+
+Backend (Fastify v5)
+  Plugin: adminRoutes (/api/admin)     -- MODIFIED: register new sub-plugin
+    monitoringRoutes (NEW sub-plugin)  -- /api/admin/monitoring
+      GET /storage/projects            -- paginated project storage scan proxy
+      GET /storage/instance            -- instance statistics proxy
+      GET /sidekiq/metrics             -- Sidekiq compound metrics proxy
+      POST /graphql                    -- GraphQL proxy to GitLab (artifact queries + mutations)
+      GET /storage/projects/:id        -- single project statistics proxy
+
+GitLabClient                           -- MODIFIED: add graphql() method
+  .get<T>(path)
+  .post<T>(path)
+  .graphql<T>(query, variables)        -- NEW: proxies to /api/graphql with correct headers
+  .getWithPagination<T>(path, opts)    -- NEW (optional helper): cursor/page iterator
+
+Storage: SQLite (WAL mode)            -- NO CHANGE (cleanup history goes to IndexedDB, not SQLite)
+```
+
+---
+
+## Component Responsibilities
+
+### Backend Components
+
+| Component | Responsibility | Integration |
+|-----------|---------------|-------------|
+| `monitoringRoutes` (new Fastify plugin) | Proxy all GitLab admin/monitoring API calls to the client browser. Enforces `requireAdmin`. Translates GitLab errors to clean JSON. | Registered inside `adminRoutes` at prefix `/monitoring` |
+| `GitLabClient.graphql()` (new method) | POST to `${baseUrl}/api/graphql` with `PRIVATE-TOKEN` header and `Content-Type: application/json`. Returns parsed JSON. | Called by `monitoringRoutes` GraphQL proxy endpoint |
+| SSE pipeline-poller | Unchanged. No monitoring data flows through SSE. | Not modified |
+
+### Frontend Components — New
+
+| Component | Responsibility | File Path |
+|-----------|---------------|-----------|
+| `HealthBar` | Persistent strip above footer: storage gauge, Sidekiq summary, cleanup progress ring, expand toggle. Subscribes to `instanceHealthStore`. | `features/instance-health/components/HealthBar.tsx` |
+| `HealthBarExpanded` | Expanded overlay (~200px): storage breakdown by type, top-3 projects, Sidekiq queue detail, active operation progress. | `features/instance-health/components/HealthBarExpanded.tsx` |
+| `instanceHealthStore` | Zustand store: storage breakdown, Sidekiq state, scan timestamps, polling intervals. | `features/instance-health/store/instanceHealthStore.ts` |
+| `useStorageScan` | Hook: paginate `/api/admin/monitoring/storage/projects`, aggregate totals, rank projects, cache result. | `features/instance-health/hooks/useStorageScan.ts` |
+| `useSidekiqPolling` | Hook: interval-based poll of `/api/admin/monitoring/sidekiq/metrics`, derive health status (green/amber/red). | `features/instance-health/hooks/useSidekiqPolling.ts` |
+| `StorageOverview` | Admin section overview: donut chart (storage by type), top-10 projects by artifact size, Sidekiq status card, recent cleanup history. | `features/storage-admin/components/StorageOverview.tsx` |
+| `ArtifactExplorer` | Project selector, filter panel, virtual-scrolled artifact table, cleanup preview panel. Drives `cleanupStore`. | `features/storage-admin/components/ArtifactExplorer.tsx` |
+| `ArtifactTable` | Virtualized table of jobs with artifact rows: checkboxes, lock indicators, size/age/ref columns. | `features/storage-admin/components/ArtifactTable.tsx` |
+| `CleanupPreview` | Bottom panel showing current total, selected size, predicted-after calculation. Live as selection changes. | `features/storage-admin/components/CleanupPreview.tsx` |
+| `CleanupConfirmModal` | Pre-flight modal with artifact count, space estimate, irreversibility warning, CSV export nudge checkbox. | `features/storage-admin/components/CleanupConfirmModal.tsx` |
+| `CleanupExecution` | Replaces ArtifactExplorer content during EXECUTING phase: progress bar, phase label, batch counter, live log, abort button. | `features/storage-admin/components/CleanupExecution.tsx` |
+| `CleanupVerification` | Verification phase view: before/expected/actual size comparison, polling countdown, final summary. | `features/storage-admin/components/CleanupVerification.tsx` |
+| `CleanupHistory` | Reverse-chronological list of IndexedDB cleanup records with status badges and expandable detail. | `features/storage-admin/components/CleanupHistory.tsx` |
+| `cleanupStore` | Zustand store: cleanup state machine (idle→selecting→confirming→executing→verifying→complete), operation progress, history list. | `features/storage-admin/store/cleanupStore.ts` |
+| `useArtifactExplorer` | Hook: GraphQL paginated job/artifact listing for a project, client-side filtering, locked-artifact heuristic, CSV export. | `features/storage-admin/hooks/useArtifactExplorer.ts` |
+| `useCleanupExecutor` | Hook: orchestrates batched `bulkDestroyJobArtifacts` mutations (20 IDs/batch), rate-limit backoff, abort signal, progress callbacks. | `features/storage-admin/hooks/useCleanupExecutor.ts` |
+| `useVerificationPoller` | Hook: polls project statistics every 60s post-cleanup, convergence detection (5% threshold, 2 stable polls, 15min timeout). | `features/storage-admin/hooks/useVerificationPoller.ts` |
+| `gitlabAdminApi` | Typed REST client functions wrapping `fetch('/api/admin/monitoring/...')`. Used by hooks. | `features/shared/api/gitlabAdminApi.ts` |
+| `gitlabGraphql` | GraphQL client: sends queries/mutations to `/api/admin/monitoring/graphql`, handles cursor pagination, typed responses. | `features/shared/api/gitlabGraphql.ts` |
+| `cleanupHistoryDb` | IndexedDB wrapper (via `idb`): open DB, write record, list records (reverse chronological), delete old records. | `features/shared/db/cleanupHistoryDb.ts` |
+
+### Frontend Components — Modified
+
+| Component | Change |
+|-----------|--------|
+| `AppLayout` | Insert `<HealthBar />` between `</main>` and `<AppFooter />`. HealthBar must be rendered outside `<Outlet />` so it persists across route changes. No portal needed if layout is flex-column. |
+| `AdminLayout` (navItems) | Add "Storage & Cleanup" nav item pointing to `/admin/storage` with an appropriate icon (e.g., `HardDrive` from lucide-react). |
+| `App.tsx` (router) | Add three new routes under the `<AdminRoute>` / `<AdminLayout>` children: `/admin/storage`, `/admin/storage/explorer`, `/admin/storage/history`. |
+
+---
+
+## Recommended Project Structure
+
+```
 frontend/src/
-  components/layout/
-    AppLayout.tsx       <-- MODIFIED: add footer with version
-  context/
-    AuthContext.tsx     <-- READ ONLY: is_admin already surfaced
-  vite-env.d.ts         <-- MODIFIED or CREATED: declare __APP_VERSION__ global
+├── features/                          # NEW top-level feature directory
+│   ├── instance-health/
+│   │   ├── components/
+│   │   │   ├── HealthBar.tsx
+│   │   │   ├── HealthBarExpanded.tsx
+│   │   │   ├── StoragePressureGauge.tsx
+│   │   │   ├── SidekiqStatus.tsx
+│   │   │   └── CleanupQuickAction.tsx
+│   │   ├── hooks/
+│   │   │   ├── useStorageScan.ts
+│   │   │   └── useSidekiqPolling.ts
+│   │   └── store/
+│   │       └── instanceHealthStore.ts
+│   │
+│   ├── storage-admin/
+│   │   ├── components/
+│   │   │   ├── StorageOverview.tsx
+│   │   │   ├── ArtifactExplorer.tsx
+│   │   │   ├── ArtifactTable.tsx
+│   │   │   ├── CleanupPreview.tsx
+│   │   │   ├── CleanupConfirmModal.tsx
+│   │   │   ├── CleanupExecution.tsx
+│   │   │   ├── CleanupVerification.tsx
+│   │   │   └── CleanupHistory.tsx
+│   │   ├── hooks/
+│   │   │   ├── useArtifactExplorer.ts
+│   │   │   ├── useCleanupExecutor.ts
+│   │   │   └── useVerificationPoller.ts
+│   │   └── store/
+│   │       └── cleanupStore.ts
+│   │
+│   └── shared/
+│       ├── api/
+│       │   ├── gitlabAdminApi.ts      # REST calls to /api/admin/monitoring/*
+│       │   └── gitlabGraphql.ts       # GraphQL calls to /api/admin/monitoring/graphql
+│       ├── utils/
+│       │   ├── formatBytes.ts
+│       │   └── rateLimiter.ts
+│       └── db/
+│           └── cleanupHistoryDb.ts    # IndexedDB via idb
+│
+├── pages/
+│   └── admin/
+│       ├── AdminLayout.tsx            # MODIFIED: add Storage nav item
+│       ├── AdminActionsPage.tsx       # unchanged
+│       ├── AdminUsersPage.tsx         # unchanged
+│       ├── AdminAuditLogPage.tsx      # unchanged
+│       ├── StorageOverviewPage.tsx    # NEW: thin wrapper around StorageOverview component
+│       ├── ArtifactExplorerPage.tsx   # NEW: thin wrapper, reads ?project query param
+│       └── CleanupHistoryPage.tsx     # NEW: thin wrapper around CleanupHistory component
+│
+└── components/
+    └── layout/
+        └── AppLayout.tsx              # MODIFIED: add <HealthBar /> below <main>
 
-frontend/
-  vite.config.ts        <-- MODIFIED: add define block for version injection
-  Dockerfile            <-- MODIFIED: add ARG APP_VERSION / ENV VITE_APP_VERSION
-
-project root/
-  docker-compose.yml    <-- READ ONLY: remains the dev compose
-  scripts/
-    build-release.sh    <-- CREATED: new file, new directory
+backend/src/
+├── gitlab/
+│   └── client.ts                     # MODIFIED: add graphql() method
+├── routes/
+│   └── admin/
+│       ├── index.ts                  # MODIFIED: register monitoringRoutes sub-plugin
+│       └── monitoring.ts             # NEW: proxy routes for storage/sidekiq/graphql
+└── services/
+    └── pipeline-poller.ts            # UNCHANGED
 ```
 
-### Session Shape (already established)
-```typescript
-interface Session {
-  user_id: number
-  username: string
-  is_admin: boolean         // drives admin bypass — already in session
-  auth_source: 'local' | 'ldap'
-  must_change_password: boolean
-}
-```
+### Structure Rationale
 
-### SseClient Interface (already established, already handles admin bypass)
-```typescript
-export interface SseClient {
-  send: (data: string) => void;
-  isAdmin: boolean;           // already used to bypass permittedActionIds filter
-  permittedActionIds: Set<number>;
-}
-```
+- **`features/` directory:** Isolates the new feature modules from existing pages/components. Each feature owns its components, hooks, and store — easier to reason about boundaries and test in isolation.
+- **`features/shared/`:** API clients and utilities used by both `instance-health` and `storage-admin`. Avoids duplication without forcing premature abstraction.
+- **Page wrappers thin:** `StorageOverviewPage.tsx` etc. are thin shells that handle URL param extraction and pass to the real components. Keeps routing concerns separate from UI logic.
+- **`monitoring.ts` as a single backend file:** All new backend proxy routes are small (pass-through with error handling). One file is simpler than five; split only if it grows beyond ~300 lines.
 
 ---
 
-## Feature 1: Admin Permission Bypass
+## Architectural Patterns
 
-### Current State vs Required State
+### Pattern 1: Backend Proxy for All GitLab Calls
 
-The SSE path already implements admin bypass correctly in `pipeline-poller.ts`
-`broadcastStatusUpdate` and in the `/stream` handler. The two HTTP routes in `actions.ts` do not.
+**What:** All GitLab API calls (REST and GraphQL) originate from the Fastify backend, never from the browser. The frontend calls `/api/admin/monitoring/*` which the backend forwards using the stored `PRIVATE-TOKEN`.
 
-#### Gap 1: GET /api/actions returns nothing for admins without explicit grants
+**When to use:** Always, for every GitLab interaction. This is a hard constraint from the existing architecture (token security model).
 
-**File:** `backend/src/routes/actions.ts`, GET `/` handler (approx. lines 74–110)
+**Trade-offs:** Adds one network hop (browser → Fastify → GitLab). Benefit: the GitLab token is never visible to the browser. Already established for pipeline triggering — consistent to apply here.
 
-The query uses an `INNER JOIN` against `userActionPermissions`, which returns zero rows for an
-admin who has no explicit grants. The fix branches on `request.session.is_admin` before the query:
-
+**New method on GitLabClient:**
 ```typescript
-// BEFORE (existing)
-const permitted = db
-  .select({ ... })
-  .from(actions)
-  .innerJoin(
-    userActionPermissions,
-    and(eq(userActionPermissions.action_id, actions.id),
-        eq(userActionPermissions.user_id, userId))
-  )
-  .where(eq(actions.is_active, 1))
-  .all();
-
-// AFTER (required)
-const isAdmin = Boolean(request.session.is_admin);
-const permitted = isAdmin
-  ? db.select({ ... }).from(actions).where(eq(actions.is_active, 1)).all()
-  : db.select({ ... }).from(actions)
-      .innerJoin(userActionPermissions,
-        and(eq(userActionPermissions.action_id, actions.id),
-            eq(userActionPermissions.user_id, userId)))
-      .where(eq(actions.is_active, 1))
-      .all();
-```
-
-No schema changes. No middleware changes. One file, one conditional branch.
-
-#### Gap 2: POST /api/actions/:id/trigger blocks admins via DB permission lookup
-
-**File:** `backend/src/routes/actions.ts`, POST `/:id/trigger` handler (approx. lines 181–295)
-
-Current check fetches from `userActionPermissions` and returns 403 if no row found:
-
-```typescript
-// BEFORE (existing)
-const permission = db.select().from(userActionPermissions)
-  .where(and(
-    eq(userActionPermissions.user_id, userId),
-    eq(userActionPermissions.action_id, actionId)
-  ))
-  .get();
-
-if (!permission) {
-  return reply.status(403).send({ error: 'Forbidden' });
-}
-
-// AFTER (required)
-const isAdmin = Boolean(request.session.is_admin);
-if (!isAdmin) {
-  const permission = db.select().from(userActionPermissions)
-    .where(and(
-      eq(userActionPermissions.user_id, userId),
-      eq(userActionPermissions.action_id, actionId)
-    ))
-    .get();
-
-  if (!permission) {
-    return reply.status(403).send({ error: 'Forbidden' });
+async graphql<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
+  const url = `${this.baseUrl}/api/graphql`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'PRIVATE-TOKEN': this.token,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ query, variables }),
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    throw new GitLabApiError(response.status, text);
   }
-}
-```
-
-No schema changes. No audit log changes (admin trigger is already logged with `action.triggered`).
-
-#### Gap 3: SSE stream — already correct
-
-The `/stream` handler (lines 145–156) already reads `request.session.is_admin` and sets
-`client.isAdmin = true`. `broadcastStatusUpdate` already bypasses the `permittedActionIds` filter
-for admin clients. No change needed.
-
-### Data Flow After Fix
-
-```
-Admin: GET /api/actions
-  -> requireAuth (passes — session.user_id present)
-  -> isAdmin === true -> query all active actions (no JOIN)
-  -> returns full action list
-
-Admin: POST /api/actions/:id/trigger
-  -> requireAuth passes
-  -> isAdmin === true -> skip permission DB lookup
-  -> load action, call GitLab API, write audit log, broadcast SSE
-  -> 200 OK
-
-Admin: GET /api/actions/stream (SSE)
-  -> already works correctly — no change
-```
-
-### Component Changes for Feature 1
-
-| File | Type | Change |
-|------|------|--------|
-| `backend/src/routes/actions.ts` | MODIFIED | Add `isAdmin` branch in GET `/` and POST `/:id/trigger` |
-
-No schema changes. No new files. No frontend changes.
-
----
-
-## Feature 2: Distributable Production Deployment ZIP
-
-### Problem Statement
-
-The current `docker-compose.yml` contains a test LDAP service (`osixia/openldap`) inappropriate
-for production. It uses `build:` directives (builds from source). Deployers need a self-contained
-ZIP with a clean compose file, parameterised port, and pre-configured image references.
-
-### Approach: Bash Generator Script
-
-A single bash script at `scripts/build-release.sh` generates the deployment ZIP at release time.
-The production `docker-compose.yml` content lives as a heredoc inside the script — it is the single
-source of truth for the production deployment shape, not a committed file.
-
-### Script Interface
-
-```bash
-./scripts/build-release.sh [--port PORT] [--tag TAG] [--registry REGISTRY]
-
-# Defaults:
-#   --port     80
-#   --tag      from git describe --tags --always
-#   --registry ghcr.io/your-org (or configured default)
-
-# Output:
-#   ./dist/gitlab-helper-<tag>.zip
-```
-
-### ZIP Contents
-
-```
-gitlab-helper-<tag>.zip
-  docker-compose.yml        # Production compose (no ldap, image: refs, parameterised port)
-  config.yaml               # Ready-to-edit (copied from config.yaml.example)
-  .env.example              # SESSION_SECRET, PORT placeholders
-  secrets/
-    gitlab_token.example    # Empty placeholder with instructions
-  README-deploy.md          # Minimal: prerequisites, steps, first-run credential
-```
-
-### Production docker-compose.yml Structure (generated)
-
-```yaml
-services:
-  backend:
-    image: <registry>/gitlab-helper-backend:<tag>
-    restart: unless-stopped
-    secrets:
-      - gitlab_token
-    volumes:
-      - ./config.yaml:/app/config.yaml:ro
-      - sqlite_data:/app/data
-    env_file: .env
-    expose:
-      - "3000"
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/api/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-
-  frontend:
-    image: <registry>/gitlab-helper-frontend:<tag>
-    restart: unless-stopped
-    ports:
-      - "<port>:80"
-    depends_on:
-      backend:
-        condition: service_healthy
-
-secrets:
-  gitlab_token:
-    file: ./secrets/gitlab_token
-
-volumes:
-  sqlite_data:
-```
-
-Differences from dev `docker-compose.yml`:
-- `ldap:` service absent
-- `backend.depends_on: ldap` absent
-- `image:` replaces `build:` for both services
-- Port is script-substituted (not hardcoded `80:80`)
-- No `ldap` volume
-
-### New Files
-
-| File | Type | Notes |
-|------|------|-------|
-| `scripts/build-release.sh` | CREATED | Bash generator, `chmod +x` |
-| `scripts/` directory | CREATED | New directory at project root |
-
-### Files Not Modified
-
-- `docker-compose.yml` — remains the development compose unchanged
-- `config.yaml.example` — used as source for ZIP content (copied, not modified)
-- `backend/Dockerfile`, `frontend/Dockerfile` — not modified by this script; built separately by CI
-
-### .gitignore
-
-Add `dist/` and `*.zip` to root `.gitignore` to prevent accidental commit of generated artefacts.
-
----
-
-## Feature 3: App Version in Page Footer
-
-### Approach: Build-Time Injection via Vite `define`
-
-Version is a build-time constant. No runtime API call, no backend change, no network overhead.
-Vite's `define` option replaces `__APP_VERSION__` with a string literal at bundle compilation time.
-
-### Version String Format
-
-Provided by `git describe --tags --always`:
-- Tagged commit: `v1.1.0`
-- Untagged commit: `v1.1.0-3-gabcd123` (3 commits after tag, short SHA)
-- No tags at all: `abcd123` (short SHA only)
-
-The frontend `Dockerfile` receives the version via a build arg at CI/CD image build time.
-Local dev falls back to `git describe` run inside `vite.config.ts`.
-
-### Data Flow
-
-```
-CI/CD:
-  git describe --tags --always -> "v1.1.0"
-  docker build --build-arg APP_VERSION=v1.1.0 frontend/
-    -> ENV VITE_APP_VERSION=v1.1.0 set in Dockerfile
-    -> npm run build (Vite reads VITE_APP_VERSION, injects into bundle)
-  Image contains bundle with __APP_VERSION__ = "v1.1.0"
-
-Local dev:
-  npm run dev (Vite)
-    -> vite.config.ts runs execSync('git describe --tags --always')
-    -> __APP_VERSION__ = "v1.1.0-3-gabcd123" (or "dev" if git fails)
-
-Runtime:
-  Browser loads bundle
-  AppLayout.tsx renders: <footer>v1.1.0</footer>
-  No API call, no backend involvement
-```
-
-### Files Modified
-
-#### `frontend/vite.config.ts`
-
-Add `define` block. Use `VITE_APP_VERSION` env var first (set by Dockerfile), fall back to
-`git describe`:
-
-```typescript
-import { execSync } from 'child_process'
-import { defineConfig } from 'vite'
-// ... existing imports ...
-
-function getGitVersion(): string {
-  try {
-    return execSync('git describe --tags --always', { encoding: 'utf8' }).trim()
-  } catch {
-    return 'dev'
+  const json = await response.json() as { data?: T; errors?: unknown[] };
+  if (json.errors?.length) {
+    throw new GitLabApiError(422, JSON.stringify(json.errors));
   }
+  return json.data as T;
 }
-
-export default defineConfig({
-  define: {
-    __APP_VERSION__: JSON.stringify(process.env.VITE_APP_VERSION ?? getGitVersion()),
-  },
-  plugins: [
-    // ... existing plugins unchanged (react, tailwindcss, VitePWA) ...
-  ],
-  resolve: {
-    alias: { '@': '/src' },
-  },
-})
 ```
 
-#### `frontend/src/components/layout/AppLayout.tsx`
+### Pattern 2: Zustand for Feature-Scoped State
 
-Add `<footer>` after `<main>`. The layout currently has no footer element.
+**What:** Two Zustand stores (`instanceHealthStore`, `cleanupStore`) hold all monitoring and cleanup state. Neither store is wired into the existing `AuthContext`. They are initialized lazily when the components that use them first mount.
 
-```tsx
-// Existing structure:
-<div className="min-h-screen flex flex-col bg-background text-foreground">
-  <header>...</header>
-  <main className="flex-1">...</main>
-  {/* ADD: */}
-  <footer className="border-t border-border py-2 text-center text-xs text-muted-foreground">
-    v{__APP_VERSION__}
-  </footer>
-</div>
-```
+**When to use:** Any state that must persist across route changes (the cleanup state machine must survive navigating from `/admin/storage/explorer` to `/admin/storage/history` and back). React `useState` is insufficient for this.
 
-The `__APP_VERSION__` global is used directly — no import needed (it's a Vite `define` constant).
+**Trade-offs:** Adds Zustand as a new dependency (not currently in the frontend). The existing codebase uses only React Context. Zustand is well-suited here because the cleanup operation is a long-running background process — it must not be tied to a single component's lifecycle.
 
-#### `frontend/src/vite-env.d.ts` (check existence first; create or append)
-
+**Store shape (cleanup state machine):**
 ```typescript
-/// <reference types="vite/client" />
+type CleanupPhase = 'idle' | 'selecting' | 'confirming' | 'executing' | 'verifying' | 'complete' | 'aborted';
 
-declare const __APP_VERSION__: string;
+interface CleanupStore {
+  phase: CleanupPhase;
+  projectId: string | null;
+  selected: ArtifactSelection[];
+  progress: { total: number; processed: number; confirmed: number; errors: number };
+  verification: { before: number; expected: number; actual: number | null; polls: number };
+  startedAt: Date | null;
+  completedAt: Date | null;
+  // Actions
+  startSelection: (projectId: string) => void;
+  confirmCleanup: () => void;
+  updateProgress: (delta: Partial<CleanupStore['progress']>) => void;
+  startVerification: (before: number, expected: number) => void;
+  updateVerification: (actual: number) => void;
+  complete: () => void;
+  abort: () => void;
+  reset: () => void;
+}
 ```
 
-Check if `vite-env.d.ts` already exists in `frontend/src/`. If it does, append the `declare const`
-line. If it does not, create it with the `/// <reference>` line included.
+### Pattern 3: IndexedDB for Cleanup History (Client-Side Persistence)
 
-#### `frontend/Dockerfile`
+**What:** Cleanup history is stored in IndexedDB via the `idb` library, not in SQLite. This keeps the SQLite schema unchanged and avoids storing potentially large history in the server database.
 
-Add `ARG` and `ENV` before the build stage's `npm run build`:
+**When to use:** For audit data that is: (a) generated client-side during the operation, (b) relevant to a specific browser/admin session, (c) potentially large over time. Cleanup history is admin-only and per-session — it does not need server-side storage.
 
-```dockerfile
-FROM node:22-alpine AS build
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY . .
-ARG APP_VERSION=dev
-ENV VITE_APP_VERSION=$APP_VERSION
-RUN npm run build
+**Trade-offs:** History is browser-local. If the admin clears browser data or uses a different browser, history is lost. For the target use case (single admin on one workstation), this is acceptable. The spec explicitly names IndexedDB as the storage choice.
 
-FROM nginx:1.27-alpine AS runtime
-COPY --from=build /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-EXPOSE 80
+**DB initialization:**
+```typescript
+import { openDB } from 'idb';
+
+const DB_NAME = 'gitlab-helper-cleanup';
+const STORE_NAME = 'history';
+
+export async function openCleanupDb() {
+  return openDB(DB_NAME, 1, {
+    upgrade(db) {
+      const store = db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+      store.createIndex('startedAt', 'startedAt');
+    },
+  });
+}
 ```
 
-The `ARG` must be declared in the `build` stage (before `RUN npm run build`). It does not need to
-be in the `runtime` stage since it's only needed at compile time.
+### Pattern 4: Polling via setInterval in Hooks (not SSE)
 
-### Files Modified for Feature 3
+**What:** Sidekiq metrics (30s interval) and storage verification (60s interval) use `setInterval` inside React hooks, not SSE. The interval is cleared on component unmount.
 
-| File | Type | Change |
-|------|------|--------|
-| `frontend/vite.config.ts` | MODIFIED | Add `define: { __APP_VERSION__ }` with git describe fallback |
-| `frontend/src/components/layout/AppLayout.tsx` | MODIFIED | Add `<footer>` with version string |
-| `frontend/src/vite-env.d.ts` | MODIFIED or CREATED | Declare `__APP_VERSION__: string` global |
-| `frontend/Dockerfile` | MODIFIED | Add `ARG APP_VERSION` / `ENV VITE_APP_VERSION` |
+**When to use:** Monitoring data that does not require server push. The server has no persistent connection to GitLab for these metrics — it's always a synchronous REST call triggered by the frontend.
+
+**Trade-offs:** Simple to implement, no new SSE infrastructure. Slight inefficiency vs. SSE (always polls even if nothing changed). Acceptable for this use case (low-frequency, small payloads).
+
+**Key discipline:** Every `useEffect` that creates an interval must clear it in the cleanup function. The existing `useActionStream` hook demonstrates the ref-based callback pattern to avoid stale closures — apply the same pattern here.
+
+### Pattern 5: Client-Side Filtering for Artifact List
+
+**What:** The full job list for a project is fetched once (paginated GraphQL), cached in memory (`useArtifactExplorer` hook state), and all filtering (age, size, type, ref, status) is applied client-side.
+
+**When to use:** When the filtering dimensions are known upfront and the full dataset fits in memory. A project with 5,000 jobs at ~200 bytes/job = ~1 MB in memory — acceptable.
+
+**Trade-offs:** Initial scan can be slow for large projects (needs all pages fetched). Tradeoff is necessary because GitLab's jobs API doesn't support server-side filtering by artifact properties. Virtual scrolling (`@tanstack/react-virtual` or `react-virtuoso`) handles rendering performance for large lists.
 
 ---
 
-## Complete Component Change Summary
+## Data Flow
 
-### Modified
+### Storage Scan Flow
 
-| File | Feature | Change Scope |
-|------|---------|-------------|
-| `backend/src/routes/actions.ts` | Admin bypass | Add `isAdmin` branch in 2 handlers (~10 lines each) |
-| `frontend/src/components/layout/AppLayout.tsx` | Version footer | Add `<footer>` element (~5 lines) |
-| `frontend/vite.config.ts` | Version footer | Add `define` block + helper function (~15 lines) |
-| `frontend/src/vite-env.d.ts` | Version footer | Add `declare const __APP_VERSION__: string` (1 line) |
-| `frontend/Dockerfile` | Version footer | Add `ARG`/`ENV` lines (2 lines) |
+```
+Admin opens /admin/storage
+  → StorageOverviewPage mounts
+  → calls useStorageScan() from instanceHealthStore
+    → GET /api/admin/monitoring/storage/instance  (instance totals)
+    → GET /api/admin/monitoring/storage/projects?page=1&statistics=true  (paginated)
+    → ... GET /api/admin/monitoring/storage/projects?page=N  (all pages)
+    → store.setStorageBreakdown(aggregated)
+  → HealthBar subscribes to instanceHealthStore → renders gauge immediately from cache
+```
 
-### Created
+### Sidekiq Polling Flow
 
-| File | Feature | Notes |
-|------|---------|-------|
-| `scripts/build-release.sh` | Deployment ZIP | New directory + new bash script |
+```
+HealthBar mounts (at AppLayout level, always rendered)
+  → useSidekiqPolling() starts setInterval(30s)
+  → GET /api/admin/monitoring/sidekiq/metrics
+    → Backend: gitLabClient.get('/sidekiq/compound_metrics')
+    → Returns: { processes, jobs, queues }
+  → store.setSidekiqHealth(derived status)
+  → HealthBar re-renders with updated status dot
+  → interval cleared on AppLayout unmount (app logout/navigation away)
+```
 
-### Not Modified
+### Artifact Explorer + Cleanup Execution Flow
 
-| File | Reason |
-|------|--------|
-| `backend/src/db/schema.ts` | `users.is_admin` already exists |
-| `backend/src/middleware/require-auth.ts` | Auth logic unchanged |
-| `backend/src/middleware/require-admin.ts` | Admin guard unchanged |
-| `backend/src/services/pipeline-poller.ts` | SSE admin bypass already complete |
-| `backend/src/routes/admin/permissions.ts` | Permission management UI unchanged |
-| `docker-compose.yml` | Remains dev compose; prod compose generated by script |
-| `backend/Dockerfile` | No version injection needed in backend |
+```
+Admin selects project in ArtifactExplorer
+  → useArtifactExplorer(projectId) starts GraphQL pagination
+  → POST /api/admin/monitoring/graphql  (ProjectJobArtifacts query, page by page)
+    → Backend: gitLabClient.graphql(query, { fullPath, after: cursor })
+    → Returns: jobs[] with artifacts[], pageInfo
+  → hook accumulates pages, applies locked-artifact heuristic
+  → ArtifactTable renders (virtual scrolling)
+
+Admin selects artifacts, clicks "Start Cleanup"
+  → cleanupStore.confirmCleanup()
+  → CleanupConfirmModal renders
+  → Admin confirms
+  → cleanupStore.phase = 'executing'
+  → useCleanupExecutor starts batch loop:
+    → for each batch of 20 artifact IDs:
+      → POST /api/admin/monitoring/graphql  (BulkDestroyArtifacts mutation)
+        → Backend: gitLabClient.graphql(mutation, { projectId, ids: batch })
+        → Returns: { destroyedCount, destroyedIds, errors }
+      → cleanupStore.updateProgress(...)
+      → wait 500ms (configurable)
+      → on 429: exponential backoff
+  → all batches done → cleanupStore.phase = 'verifying'
+  → useVerificationPoller starts setInterval(60s):
+    → GET /api/admin/monitoring/storage/projects/:id
+      → Backend: gitLabClient.get('/projects/:id?statistics=true')
+    → cleanupStore.updateVerification(actual)
+    → convergence check → if met: stop polling, cleanupStore.phase = 'complete'
+  → CleanupHistory record written to IndexedDB
+```
+
+### HealthBar ↔ CleanupStore Integration
+
+```
+HealthBar (always rendered in AppLayout)
+  → subscribes to cleanupStore.phase
+  → phase === 'executing': CleanupQuickAction renders progress ring (processed/total)
+  → phase === 'verifying': StoragePressureGauge shows "reclaiming..." animation
+  → phase === 'complete': brief flash of reclaimed space → auto-reset after 5s
+  → phase === 'idle': normal display
+```
 
 ---
 
-## Recommended Build Order
+## Backend Route Map (New)
 
-### Step 1: Admin permission bypass (backend only)
+```
+/api/admin/monitoring/                            (requireAdmin via parent plugin)
+  GET  /storage/instance                          → GET /api/v4/application/statistics
+  GET  /storage/projects                          → GET /api/v4/projects?statistics=true&per_page=100&page=N
+  GET  /storage/projects/:id                      → GET /api/v4/projects/:id?statistics=true
+  GET  /sidekiq/metrics                           → GET /api/v4/sidekiq/compound_metrics
+  POST /graphql                                   → POST ${gitlabBaseUrl}/api/graphql
+```
 
-Priority: highest. Delivers immediate user value. Zero risk — two surgical edits, one file.
+The GraphQL proxy endpoint is a thin passthrough: it accepts `{ query, variables }` from the frontend, forwards to GitLab with `PRIVATE-TOKEN`, and returns the response. The backend does not parse or validate the GraphQL payload — it trusts the admin-gated frontend to send valid queries.
 
-**Implementation path:**
-1. Edit `backend/src/routes/actions.ts`: add `isAdmin` branch to GET `/` handler
-2. Edit `backend/src/routes/actions.ts`: add `isAdmin` branch to POST `/:id/trigger` handler
-3. Write unit tests for both cases (admin gets all actions, admin can trigger without explicit grant)
+**Why a proxy instead of direct GitLab calls from browser:** Token security. The `PRIVATE-TOKEN` must never reach the browser. Consistent with the existing architecture's constraint.
 
-**Verification:** Log in as admin, confirm dashboard shows all actions. Confirm trigger works
-without prior permission grant.
+---
 
-**Dependencies:** None.
+## Integration Points with Existing Architecture
 
-### Step 2: Version footer (frontend + build tooling)
+### Existing Components Not Modified
 
-Priority: medium. Self-contained, no backend work, no runtime cost.
+| Component | Reason |
+|-----------|--------|
+| `pipeline-poller.ts` (SSE) | Monitoring data is REST/GraphQL poll, not SSE push. No new SSE channels needed. |
+| `db/schema.ts` (SQLite) | Cleanup history goes to IndexedDB. No new SQLite tables. |
+| `AuthContext.tsx` | Admin status check (`user.is_admin`) already surfaced — used by new routes' `<AdminRoute>` guard. |
+| `require-admin.ts` middleware | Reused unchanged by new `monitoringRoutes` plugin (it's applied at the `adminRoutes` plugin level). |
+| `GitLabClient.get()` / `.post()` | Used as-is for REST proxy routes. Only `.graphql()` is new. |
+| `docker-compose.yml` | No new services. Backend container already has GitLab token. No new volumes. |
 
-**Implementation path:**
-1. Check if `frontend/src/vite-env.d.ts` exists; add `declare const __APP_VERSION__: string`
-2. Modify `frontend/vite.config.ts`: add `define` block
-3. Modify `frontend/src/components/layout/AppLayout.tsx`: add `<footer>` element
-4. Modify `frontend/Dockerfile`: add `ARG APP_VERSION` / `ENV VITE_APP_VERSION`
+### Existing Components Modified
 
-**Verification:** Run `npm run dev` in `frontend/`; check footer shows git describe output.
-Run `VITE_APP_VERSION=v1.1.0-test npm run build` to verify env var override.
+| Component | Change | Risk |
+|-----------|--------|------|
+| `AppLayout.tsx` | Insert `<HealthBar />` below `</main>`, above `<AppFooter />` | Low — additive HTML, same flex-col layout |
+| `AdminLayout.tsx` (navItems) | Add "Storage & Cleanup" entry with `HardDrive` icon, href `/admin/storage` | Low — additive array entry |
+| `App.tsx` (router) | Three new routes under `AdminRoute`/`AdminLayout` children | Low — additive route objects |
+| `routes/admin/index.ts` | Register `monitoringRoutes` sub-plugin at prefix `/monitoring` | Low — same pattern as existing sub-plugins |
+| `gitlab/client.ts` | Add `graphql<T>()` method | Low — additive method, no existing interface changes |
 
-**Dependencies:** None. Can be done in parallel with Step 1.
+---
 
-### Step 3: Deployment ZIP script
+## Scaling Considerations
 
-Priority: medium. No backend or frontend code. Requires Step 2 to be settled first
-(so the `frontend/Dockerfile` ARG is in place before the script packages it).
-
-**Implementation path:**
-1. Create `scripts/` directory
-2. Write `scripts/build-release.sh` with arg parsing, heredoc compose template, file assembly, zip
-3. Add `dist/` and `*.zip` to root `.gitignore`
-4. Test by running the script on a clean checkout and deploying the ZIP to a test VM
-
-**Verification:** Unzip on a machine with Docker Compose; `docker compose up -d`; app should start
-without LDAP container; verify no LDAP dependency errors.
-
-**Dependencies:** `frontend/Dockerfile` must have `ARG APP_VERSION` in place (from Step 2).
+| Concern | At current scale (single admin, ~50 projects) | At larger scale (1 admin, 1000+ projects) |
+|---------|----------------------------------------------|------------------------------------------|
+| Storage scan | One full scan in seconds, 5-min cache | Scan can take 10s+ (100+ API pages). Show incremental results as pages arrive. Consider group-scoped scan to reduce scope. |
+| Artifact list load | Fast for projects with <500 jobs | For 5000+ jobs, GraphQL pagination over 50 pages. Show progress bar. Cache in `useArtifactExplorer` state for the session. |
+| Cleanup batch throughput | 20 artifacts/batch × batches with 500ms delay = ~2-3 min for 1000 artifacts | Same — GitLab imposes the 20/batch limit. Parallelism not viable without rate limit risk. |
+| IndexedDB history size | Negligible for tens of records | After years of use, hundreds of records. Add a TTL eviction policy (keep last 90 days or last 500 records). |
 
 ---
 
 ## Anti-Patterns to Avoid
 
-### Anti-Pattern 1: Admin bypass in middleware rather than route handler
-**What:** Adding `if (is_admin) return` to `requireAuth` or adding a `skipPermissionIfAdmin`
-middleware hook applied globally.
-**Why bad:** Permission bypass is an application-level concern, not an authentication concern.
-Mixing them makes both harder to test and reason about.
-**Instead:** Branch inside `actions.ts` where the permission check lives. Keep middleware lean.
+### Anti-Pattern 1: Direct GitLab API Calls from Browser
 
-### Anti-Pattern 2: Runtime `/api/version` endpoint for version display
-**What:** Backend reads an env var at runtime and returns it via `GET /api/version`.
-**Why bad:** Adds a network round-trip for purely static data that is known at build time.
-**Instead:** Vite `define` injects the version as a bundle constant. Zero runtime cost.
+**What people do:** Fetch `${gitlabUrl}/api/graphql` directly from the frontend to avoid a backend proxy hop.
+**Why it's wrong:** Exposes the `PRIVATE-TOKEN` in the browser. Violates the project's core security constraint. The token has admin-level GitLab access.
+**Do this instead:** All GitLab calls go through `/api/admin/monitoring/*`. The backend holds the token.
 
-### Anti-Pattern 3: Committing a separate `docker-compose.prod.yml`
-**What:** A separate file committed to the repo alongside `docker-compose.yml`.
-**Why bad:** Two compose files diverge over time. Developers make changes to dev compose and
-forget to mirror them to the prod version.
-**Instead:** The bash script generates prod compose from a heredoc. The script is the single
-source of truth for the production deployment shape.
+### Anti-Pattern 2: Storing Cleanup History in SQLite
 
-### Anti-Pattern 4: Using `import.meta.env.VITE_APP_VERSION` instead of `define`
-**What:** Using the standard Vite env var pattern (`VITE_` prefix, `import.meta.env` access).
-**Why bad:** Works, but `import.meta.env` is Vite-specific bundler syntax that leaks into
-source files. `define` produces a compile-time constant with no runtime object access.
-**Instead:** `define: { __APP_VERSION__: JSON.stringify(...) }` with a TypeScript ambient
-declaration. Cleaner, more explicit, and consistent with build-tool-agnostic patterns.
+**What people do:** Add a `cleanup_operations` table to the existing SQLite schema for history persistence.
+**Why it's wrong:** Requires a schema migration, increases server storage, and adds a network round-trip for every history write. The spec explicitly chose IndexedDB for local-first persistence consistent with the PWA model.
+**Do this instead:** Write to IndexedDB in `cleanupHistoryDb.ts` immediately after each operation completes. The data is admin-session-local, not shared across users.
 
-### Anti-Pattern 5: Placing the `ARG APP_VERSION` in the wrong Dockerfile stage
-**What:** Declaring `ARG APP_VERSION` in the `runtime` (nginx) stage instead of the `build`
-(node) stage.
-**Why bad:** The `ARG` must be in scope when `npm run build` runs. In a multi-stage Dockerfile,
-`ARG` declarations do not carry across stage boundaries unless re-declared.
-**Instead:** Declare `ARG APP_VERSION` and `ENV VITE_APP_VERSION=$APP_VERSION` in the `build`
-stage, before the `RUN npm run build` line.
+### Anti-Pattern 3: SSE for Cleanup Progress Updates
+
+**What people do:** Implement a new SSE stream that the backend pushes cleanup progress through.
+**Why it's wrong:** Cleanup batches are dispatched by the frontend — the backend has no independent knowledge of progress. Progress state lives in `cleanupStore` (Zustand). An SSE stream would require the backend to track cleanup sessions, adding complexity for zero benefit.
+**Do this instead:** `useCleanupExecutor` drives the batches and calls `cleanupStore.updateProgress()` directly after each batch response. No SSE involved.
+
+### Anti-Pattern 4: Polling Storage Statistics Too Frequently
+
+**What people do:** Poll project statistics every 5-10 seconds during verification to look "responsive."
+**Why it's wrong:** GitLab updates storage statistics asynchronously every ~90 minutes. More frequent polling returns the same stale value and wastes API quota. The spec correctly specifies 60s interval.
+**Do this instead:** 60s verification interval with clear UI messaging: "Storage statistics update every ~90 minutes. Current value may not yet reflect recent deletions." Show last-polled timestamp.
+
+### Anti-Pattern 5: Re-using the Existing SSE /api/actions/stream for Health Events
+
+**What people do:** Push storage/Sidekiq updates via the existing SSE pipeline poller stream by adding new event types.
+**Why it's wrong:** The existing SSE stream is for pipeline status updates, permission-filtered per user. Health metrics are admin-only and have different polling cadences. Mixing concerns would require the backend to poll GitLab independently (it currently doesn't know when to do so) and would break the clean separation.
+**Do this instead:** Health metrics are pulled by the frontend on a timer. Simple, testable, no new backend infrastructure.
+
+### Anti-Pattern 6: Virtual Scrolling as an Afterthought
+
+**What people do:** Render all 5000 artifact rows in the DOM and add virtual scrolling later when performance degrades.
+**Why it's wrong:** React renders 5000+ `<tr>` elements synchronously, freezing the browser. Once shipped, refactoring the table to virtual scrolling requires restructuring the component.
+**Do this instead:** Build `ArtifactTable` with `@tanstack/react-virtual` from the start. The component signature remains the same; virtual scrolling is an implementation detail of the table.
 
 ---
 
-## Integration Points
+## New Dependencies Required
 
-### Admin bypass + SSE consistency
-After fixing the two HTTP routes, the full admin experience is consistent:
-- GET `/api/actions`: returns all active actions (no JOIN against permissions)
-- POST `/:id/trigger`: executes without permission row check
-- GET `/api/actions/stream` (SSE): already returns all status updates for admin clients
+| Dependency | Where | Purpose | Version Guidance |
+|------------|-------|---------|-----------------|
+| `zustand` | frontend | State for instanceHealthStore and cleanupStore | ^5.x (current stable) |
+| `idb` | frontend | IndexedDB wrapper for cleanup history | ^8.x |
+| `@tanstack/react-virtual` | frontend | Virtual scrolling in ArtifactTable | ^3.x |
+| Chart library (TBD) | frontend | Donut chart in StorageOverview, bar chart for top projects | See STACK.md |
 
-No further SSE changes needed.
-
-### Admin bypass + permissions management UI
-The admin-facing permissions UI (`AdminUsersPage`, `permissionRoutes`) manages
-`userActionPermissions` rows for non-admin users. Admin bypass is implicit and invisible in the
-UI — no row is written or needed for admins. The permissions panel for an admin user may show
-zero explicit grants, which is correct and expected.
-
-### Version string + release ZIP
-The `build-release.sh` script uses the `--tag` argument both as the ZIP filename suffix and as
-the `APP_VERSION` build arg passed to `docker build` commands in CI (the script itself documents
-the CI command to run). Both must agree to avoid version mismatch between the ZIP name and the
-version string displayed in the footer.
+No new backend dependencies are required. The `graphql()` method on `GitLabClient` uses the native `fetch` API already used by `.get()` and `.post()`.
 
 ---
 
 ## Sources
 
-All findings are HIGH confidence — based on direct codebase inspection of the installed v1.0
-codebase.
+All findings are HIGH confidence — based on direct inspection of the v1.1 codebase and the
+`gitlab-monitoring-spec.md` spec.
 
-- `backend/src/routes/actions.ts`: permission checks in GET `/` (line ~99, INNER JOIN) and
-  POST `/:id/trigger` (line ~192, DB lookup)
-- `backend/src/services/pipeline-poller.ts`: SSE admin bypass already in `broadcastStatusUpdate`
-  and `SseClient.isAdmin`
-- `backend/src/routes/actions.ts` (stream handler): lines 145–159, `isAdmin` already set
-- `frontend/src/components/layout/AppLayout.tsx`: flex-col layout, no existing footer
-- `frontend/vite.config.ts`: existing plugin list (react, tailwindcss, VitePWA); no `define` block
-- `frontend/Dockerfile`: two-stage build; no existing `ARG`/`ENV` for version
-- `docker-compose.yml`: ldap service present, `80:80` hardcoded, `build:` directives
-- Vite `define` API: https://vitejs.dev/config/shared-options.html#define (stable, official)
-- Docker multi-stage ARG scoping: https://docs.docker.com/reference/dockerfile/#arg (official)
+- `backend/src/server.ts` — plugin registration pattern, `adminRoutes` at `/api/admin`
+- `backend/src/routes/admin/index.ts` — sub-plugin pattern with `requireAdmin` hook
+- `backend/src/gitlab/client.ts` — existing `get()` / `post()` methods, fetch usage
+- `frontend/src/App.tsx` — router structure, AdminRoute/AdminLayout nesting
+- `frontend/src/components/layout/AppLayout.tsx` — flex-col layout, header/main/footer structure
+- `frontend/src/pages/admin/AdminLayout.tsx` — navItems array, sidebar pattern
+- `frontend/src/context/AuthContext.tsx` — `is_admin` surfaced in user object
+- `frontend/src/hooks/useActionStream.ts` — ref-based callback pattern for hooks with intervals
+- `gitlab-monitoring-spec.md` — section 3.4 (service architecture), section 7 (file structure)
+- idb library: https://github.com/jakearchibald/idb (lightweight IndexedDB wrapper)
+- @tanstack/react-virtual: https://tanstack.com/virtual/latest (virtual scrolling)
+- Zustand: https://zustand.docs.pmnd.rs (state management)
+
+---
+*Architecture research for: GitLab Instance Monitoring & Artifact Cleanup (v1.4)*
+*Researched: 2026-03-13*

@@ -1,7 +1,377 @@
 # Technology Stack
 
 **Project:** GitLab Helper
-**Researched:** 2026-03-01 (v1.0) / 2026-03-02 (v1.1 addendum)
+**Researched:** 2026-03-01 (v1.0) / 2026-03-02 (v1.1 addendum) / 2026-03-13 (v1.4 addendum)
+
+---
+
+## v1.4 Addendum — GitLab Instance Monitoring & Artifact Cleanup
+
+This addendum covers only **new capabilities** for the v1.4 milestone. The full prior stack (Fastify v5, React 19, SQLite/WAL, Drizzle ORM, Tailwind CSS v4, shadcn/ui, Docker Compose, nginx, SSE, LDAP/AD auth, session-based auth, cursor pagination, Vite, vite-plugin-pwa) is validated and unchanged.
+
+### New Capabilities and Stack Changes
+
+| Capability | Stack Change | New Dependencies |
+|---|---|---|
+| Storage charts (donut + bar) | Add recharts via shadcn/ui chart component | `recharts` |
+| Artifact virtual scrolling | Add headless virtual list | `@tanstack/react-virtual` |
+| Client-side state (Zustand stores) | Add Zustand for cross-component cleanup state | `zustand` |
+| Cleanup history (local-first) | Add IndexedDB wrapper | `idb` |
+| GitLab GraphQL mutations | Add minimal GraphQL HTTP client | `graphql-request` |
+| CSV export | No new package — use built-in `Blob` + `URL.createObjectURL` | None |
+| Rate limiting / backoff | No new package — implement custom async utility with `p-limit` (already transitive) | None |
+| Backend GitLab REST proxy | No new package — use Fastify's built-in `fetch` (undici) | None |
+
+**Summary: 5 new frontend npm packages for v1.4.**
+
+---
+
+## Capability 1: Storage Charts
+
+### Requirement
+
+Two chart types are needed:
+- **Donut chart** on the Overview dashboard: storage breakdown by type (job_artifacts, repository, LFS, packages, etc.)
+- **Horizontal bar chart** on the Overview dashboard: top 10 projects by artifact size, clickable bars
+
+### Recommended: shadcn/ui Chart component + recharts
+
+shadcn/ui has a first-class `Chart` component set (ChartContainer, ChartTooltip, ChartConfig) that wraps Recharts with Tailwind-aware theming. Since this project already uses shadcn/ui, this is the natural fit — the styling tokens, color palette, and component conventions are already consistent.
+
+Recharts supports both PieChart (donut via `innerRadius` prop) and BarChart with horizontal layout natively.
+
+**Current versions (verified 2026-03-13):**
+- `recharts`: 3.8.0 — supports React 19 (confirmed by maintainers; v3 rewrote state management for compatibility)
+- shadcn/ui chart PR #8486 updated chart.tsx to recharts v3
+
+**Why not alternatives:**
+
+| Alternative | Why Not |
+|---|---|
+| visx (Airbnb) | D3 primitives, high implementation effort; better for bespoke interactive charts, not admin dashboards |
+| chart.js via react-chartjs-2 | Canvas-based (not SVG), harder to make accessible and Tailwind-themed; not integrated into shadcn/ui |
+| nivo | Beautiful but heavy (~100kB); requires separate theming from shadcn/ui tokens |
+
+**Install (frontend):**
+```bash
+npm install recharts
+```
+
+shadcn/ui chart component is copy-pasted via the shadcn CLI (not a package import), so no additional install is needed for the wrapper layer:
+```bash
+npx shadcn@latest add chart
+```
+
+**Confidence: HIGH** — recharts v3 + shadcn/ui chart component is the officially documented integration path.
+
+---
+
+## Capability 2: Artifact Virtual Scrolling
+
+### Requirement
+
+The Artifact Explorer needs a virtual-scrolled table for projects with thousands of jobs. Items have variable row height (some rows show error state or lock indicators). Rows must support checkbox selection.
+
+### Recommended: @tanstack/react-virtual
+
+**Current version: 3.13.22** (published 2026-03-12, very actively maintained)
+
+`@tanstack/react-virtual` is headless — it provides virtualizer logic and exposes `getVirtualItems()` with absolute positioning. The table markup, checkboxes, and styling stay in full control of the component, which integrates cleanly with Tailwind CSS v4 and shadcn/ui Table patterns.
+
+**Why not react-virtuoso:**
+
+| Criterion | @tanstack/react-virtual | react-virtuoso |
+|---|---|---|
+| Control over markup | Full (headless) | Partial (provides its own DOM structure) |
+| Integration with shadcn/ui Table | Clean — slots into existing table | Needs wrapping workarounds |
+| React 19 compatibility | Works; note: set `useFlushSync: false` to suppress console warnings | Not verified for React 19 |
+| Bundle size | ~5kB | ~25kB |
+| Variable row heights | Supported via `measureElement` | Built-in but less controllable |
+
+**React 19 note:** When using `useVirtualizer` in React 19, pass `useFlushSync: false` option to avoid a harmless console warning about `flushSync` being called inside a lifecycle. The virtualizer works correctly either way.
+
+**Install (frontend):**
+```bash
+npm install @tanstack/react-virtual
+```
+
+**Confidence: HIGH** — official TanStack docs confirm React 19 compatibility; version verified via npm.
+
+---
+
+## Capability 3: Zustand for Cross-Component State
+
+### Requirement
+
+Two Zustand stores are needed:
+- `instanceHealthStore` — holds storage breakdown, Sidekiq health, scan timestamp, `isScanning` flag. Consumed by the persistent HealthBar strip and the Overview dashboard simultaneously.
+- `cleanupStore` — holds the full cleanup lifecycle state machine (`phase`, `selected`, `progress`, `verification`). Must persist active operation across navigation (user leaves Artifact Explorer during cleanup — operation continues, HealthBar shows progress).
+
+### Why Zustand (not React Context)
+
+React Context works for passing data down a tree but is not designed for:
+- State that outlives component mount/unmount (navigation away from Artifact Explorer during active cleanup)
+- Subscriptions from spatially distant components (HealthBar lives at layout level; CleanupStore updated from a nested admin route)
+- Fine-grained re-render control (only components subscribed to specific slices re-render)
+
+The spec explicitly calls out Zustand for both stores. The stores also match the documented Zustand pattern exactly: actions + slices.
+
+**Current version: 5.0.11** — released 2026-02-01. Built on `useSyncExternalStore` (React 18+), compatible with React 19's concurrent rendering.
+
+**Why not alternatives:**
+
+| Alternative | Why Not |
+|---|---|
+| Jotai | Atom-based, better for unrelated independent pieces of state; less natural for a state machine with many related fields |
+| Redux Toolkit | Overkill — too much boilerplate for two stores in a single-admin tool |
+| React Context | Re-renders entire tree on any change; cannot survive navigation without hoisting to root, which pollutes layout |
+| Valtio | Proxy-based; good alternative, but Zustand has better TypeScript patterns for the state-machine shape needed |
+
+**Persist middleware:** Zustand's built-in `persist` middleware (from `zustand/middleware`) handles `cleanupStore` persistence to `sessionStorage` for tab-survival of active operations. No extra package.
+
+**Install (frontend):**
+```bash
+npm install zustand
+```
+
+**Confidence: HIGH** — version and React 19 compatibility verified via npm and official GitHub releases.
+
+---
+
+## Capability 4: IndexedDB for Cleanup History
+
+### Requirement
+
+Cleanup history is an append-only log of completed operations with structured data (timestamps, project, artifact counts, size before/after, verification status). It must:
+- Survive page reloads and browser restarts (localStorage is ~5MB; history could grow large)
+- Support retrieval in reverse-chronological order
+- Be clearable or exportable
+
+### Recommended: idb
+
+`idb` (by Jake Archibald) is the standard minimal IndexedDB promise wrapper. 1.19kB brotli'd. No React coupling — pure IndexedDB with promises. No opinions on schema or queries. Exactly what's needed for a simple append-only log with one object store.
+
+**Current version: 8.0.3**
+
+**Why not alternatives:**
+
+| Alternative | Why Not |
+|---|---|
+| Raw IndexedDB API | Verbose callback-based API; error handling is error-prone; `idb` is the standard thin wrapper |
+| Dexie.js | Full ORM with reactive queries, migrations, hooks — heavily over-engineered for an append-only history log |
+| localForage | Multiple storage backends abstracted (localStorage → IndexedDB); useful for offline-first apps, unnecessary complexity here |
+| idb-keyval | Even simpler key-value only; doesn't support indexes or structured queries needed for sorting/filtering history |
+
+**Install (frontend):**
+```bash
+npm install idb
+```
+
+**Confidence: HIGH** — `idb` is the authoritative minimal IndexedDB wrapper, maintained by the original spec contributor.
+
+---
+
+## Capability 5: GitLab GraphQL Client
+
+### Requirement
+
+The backend needs to:
+1. Forward GraphQL queries from the frontend to GitLab's `/api/graphql` endpoint (proxying, injecting the admin token server-side)
+2. Execute `bulkDestroyJobArtifacts` mutations in batches from the backend
+
+The GraphQL interaction pattern is simple: POST to a fixed URL with a query string, variables, and an auth header. No schema introspection, no normalized caching, no subscriptions.
+
+### Recommended: graphql-request (backend only)
+
+`graphql-request` is the minimal GraphQL HTTP client: sends a POST with `{ query, variables }` and returns parsed JSON. No client-side cache, no reactive state, no React coupling. Perfect for a Fastify service layer making outbound calls to GitLab.
+
+**Current version: 7.4.0** (last published 3 months ago, stable)
+
+**Why not alternatives:**
+
+| Alternative | Why Not |
+|---|---|
+| Apollo Client | Full client-side cache, reactive queries, subscriptions — massively over-engineered for server-side proxy calls in Fastify |
+| urql | Better suited for browser-side reactive queries; React coupling makes it odd in a Fastify service |
+| Raw `fetch` | Valid alternative (GitLab GraphQL is just a POST). `graphql-request` adds typed query helpers and error handling. For batched mutations where error handling matters, the typed wrapper reduces boilerplate |
+| Mercurius | Server-side GraphQL framework for Fastify — wrong direction; we're a GraphQL consumer, not a server |
+
+**Why graphql-request lives in the backend, not the frontend:**
+
+The GitLab API token must never be exposed to the browser. All GraphQL calls to GitLab are proxied through Fastify routes. The frontend only calls `/api/*` on the local backend. The frontend has no direct dependency on any GraphQL client.
+
+**Install (backend):**
+```bash
+npm install graphql-request
+```
+
+**Confidence: MEDIUM** — version confirmed via npm search results. `graphql-request` is the well-established choice for server-side minimal GraphQL; the alternative of raw `fetch` is viable but adds boilerplate for error handling across 20-artifact batch mutations.
+
+---
+
+## Capability 6: CSV Export
+
+### Requirement
+
+Export the selected artifact list before deletion as a CSV file (job ID, artifact name, size, created date, pipeline ref).
+
+### Recommended: No new package
+
+Browser-native `Blob` API with `URL.createObjectURL()` is sufficient for client-side CSV generation. The dataset is bounded (thousands of rows at most) — no streaming library is needed.
+
+```typescript
+function exportCsv(rows: ArtifactRow[], filename: string): void {
+  const header = 'job_id,artifact_name,size_bytes,created_at,ref\n';
+  const body = rows.map(r =>
+    `${r.jobId},${r.name},${r.sizeBytes},${r.createdAt},${r.ref}`
+  ).join('\n');
+  const blob = new Blob([header + body], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+```
+
+**Confidence: HIGH** — browser built-in, no version concerns.
+
+---
+
+## Capability 7: Rate Limiting and Batch Backoff
+
+### Requirement
+
+The `CleanupExecutor` dispatches `bulkDestroyJobArtifacts` mutations in batches of 20. It needs:
+- Inter-batch delay (configurable, default 500ms)
+- Exponential backoff on 429 responses (respect `Retry-After` header if present)
+- Concurrency limit of 1 (batches are sequential, not parallel)
+
+### Recommended: Implement as a small custom utility — no new package
+
+The cleanup executor is a simple sequential loop with `await sleep(delay)` between iterations. Backoff on 429 is a straightforward conditional that doubles the delay. This is ~30 lines of TypeScript and does not justify adding `p-retry` or `p-ratelimit`.
+
+```typescript
+async function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function withBackoff<T>(
+  fn: () => Promise<T>,
+  options: { maxRetries: number; baseDelayMs: number }
+): Promise<T> {
+  let delay = options.baseDelayMs;
+  for (let attempt = 0; attempt <= options.maxRetries; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (attempt === options.maxRetries) throw err;
+      if (isRateLimitError(err)) {
+        const retryAfter = extractRetryAfter(err) ?? delay;
+        await sleep(retryAfter);
+        delay = Math.min(delay * 2, 30_000); // cap at 30s
+      } else {
+        throw err; // non-rate-limit errors propagate immediately
+      }
+    }
+  }
+  throw new Error('unreachable');
+}
+```
+
+**Why not p-retry or p-ratelimit:**
+- `p-retry` is general-purpose retry for any error; the cleanup executor only retries on 429, not on other errors (those are logged and skipped)
+- `p-ratelimit` is for sustained API rate limiting with tokens-per-interval; the use case here is simpler: sequential batches with delay
+- Both packages are 15-30 lines of utility code; adding them as dependencies creates audit surface and version pinning overhead for no net benefit at this scale
+
+**Confidence: HIGH** — standard pattern, no library needed.
+
+---
+
+## Capability 8: Backend GitLab REST Polling
+
+### Requirement
+
+Backend routes for:
+- `GET /api/v4/application/statistics` — instance stats
+- `GET /api/v4/projects?statistics=true&per_page=100` — paginated project scan
+- `GET /api/v4/sidekiq/compound_metrics` — Sidekiq health
+- `GET /api/v4/projects/:id/jobs?per_page=100` — artifact job listing
+
+These are outbound HTTP calls from Fastify to the GitLab instance.
+
+### Recommended: Node.js built-in `fetch` (undici)
+
+Fastify v5 runs on Node.js 18+ where `fetch` is built-in (via undici). No new HTTP client package is needed. The existing codebase already makes outbound calls to GitLab's REST API using the same pattern.
+
+For paginated scanning (projects with 1000+ repos), the backend paginates using GitLab's `X-Next-Page` header or keyset pagination, accumulating results and streaming progress to the frontend via SSE.
+
+**Confidence: HIGH** — no new package; existing pattern in codebase.
+
+---
+
+## What NOT to Add for v1.4
+
+| Do Not Add | Why | Use Instead |
+|---|---|---|
+| Apollo Client | Full reactive cache + React coupling; massively over-engineered for proxied backend calls | `graphql-request` in backend service layer |
+| Dexie.js | ORM-level abstraction for IndexedDB; overkill for an append-only audit log | `idb` (1.19kB) |
+| react-window or react-virtualized | Older virtual scroll libraries; react-window is unmaintained | `@tanstack/react-virtual` |
+| react-virtuoso | More features but heavier and ties to its own DOM structure | `@tanstack/react-virtual` (headless) |
+| D3 directly | Low-level primitive; requires wrapping for React compatibility | recharts (D3-backed, React-native API) |
+| chart.js / react-chartjs-2 | Canvas-based; not compatible with Tailwind SVG theming; not integrated with shadcn/ui | recharts via shadcn/ui chart |
+| nivo | Heavy (~100kB), separate theming system from Tailwind | recharts via shadcn/ui chart |
+| p-retry / p-ratelimit | 30 lines of custom utility code covers the use case exactly | Inline `withBackoff` utility |
+| TanStack Query (React Query) | Server state management with caching; introduces a new mental model for what are periodic polling calls with Zustand | Zustand stores + `useEffect` polling hooks |
+| Any GraphQL code generation (graphql-codegen) | Requires maintaining schema files and CI step; overkill for 3 queries and 1 mutation | Typed interfaces hand-written in TypeScript |
+
+---
+
+## Version Compatibility
+
+| Package | Version | React Peer | Notes |
+|---|---|---|---|
+| `recharts` | 3.8.0 | 18, 19 | v3 rewrote for React 19 compatibility; match `react-is` version if issues arise |
+| `@tanstack/react-virtual` | 3.13.22 | 18, 19 | Pass `useFlushSync: false` to suppress console warning in React 19 |
+| `zustand` | 5.0.11 | 18, 19 | Uses `useSyncExternalStore`; compatible with concurrent rendering |
+| `idb` | 8.0.3 | N/A (browser API) | No React dependency; pure IndexedDB promises |
+| `graphql-request` | 7.4.0 | N/A (backend) | Node.js / browser fetch; TypeScript types included |
+
+---
+
+## Installation Summary
+
+**Frontend (add to `frontend/package.json`):**
+```bash
+npm install recharts @tanstack/react-virtual zustand idb
+```
+
+**shadcn/ui chart component (copy-paste, not a package import):**
+```bash
+npx shadcn@latest add chart
+```
+
+**Backend (add to `backend/package.json`):**
+```bash
+npm install graphql-request
+```
+
+---
+
+## Sources
+
+- recharts npm: https://www.npmjs.com/package/recharts — version 3.8.0, React 19 compatibility (MEDIUM confidence via search; HIGH confidence via GitHub issue #4558 discussion)
+- recharts/recharts React 19 support: https://github.com/recharts/recharts/issues/4558 (MEDIUM confidence — community confirmation)
+- shadcn/ui chart component docs: https://ui.shadcn.com/docs/components/chart (HIGH confidence — official docs)
+- shadcn/ui recharts v3 PR: https://github.com/shadcn-ui/ui/pull/8486 (HIGH confidence — official PR)
+- @tanstack/react-virtual npm: https://www.npmjs.com/package/@tanstack/react-virtual — version 3.13.22 (HIGH confidence)
+- TanStack Virtual React 19 issue: https://github.com/TanStack/virtual/issues/743 (MEDIUM confidence — community report)
+- zustand GitHub releases: https://github.com/pmndrs/zustand/releases — version 5.0.11 (HIGH confidence — official releases)
+- idb npm: https://www.npmjs.com/package/idb — version 8.0.3 (HIGH confidence)
+- idb GitHub: https://github.com/jakearchibald/idb (HIGH confidence — official repo)
+- graphql-request npm: https://www.npmjs.com/package/graphql-request — version 7.4.0 (HIGH confidence)
+- GitLab bulkDestroyJobArtifacts mutation: https://docs.gitlab.com/api/graphql/reference/ (MEDIUM confidence — docs; limit of 20 confirmed via community usage)
 
 ---
 
@@ -21,7 +391,7 @@ This addendum covers only the **three new capabilities** in the active milestone
 
 ---
 
-## Capability 1: Admin Permission Bypass
+## Capability 1 (v1.1): Admin Permission Bypass
 
 ### What the Code Currently Does
 
@@ -102,7 +472,7 @@ This is a pure logic change using existing session data and existing Drizzle ORM
 
 ---
 
-## Capability 2: Distributable Deployment ZIP
+## Capability 2 (v1.1): Distributable Deployment ZIP
 
 ### What "Distributable" Means
 
@@ -188,7 +558,7 @@ Standard bash + zip pattern. No research uncertainty.
 
 ---
 
-## Capability 3: Build-Time Version Injection
+## Capability 3 (v1.1): Build-Time Version Injection
 
 ### Requirement
 
@@ -325,7 +695,7 @@ The following is unchanged from v1.0 and does not need re-validation:
 
 ---
 
-## Sources
+## Sources (v1.1)
 
 - Vite `define` config option: https://vite.dev/guide/env-and-mode (HIGH confidence — official Vite docs)
 - `git describe` flag reference: https://git-scm.com/docs/git-describe (HIGH confidence — official git docs)
@@ -335,5 +705,5 @@ The following is unchanged from v1.0 and does not need re-validation:
 
 ---
 
-*Stack research for: GitLab Helper v1.1 milestone (admin bypass, deployment ZIP, version footer)*
-*Researched: 2026-03-02*
+*Stack research for: GitLab Helper v1.4 milestone (instance monitoring, artifact cleanup, GraphQL, virtual scroll, charts, IndexedDB history)*
+*Researched: 2026-03-13*
