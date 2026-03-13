@@ -68,7 +68,10 @@ Plans:
   3. Sidekiq data polls every 30 seconds; the status dot changes color in real time when Sidekiq health changes
   4. Expanding the Health Bar reveals storage breakdown by type, top 3 projects by artifact size, Sidekiq queue detail, and any active cleanup operation
   5. Navigating between pages does not spawn duplicate polling timers; DevTools shows a single interval for storage and a single interval for Sidekiq at all times
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 11-01-PLAN.md — Zustand store + pure helper functions with TDD tests
+- [ ] 11-02-PLAN.md — Health Bar UI components + AppLayout wiring
 
 ### Phase 12: Storage Overview Dashboard
 **Goal**: Admins can navigate to the Storage & Cleanup section and see a complete storage health overview with charts and Sidekiq status that reads from cached scan data without triggering a new API scan
@@ -132,7 +135,7 @@ Plans:
 | 8. Production Deployment ZIP | v1.1 | 1/1 | Complete | 2026-03-02 |
 | 9. v1.1 Polish | v1.1 | 1/1 | Complete | 2026-03-02 |
 | 10. Backend Proxy & API Foundation | 3/3 | Complete    | 2026-03-13 | - |
-| 11. State Stores & Health Bar | v1.4 | 0/TBD | Not started | - |
+| 11. State Stores & Health Bar | v1.4 | 0/2 | Planning complete | - |
 | 12. Storage Overview Dashboard | v1.4 | 0/TBD | Not started | - |
 | 13. Artifact Explorer | v1.4 | 0/TBD | Not started | - |
 | 14. Cleanup Execution & Verification | v1.4 | 0/TBD | Not started | - |
