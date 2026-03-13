@@ -34,7 +34,7 @@
 **Milestone Goal:** Add ambient GitLab instance health monitoring and managed artifact cleanup workflows, enabling admins to monitor storage pressure and Sidekiq load, explore artifacts per project, and execute bulk cleanups with full lifecycle tracking.
 
 - [x] **Phase 10: Backend Proxy & API Foundation** — Fastify monitoring routes, GraphQL client, and SSE/concurrency contracts (completed 2026-03-13)
-- [x] **Phase 11: State Stores & Health Bar** — Zustand stores with centralised polling lifecycle and persistent ambient Health Bar (UAT gap closure in progress) (completed 2026-03-13)
+- [x] **Phase 11: State Stores & Health Bar** — Zustand stores with centralised polling lifecycle and persistent ambient Health Bar (completed 2026-03-13)
 - [ ] **Phase 12: Storage Overview Dashboard** — Storage breakdown charts, top-projects ranking, and Sidekiq status panel
 - [ ] **Phase 13: Artifact Explorer** — Per-project virtual-scrolled artifact table with filtering, selection, preview, and CSV export
 - [ ] **Phase 14: Cleanup Execution & Verification** — Batched GraphQL deletion with SSE progress, abort, and post-deletion verification
@@ -72,8 +72,8 @@ Plans:
 Plans:
 - [x] 11-01-PLAN.md — Zustand store + pure helper functions with TDD tests
 - [x] 11-02-PLAN.md — Health Bar UI components + AppLayout wiring
-- [ ] 11-03-PLAN.md — Gap closure: fix Sidekiq interface shape + storage gauge absolute display
-- [ ] 11-04-PLAN.md — Gap closure: fix refresh cooldown, relative time, expand toggle, footer overlap
+- [x] 11-03-PLAN.md — Gap closure: fix Sidekiq interface shape + storage gauge absolute display
+- [x] 11-04-PLAN.md — Gap closure: fix refresh cooldown, relative time, expand toggle, footer overlap
 
 ### Phase 12: Storage Overview Dashboard
 **Goal**: Admins can navigate to the Storage & Cleanup section and see a complete storage health overview with charts and Sidekiq status that reads from cached scan data without triggering a new API scan
