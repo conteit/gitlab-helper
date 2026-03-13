@@ -10,6 +10,7 @@ import { healthRoutes } from './routes/health.js';
 import { authRoutes } from './routes/auth.js';
 import { adminRoutes } from './routes/admin/index.js';
 import { actionRoutes } from './routes/actions.js';
+import { monitoringSummaryRoutes } from './routes/monitoring-summary.js';
 import { GitLabClient } from './gitlab/client.js';
 import { startPipelinePoller } from './services/pipeline-poller.js';
 import { StorageScanner } from './services/storage-scanner.js';
@@ -120,6 +121,15 @@ export async function buildServer(
     sidekiqMonitor,
     cleanupExecutor,
   });
+
+  // Register user-facing monitoring summary (any authenticated user)
+  // Provides lightweight storage aggregate for Health Bar — non-admin safe
+  if (storageScanner) {
+    await fastify.register(monitoringSummaryRoutes, {
+      prefix: '/api/monitoring',
+      storageScanner,
+    });
+  }
 
   // Register user-facing action routes (prefix /api/actions) — guarded by requireAuth inside plugin
   await fastify.register(actionRoutes, {
