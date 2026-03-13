@@ -2,12 +2,18 @@ import type { FastifyInstance } from 'fastify';
 import { GitLabApiError } from '../../gitlab/client.js';
 import type { StorageScanner } from '../../services/storage-scanner.js';
 import type { SidekiqMonitor } from '../../services/sidekiq-monitor.js';
-import type { CleanupExecutor } from '../../services/cleanup-executor.js';
+import type { CleanupExecutor, CleanupSseClient } from '../../services/cleanup-executor.js';
 
 interface MonitoringRouteOpts {
   storageScanner: StorageScanner;
   sidekiqMonitor: SidekiqMonitor;
-  cleanupExecutor: CleanupExecutor; // Used by Plan 03 routes; accepted now for wiring
+  cleanupExecutor: CleanupExecutor;
+}
+
+interface CleanupStartBody {
+  projectId: number;
+  projectName: string;
+  artifactIds: number[];
 }
 
 export async function monitoringRoutes(
@@ -62,5 +68,131 @@ export async function monitoringRoutes(
       }
       return reply.status(502).send({ success: false, error: 'Failed to reach GitLab' });
     }
+  });
+
+  // POST /monitoring/cleanup/start — Initiates a cleanup operation (fire-and-forget)
+  fastify.post<{ Body: CleanupStartBody }>('/cleanup/start', async (request, reply) => {
+    const { projectId, projectName, artifactIds } = request.body ?? {};
+
+    // Input validation
+    if (
+      !Number.isInteger(projectId) ||
+      projectId <= 0
+    ) {
+      return reply.status(400).send({ success: false, error: 'projectId must be a positive integer' });
+    }
+    if (typeof projectName !== 'string' || projectName.trim() === '') {
+      return reply.status(400).send({ success: false, error: 'projectName must be a non-empty string' });
+    }
+    if (
+      !Array.isArray(artifactIds) ||
+      artifactIds.length === 0 ||
+      !artifactIds.every((id) => Number.isInteger(id) && id > 0)
+    ) {
+      return reply
+        .status(400)
+        .send({ success: false, error: 'artifactIds must be a non-empty array of positive integers' });
+    }
+
+    // Concurrency check
+    if (opts.cleanupExecutor.isActive()) {
+      const active = opts.cleanupExecutor.getActiveCleanupContext()!;
+      const elapsedSeconds = Math.floor((Date.now() - active.startedAt.getTime()) / 1000);
+      return reply.status(409).send({
+        success: false,
+        error: 'A cleanup operation is already running',
+        activeCleanup: {
+          projectId: active.projectId,
+          projectName: active.projectName,
+          startedBy: active.startedBy,
+          startedAt: active.startedAt.toISOString(),
+          elapsedSeconds,
+        },
+      });
+    }
+
+    // Fire and forget — progress streamed via SSE
+    opts.cleanupExecutor.start({
+      projectId,
+      projectName: projectName.trim(),
+      artifactIds,
+      startedBy: request.session.user_id,
+    }).catch((err: unknown) => {
+      fastify.log.error({ err }, '[cleanup] Unhandled error in CleanupExecutor.start()');
+    });
+
+    return reply.status(202).send({ success: true, message: 'Cleanup started' });
+  });
+
+  // POST /monitoring/cleanup/abort — Aborts the running cleanup
+  fastify.post('/cleanup/abort', async (_request, reply) => {
+    const aborted = opts.cleanupExecutor.abort();
+    if (aborted) {
+      return reply.status(200).send({ success: true, message: 'Cleanup abort requested' });
+    }
+    return reply.status(404).send({ success: false, error: 'No active cleanup to abort' });
+  });
+
+  // GET /monitoring/cleanup/stream — SSE endpoint for cleanup progress events
+  fastify.get('/cleanup/stream', async (_request, reply) => {
+    const raw = reply.raw;
+
+    // Take over the response — Fastify won't touch it after this
+    reply.hijack();
+
+    // Send SSE headers immediately
+    raw.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+    raw.write(':ok\n\n');
+
+    let cleaned = false;
+    const doCleanup = (): void => {
+      if (cleaned) return;
+      cleaned = true;
+      clearInterval(heartbeat);
+      opts.cleanupExecutor.unsubscribe(client);
+    };
+
+    const client: CleanupSseClient = {
+      sendEvent(eventName: string, data: unknown): boolean {
+        if (raw.destroyed || !raw.writable) return false;
+        try {
+          const json = JSON.stringify(data);
+          return raw.write(`event: ${eventName}\ndata: ${json}\n\n`);
+        } catch {
+          return false;
+        }
+      },
+      close(): void {
+        doCleanup();
+        if (!raw.destroyed) raw.end();
+      },
+    };
+
+    opts.cleanupExecutor.subscribe(client);
+
+    // Heartbeat every 30s to keep the connection alive through proxies
+    // eslint-disable-next-line prefer-const
+    let heartbeat: NodeJS.Timeout;
+    heartbeat = setInterval(() => {
+      if (raw.destroyed || !raw.writable) {
+        doCleanup();
+        return;
+      }
+      try {
+        raw.write(':  \n\n');
+      } catch {
+        doCleanup();
+      }
+    }, 30_000);
+
+    // Clean up on disconnect
+    raw.on('close', () => {
+      doCleanup();
+    });
   });
 }
