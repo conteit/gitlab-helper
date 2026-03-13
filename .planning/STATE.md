@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.4
 milestone_name: GitLab Instance Monitoring & Artifact Cleanup
 status: planning
-stopped_at: Phase 10 context gathered
-last_updated: "2026-03-13T19:52:30.582Z"
+stopped_at: Completed 10-01-PLAN.md (GID helpers + GraphQL client)
+last_updated: "2026-03-13T20:14:42.612Z"
 last_activity: 2026-03-13 — v1.4 roadmap created; 32 requirements mapped across phases 10-15
 progress:
   total_phases: 6
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 3
+  completed_plans: 1
   percent: 0
 ---
 
@@ -43,6 +43,8 @@ Recent decisions affecting v1.4:
 - [v1.4 planning]: Two Zustand stores (instanceHealthStore, cleanupStore) own all polling timers with explicit start/stop lifecycle — direct lesson from v1.2.1/v1.3.1 CPU exhaustion incidents
 - [v1.4 planning]: Cleanup history stored in IndexedDB (local-first, PWA-consistent) — avoids SQLite schema changes and server storage growth
 - [v1.4 planning]: Storage scan suspended during cleanup execution — both share the same admin token rate-limit budget (2000 req/10 min)
+- [Phase 10-backend-proxy-api-foundation]: graphql() POSTs to /api/graphql (not /api/v4/graphql) — GitLab GraphQL endpoint is at the API root
+- [Phase 10-backend-proxy-api-foundation]: GitLabGraphQLError stores full errors array as public readonly for programmatic caller access
 
 ### Pending Todos
 
@@ -61,6 +63,6 @@ None
 
 ## Session Continuity
 
-Last session: 2026-03-13T19:52:30.579Z
-Stopped at: Phase 10 context gathered
-Resume file: .planning/phases/10-backend-proxy-api-foundation/10-CONTEXT.md
+Last session: 2026-03-13T20:14:42.610Z
+Stopped at: Completed 10-01-PLAN.md (GID helpers + GraphQL client)
+Resume file: None
