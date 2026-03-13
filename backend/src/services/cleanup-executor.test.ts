@@ -209,17 +209,15 @@ describe('CleanupExecutor — abort', () => {
 
   test('abort() stops batch loop before processing remaining batches', async () => {
     const graphqlMock = client.graphql as ReturnType<typeof vi.fn>;
-    graphqlMock.mockResolvedValue({
-      bulkDestroyJobArtifacts: { destroyedCount: 1, destroyedIds: [], errors: [] },
-    });
 
-    // Start with multiple batches and abort after the first completes
     let batchCount = 0;
+    let firstBatchResolve!: () => void;
+
+    // First batch blocks until we manually resolve it (giving us control to call abort first)
     graphqlMock.mockImplementation(async () => {
       batchCount++;
       if (batchCount === 1) {
-        // After first batch completes, set abort on next tick
-        await new Promise((r) => setTimeout(r, 0));
+        await new Promise<void>((resolve) => { firstBatchResolve = resolve; });
       }
       return {
         bulkDestroyJobArtifacts: { destroyedCount: 1, destroyedIds: [], errors: [] },
@@ -235,14 +233,17 @@ describe('CleanupExecutor — abort', () => {
       interBatchDelayMs: 0,
     });
 
-    // Abort after first batch starts
-    await new Promise((r) => setTimeout(r, 5));
+    // Wait for first batch to start (firstBatchResolve will be set)
+    await new Promise((r) => setTimeout(r, 0));
+    // Abort while first batch is in-flight
     executor.abort();
+    // Let first batch complete
+    firstBatchResolve!();
 
     await startPromise;
 
-    // Should not have processed all 3 batches
-    expect(batchCount).toBeLessThan(3);
+    // Abort check fires before second batch — only 1 batch processed
+    expect(batchCount).toBe(1);
   });
 });
 
