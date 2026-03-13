@@ -29,7 +29,7 @@
 
 </details>
 
-### 🚧 v1.4 GitLab Instance Monitoring & Artifact Cleanup (In Progress)
+### v1.4 GitLab Instance Monitoring & Artifact Cleanup (In Progress)
 
 **Milestone Goal:** Add ambient GitLab instance health monitoring and managed artifact cleanup workflows, enabling admins to monitor storage pressure and Sidekiq load, explore artifacts per project, and execute bulk cleanups with full lifecycle tracking.
 
@@ -52,7 +52,11 @@
   3. `intToGid()` converts an integer artifact ID to `gid://gitlab/Ci::JobArtifact/<n>` format and is covered by unit tests
   4. Initiating a second cleanup while one is already active returns a 409 with a clear error message
   5. SSE cleanup progress stream reuses existing SSE infrastructure and delivers batch progress events to the browser
-**Plans**: TBD
+**Plans:** 3 plans
+Plans:
+- [ ] 10-01-PLAN.md — GraphQL client extension + GID helpers (TDD)
+- [ ] 10-02-PLAN.md — Service classes + monitoring routes + server wiring
+- [ ] 10-03-PLAN.md — CleanupExecutor with SSE broadcast + cleanup routes
 
 ### Phase 11: State Stores & Health Bar
 **Goal**: Admins see a persistent Health Bar above the footer on every page showing live storage pressure and Sidekiq status, with all polling timers owned by a centralised lifecycle that cleans up on unmount
@@ -127,7 +131,7 @@
 | 7. Version Display | v1.1 | 2/2 | Complete | 2026-03-02 |
 | 8. Production Deployment ZIP | v1.1 | 1/1 | Complete | 2026-03-02 |
 | 9. v1.1 Polish | v1.1 | 1/1 | Complete | 2026-03-02 |
-| 10. Backend Proxy & API Foundation | v1.4 | 0/TBD | Not started | - |
+| 10. Backend Proxy & API Foundation | v1.4 | 0/3 | Not started | - |
 | 11. State Stores & Health Bar | v1.4 | 0/TBD | Not started | - |
 | 12. Storage Overview Dashboard | v1.4 | 0/TBD | Not started | - |
 | 13. Artifact Explorer | v1.4 | 0/TBD | Not started | - |
