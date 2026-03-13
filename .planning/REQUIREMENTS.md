@@ -9,12 +9,12 @@ Requirements for GitLab Instance Monitoring & Artifact Cleanup milestone.
 
 ### Health Bar
 
-- [ ] **HBAR-01**: Admin can see a persistent health bar above the footer showing instance storage utilization as a color-coded segmented progress bar (green < 60%, amber 60–80%, red > 80%)
-- [ ] **HBAR-02**: Admin can see Sidekiq health summary in the health bar (busy/concurrency, backlog count, latency) with color-coded status dot
+- [x] **HBAR-01**: Admin can see a persistent health bar above the footer showing instance storage utilization as a color-coded segmented progress bar (green < 60%, amber 60–80%, red > 80%)
+- [x] **HBAR-02**: Admin can see Sidekiq health summary in the health bar (busy/concurrency, backlog count, latency) with color-coded status dot
 - [ ] **HBAR-03**: Admin can access cleanup quick action from the health bar that shows progress ring when a cleanup is in progress
 - [ ] **HBAR-04**: Admin can expand the health bar to see storage breakdown by type, top 3 projects by artifact size, Sidekiq queue detail, and active cleanup operations
-- [ ] **HBAR-05**: Health bar storage data refreshes every 5 minutes in background with manual refresh option and "last scanned" indicator
-- [ ] **HBAR-06**: Health bar Sidekiq data polls every 30 seconds with lightweight compound metrics endpoint
+- [x] **HBAR-05**: Health bar storage data refreshes every 5 minutes in background with manual refresh option and "last scanned" indicator
+- [x] **HBAR-06**: Health bar Sidekiq data polls every 30 seconds with lightweight compound metrics endpoint
 
 ### Storage Overview
 
@@ -94,12 +94,12 @@ Requirements for GitLab Instance Monitoring & Artifact Cleanup milestone.
 | API-02 | Phase 10 | Complete |
 | API-03 | Phase 10 | Complete |
 | API-04 | Phase 10 | Complete |
-| HBAR-01 | Phase 11 | Pending |
-| HBAR-02 | Phase 11 | Pending |
+| HBAR-01 | Phase 11 | Complete |
+| HBAR-02 | Phase 11 | Complete |
 | HBAR-03 | Phase 11 | Pending |
 | HBAR-04 | Phase 11 | Pending |
-| HBAR-05 | Phase 11 | Pending |
-| HBAR-06 | Phase 11 | Pending |
+| HBAR-05 | Phase 11 | Complete |
+| HBAR-06 | Phase 11 | Complete |
 | STOR-01 | Phase 12 | Pending |
 | STOR-02 | Phase 12 | Pending |
 | STOR-03 | Phase 12 | Pending |
