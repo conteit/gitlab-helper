@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.4
 milestone_name: GitLab Instance Monitoring & Artifact Cleanup
 status: planning
-stopped_at: Completed 10-02-PLAN.md (monitoring routes + service wiring)
-last_updated: "2026-03-13T20:18:35.242Z"
+stopped_at: Completed 10-03-PLAN.md (CleanupExecutor + cleanup routes)
+last_updated: "2026-03-13T20:23:34.934Z"
 last_activity: 2026-03-13 — v1.4 roadmap created; 32 requirements mapped across phases 10-15
 progress:
   total_phases: 6
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 3
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ Plan: 0 of TBD in current phase
 Status: Ready to plan
 Last activity: 2026-03-13 — v1.4 roadmap created; 32 requirements mapped across phases 10-15
 
-Progress: [░░░░░░░░░░] 0% (v1.4; phases 1-9 complete in prior milestones)
+Progress: [██████████] 100% (Phase 10 complete — 3/3 plans; phases 1-9 complete in prior milestones)
 
 ## Accumulated Context
 
@@ -47,6 +47,8 @@ Recent decisions affecting v1.4:
 - [Phase 10-backend-proxy-api-foundation]: GitLabGraphQLError stores full errors array as public readonly for programmatic caller access
 - [Phase 10-backend-proxy-api-foundation]: CleanupExecutor stub created in plan 10-02 for server wiring completeness — Plan 03 replaces with full batch implementation
 - [Phase 10-backend-proxy-api-foundation]: Monitoring plugin registers only when all 3 services are present — prevents partial registration when GitLab is not configured
+- [Phase 10-backend-proxy-api-foundation]: CleanupExecutor.start() throws on concurrency — route maps to 409 with structured activeCleanup context
+- [Phase 10-backend-proxy-api-foundation]: Individual batch errors continue loop; 429 triggers exponential backoff retry for same batch
 
 ### Pending Todos
 
@@ -65,6 +67,6 @@ None
 
 ## Session Continuity
 
-Last session: 2026-03-13T20:18:35.240Z
-Stopped at: Completed 10-02-PLAN.md (monitoring routes + service wiring)
+Last session: 2026-03-13T20:23:34.932Z
+Stopped at: Completed 10-03-PLAN.md (CleanupExecutor + cleanup routes)
 Resume file: None
