@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.4
 milestone_name: GitLab Instance Monitoring & Artifact Cleanup
 status: executing
-stopped_at: Completed 11-02-PLAN.md
-last_updated: "2026-03-13T21:33:10.985Z"
+stopped_at: Completed 11-03-PLAN.md
+last_updated: "2026-03-13T22:27:02.121Z"
 last_activity: "2026-03-13 — Phase 11 Plan 01 complete: Zustand health store, helper functions, storage summary endpoint"
 progress:
   total_phases: 6
-  completed_phases: 2
-  total_plans: 5
-  completed_plans: 5
+  completed_phases: 1
+  total_plans: 7
+  completed_plans: 6
   percent: 40
 ---
 
@@ -54,6 +54,8 @@ Recent decisions affecting v1.4:
 - [Phase 11-state-stores-health-bar]: Non-admin users fetch /api/monitoring/storage-summary (not /api/admin/monitoring/storage/projects) — returns aggregate totals only
 - [Phase 11-state-stores-health-bar]: Individual Zustand selectors used in Health Bar components (not object selectors) to avoid Zustand v5 re-render issue
 - [Phase 11-state-stores-health-bar]: Polling lifecycle lives in AppLayout useEffect only — single mount/unmount control point prevents duplicate timers across navigation
+- [Phase 11-state-stores-health-bar]: SidekiqProcess interface flattened to match GitLab /sidekiq/compound_metrics flat process objects
+- [Phase 11-state-stores-health-bar]: Storage gauge uses absolute byte thresholds (green <50GB, amber 50-100GB, red >=100GB) — no disk quota API on self-managed GitLab
 
 ### Pending Todos
 
@@ -71,6 +73,6 @@ None
 
 ## Session Continuity
 
-Last session: 2026-03-13T21:29:12.723Z
-Stopped at: Completed 11-02-PLAN.md
+Last session: 2026-03-13T22:26:55.897Z
+Stopped at: Completed 11-03-PLAN.md
 Resume file: None
