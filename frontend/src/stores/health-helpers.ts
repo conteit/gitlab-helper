@@ -28,14 +28,12 @@ export interface SidekiqQueueStats {
 }
 
 export interface SidekiqProcess {
-  process: {
-    pid: number;
-    tag: string;
-    started_at: string;
-    queues: string[];
-    concurrency: number;
-    busy: number;
-  };
+  pid: number;
+  tag: string;
+  started_at: string;
+  queues: string[];
+  concurrency: number;
+  busy: number;
 }
 
 export interface SidekiqJobs {
@@ -179,8 +177,8 @@ export function buildSidekiqSnapshot(data: SidekiqCompoundMetrics): SidekiqSnaps
   let totalConcurrency = 0;
 
   for (const proc of data.processes) {
-    busyWorkers += proc.process.busy;
-    totalConcurrency += proc.process.concurrency;
+    busyWorkers += proc.busy;
+    totalConcurrency += proc.concurrency;
   }
 
   let totalBacklog = 0;

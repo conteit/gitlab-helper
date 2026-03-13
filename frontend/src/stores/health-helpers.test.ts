@@ -140,8 +140,8 @@ describe('buildSidekiqSnapshot', () => {
       mailers: { backlog: 10, latency: 1 },
     },
     processes: [
-      { process: { pid: 1, tag: 'w1', started_at: '2024-01-01', queues: ['default'], concurrency: 10, busy: 3 } },
-      { process: { pid: 2, tag: 'w2', started_at: '2024-01-01', queues: ['mailers'], concurrency: 5, busy: 1 } },
+      { pid: 1, tag: 'w1', started_at: '2024-01-01', queues: ['default'], concurrency: 10, busy: 3 },
+      { pid: 2, tag: 'w2', started_at: '2024-01-01', queues: ['mailers'], concurrency: 5, busy: 1 },
     ],
     jobs: { processed: 1000, failed: 5, enqueued: 15, dead: 2 },
     ...overrides,

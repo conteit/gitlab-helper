@@ -6,14 +6,12 @@ export interface SidekiqQueueStats {
 }
 
 export interface SidekiqProcess {
-  process: {
-    pid: number;
-    tag: string;
-    started_at: string;
-    queues: string[];
-    concurrency: number;
-    busy: number;
-  };
+  pid: number;
+  tag: string;
+  started_at: string;
+  queues: string[];
+  concurrency: number;
+  busy: number;
 }
 
 export interface SidekiqJobs {
