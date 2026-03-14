@@ -18,7 +18,7 @@ Requirements for GitLab Instance Monitoring & Artifact Cleanup milestone.
 
 ### Storage Overview
 
-- [ ] **STOR-01**: Admin can view a storage overview dashboard with donut chart showing storage breakdown by type (artifacts, repositories, LFS, packages, container registry, etc.)
+- [x] **STOR-01**: Admin can view a storage overview dashboard with donut chart showing storage breakdown by type (artifacts, repositories, LFS, packages, container registry, etc.)
 - [x] **STOR-02**: Admin can view top 10 projects ranked by artifact size as clickable horizontal bar chart that navigates to Artifact Explorer
 - [x] **STOR-03**: Admin can see storage budget utilization (used vs configured limit) when a storage limit is configured
 - [ ] **STOR-04**: Admin can see Sidekiq status panel with worker count, queue backlog, and latency
@@ -100,7 +100,7 @@ Requirements for GitLab Instance Monitoring & Artifact Cleanup milestone.
 | HBAR-04 | Phase 11 | Complete |
 | HBAR-05 | Phase 11 | Complete |
 | HBAR-06 | Phase 11 | Complete |
-| STOR-01 | Phase 12 | Pending |
+| STOR-01 | Phase 12 | Complete |
 | STOR-02 | Phase 12 | Complete |
 | STOR-03 | Phase 12 | Complete |
 | STOR-04 | Phase 12 | Pending |

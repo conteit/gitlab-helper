@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.4
 milestone_name: GitLab Instance Monitoring & Artifact Cleanup
 status: executing
-stopped_at: Completed 12-01-PLAN.md
-last_updated: "2026-03-14T05:35:47.744Z"
+stopped_at: Completed 12-02-PLAN.md
+last_updated: "2026-03-14T05:39:47.465Z"
 last_activity: "2026-03-13 — Phase 11 Plan 01 complete: Zustand health store, helper functions, storage summary endpoint"
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 10
-  completed_plans: 8
+  completed_plans: 9
   percent: 40
 ---
 
@@ -61,6 +61,7 @@ Recent decisions affecting v1.4:
 - [Phase 11]: HealthBarExpanded toggleRef exclusion: ref-based click-outside excludes toggle button to prevent mousedown/click race
 - [Phase 12-storage-overview-dashboard]: TYPE_LABELS extracted to frontend/src/lib/storage-labels.ts for cross-component reuse; SEGMENT_COLORS colocated for chart rendering
 - [Phase 12-storage-overview-dashboard]: GET /config returns storageLimitBytes null (not 0) when STORAGE_LIMIT_GB is absent — null distinguishes not-configured from zero limit
+- [Phase 12]: computeDonutSegments exported as pure function for Vitest testing without DOM; legend shows all individual types unmerged for full data fidelity
 
 ### Pending Todos
 
@@ -78,6 +79,6 @@ None
 
 ## Session Continuity
 
-Last session: 2026-03-14T05:35:47.742Z
-Stopped at: Completed 12-01-PLAN.md
+Last session: 2026-03-14T05:39:47.463Z
+Stopped at: Completed 12-02-PLAN.md
 Resume file: None
