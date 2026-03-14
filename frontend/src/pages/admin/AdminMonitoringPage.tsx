@@ -46,15 +46,16 @@ export function AdminMonitoringPage() {
         Main grid:
         - Mobile (default): single column, all sections stacked
         - Large screens (lg+): 2-column grid
-          - Row 1: Storage Donut (left) | Top Projects (right)
-          - Row 2: Sidekiq Status (left) | Artifact Cleanup (right)
+          - Left column: Storage Donut (top) + Sidekiq Workers (bottom)
+          - Right column: Top Projects (spans both rows)
+        Below grid: Artifact Cleanup (full width)
       */}
       <div className="grid gap-6 lg:grid-cols-2">
 
-        {/* ── Storage Overview (donut chart) ───────────────────────────────── */}
+        {/* ── Storage Overview (donut chart) — lg: left column, row 1 ──────── */}
         <section
           aria-labelledby="storage-overview-heading"
-          className="rounded-lg border border-border bg-card p-6 shadow-sm"
+          className="rounded-lg border border-border bg-card p-6 shadow-sm lg:order-1"
         >
           <h2
             id="storage-overview-heading"
@@ -76,10 +77,10 @@ export function AdminMonitoringPage() {
           )}
         </section>
 
-        {/* ── Top Projects by Artifact Size ───────────────────────────────── */}
+        {/* ── Top Projects by Artifact Size — lg: right column, spans 2 rows ─ */}
         <section
           aria-labelledby="top-projects-heading"
-          className="rounded-lg border border-border bg-card p-6 shadow-sm"
+          className="rounded-lg border border-border bg-card p-6 shadow-sm lg:order-2 lg:row-span-2"
         >
           <h2
             id="top-projects-heading"
@@ -90,10 +91,10 @@ export function AdminMonitoringPage() {
           <TopProjectsBar topProjects={storage?.topProjects ?? []} />
         </section>
 
-        {/* ── Sidekiq Workers ─────────────────────────────────────────────── */}
+        {/* ── Sidekiq Workers — lg: left column, row 2 ────────────────────── */}
         <section
           aria-labelledby="sidekiq-heading"
-          className="rounded-lg border border-border bg-card p-6 shadow-sm"
+          className="rounded-lg border border-border bg-card p-6 shadow-sm lg:order-3"
         >
           <h2
             id="sidekiq-heading"
@@ -104,21 +105,21 @@ export function AdminMonitoringPage() {
           <SidekiqPanel sidekiq={sidekiq} />
         </section>
 
-        {/* ── Artifact Cleanup ─────────────────────────────────────────────── */}
-        <section
-          aria-labelledby="cleanup-heading"
-          className="rounded-lg border border-border bg-card p-6 shadow-sm"
-        >
-          <h2
-            id="cleanup-heading"
-            className="mb-4 text-base font-medium text-foreground"
-          >
-            Artifact Cleanup
-          </h2>
-          <CleanupSummary activeCleanup={activeCleanup} />
-        </section>
-
       </div>
+
+      {/* ── Artifact Cleanup — full width, outside grid ──────────────────────── */}
+      <section
+        aria-labelledby="cleanup-heading"
+        className="rounded-lg border border-border bg-card p-6 shadow-sm"
+      >
+        <h2
+          id="cleanup-heading"
+          className="mb-4 text-base font-medium text-foreground"
+        >
+          Artifact Cleanup
+        </h2>
+        <CleanupSummary activeCleanup={activeCleanup} />
+      </section>
     </div>
   );
 }
