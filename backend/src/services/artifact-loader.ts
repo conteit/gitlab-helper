@@ -1,7 +1,6 @@
 import type { GitLabClient } from '../gitlab/client.js';
 
 export interface GitLabJobArtifact {
-  id: number;
   file_type: string;
   size: number;
   filename: string;
@@ -38,10 +37,12 @@ export class ArtifactLoader {
 
       const jobs: GitLabJob[] = await this.gitLabClient.get(path);
 
-      // Filter out jobs with no artifacts (some succeed without producing any)
-      const withArtifacts = jobs.filter(
-        (j) => j.artifacts.length > 0 || j.artifacts_file !== null
-      );
+      // Filter out jobs with no reclaimable artifacts
+      const withArtifacts = jobs.filter((j) => {
+        const artifactSize = j.artifacts.reduce((sum, a) => sum + a.size, 0);
+        const fileSize = j.artifacts_file?.size ?? 0;
+        return Math.max(artifactSize, fileSize) > 0;
+      });
 
       if (withArtifacts.length > 0) {
         yield withArtifacts;

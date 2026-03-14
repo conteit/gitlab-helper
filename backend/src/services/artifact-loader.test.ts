@@ -104,22 +104,22 @@ describe('ArtifactLoader.getProjectJobs', () => {
     expect(batchIds).toEqual([10, 8]);
   });
 
-  test('stops after MAX_PAGES (50) to prevent unbounded iteration', async () => {
+  test('iterates through all pages without artificial cap', async () => {
     const getMock = client.get as ReturnType<typeof vi.fn>;
-    // Return full pages indefinitely
-    for (let i = 0; i < 55; i++) {
+    // 3 full pages + 1 partial = 4 pages total
+    for (let i = 0; i < 3; i++) {
       const page = Array.from({ length: 100 }, (_, j) => makeJob(10000 - i * 100 - j));
       getMock.mockResolvedValueOnce(page);
     }
+    getMock.mockResolvedValueOnce(Array.from({ length: 30 }, (_, j) => makeJob(100 - j)));
 
     const batches: unknown[][] = [];
     for await (const batch of loader.getProjectJobs(42)) {
       batches.push(batch);
     }
 
-    // Should stop at 50 pages, not continue to 55
-    expect(getMock).toHaveBeenCalledTimes(50);
-    expect(batches).toHaveLength(50);
+    expect(getMock).toHaveBeenCalledTimes(4);
+    expect(batches).toHaveLength(4);
   });
 
   test('GitLabApiError from client propagates to caller', async () => {
