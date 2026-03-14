@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.4
 milestone_name: GitLab Instance Monitoring & Artifact Cleanup
 status: executing
-stopped_at: Completed 12-03-PLAN.md
-last_updated: "2026-03-14T05:47:55.460Z"
+stopped_at: Completed 12-04-PLAN.md
+last_updated: "2026-03-14T06:16:51.761Z"
 last_activity: "2026-03-13 — Phase 11 Plan 01 complete: Zustand health store, helper functions, storage summary endpoint"
 progress:
   total_phases: 6
   completed_phases: 3
-  total_plans: 10
-  completed_plans: 10
+  total_plans: 11
+  completed_plans: 11
   percent: 40
 ---
 
@@ -64,6 +64,9 @@ Recent decisions affecting v1.4:
 - [Phase 12]: computeDonutSegments exported as pure function for Vitest testing without DOM; legend shows all individual types unmerged for full data fidelity
 - [Phase 12-storage-overview-dashboard]: Phase 12-03: Pure helper export pattern used for testing SidekiqPanel and CleanupSummary — no @testing-library/react dependency added
 - [Phase 12-storage-overview-dashboard]: Phase 12-03: AdminMonitoringPage uses lg:grid-cols-2 responsive grid — donut+projects row 1, sidekiq+cleanup row 2
+- [Phase 12-storage-overview-dashboard]: StorageDonut hover uses IIFE pattern for Free legend entry to compute isDimmedFree locally
+- [Phase 12-storage-overview-dashboard]: TopProjectsBar aspect-ratio media query removed entirely — always-horizontal layout is correct per UAT feedback
+- [Phase 12-storage-overview-dashboard]: AdminMonitoringPage Cleanup section moved outside grid as standalone full-width section — cleaner than col-span-2
 
 ### Pending Todos
 
@@ -81,6 +84,6 @@ None
 
 ## Session Continuity
 
-Last session: 2026-03-14T05:44:51.493Z
-Stopped at: Completed 12-03-PLAN.md
+Last session: 2026-03-14T06:16:51.758Z
+Stopped at: Completed 12-04-PLAN.md
 Resume file: None
