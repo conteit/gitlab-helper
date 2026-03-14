@@ -15,6 +15,7 @@ import { ArtifactTable } from '../../components/artifact-explorer/ArtifactTable'
 import { ArtifactFilters } from '../../components/artifact-explorer/ArtifactFilters'
 import { CleanupPreviewPanel } from '../../components/artifact-explorer/CleanupPreviewPanel'
 import { CleanupProgressCard } from '../../components/cleanup/CleanupProgressCard'
+import { CleanupResultView } from '../../components/cleanup/CleanupResultView'
 
 const EMPTY_PROJECTS: { id: number; name: string; artifactBytes: number }[] = []
 const EMPTY_JOBS: never[] = []
@@ -174,20 +175,9 @@ export function ArtifactExplorerPage() {
       {/* Cleanup running — show progress card instead of table */}
       {cleanupPhase === 'running' && <CleanupProgressCard />}
 
-      {/* Cleanup complete or aborted — placeholder until Plan 03 verification view */}
+      {/* Cleanup complete or aborted — verification view */}
       {(cleanupPhase === 'complete' || cleanupPhase === 'aborted') && (
-        <div className="flex flex-col items-center justify-center gap-4 py-12 text-muted-foreground">
-          <p className="text-sm">
-            Cleanup {cleanupPhase} &mdash; verification view coming...
-          </p>
-          <button
-            type="button"
-            onClick={() => useCleanupStore.getState().reset()}
-            className="rounded-md border border-input px-4 py-2 text-sm hover:bg-accent transition-colors text-foreground"
-          >
-            Back to Explorer
-          </button>
-        </div>
+        <CleanupResultView />
       )}
 
       {/* Idle or confirming — normal table/filters/skeleton/empty view */}

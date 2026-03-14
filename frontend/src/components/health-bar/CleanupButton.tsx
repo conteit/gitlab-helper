@@ -1,21 +1,33 @@
 import { Loader2, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { useInstanceHealthStore } from '../../stores/useInstanceHealthStore'
+import { useCleanupStore } from '../../stores/useCleanupStore'
+import { CleanupProgressPill } from '../cleanup/CleanupProgressPill'
 
 interface CleanupButtonProps {
   isAdmin: boolean
 }
 
 /**
- * CleanupButton — shows cleanup progress ring when active, or a trigger button.
- * - Admin: navigates to /admin/monitoring for the cleanup flow (Phase 14 will implement full UI)
- * - Non-admin: disabled button with "Coming soon" tooltip (Phase 13/14 per locked decision)
+ * CleanupButton — shows cleanup progress when active, or a trigger button.
+ *
+ * Priority order:
+ * 1. If cleanup store phase is 'running' → render CleanupProgressPill (rich progress counts)
+ * 2. Else if instanceHealthStore has an activeCleanup → render generic spinner (fallback)
+ * 3. Else if isAdmin → render navigate button
+ * 4. Else → render disabled button with "Coming soon"
  */
 export function CleanupButton({ isAdmin }: CleanupButtonProps) {
   const navigate = useNavigate()
   const activeCleanup = useInstanceHealthStore((s) => s.activeCleanup)
+  const cleanupPhase = useCleanupStore((s) => s.phase)
 
-  // Cleanup in progress — show spinner and status
+  // Cleanup in progress with rich store state — show progress pill
+  if (cleanupPhase === 'running') {
+    return <CleanupProgressPill />
+  }
+
+  // Cleanup in progress via health store (fallback for state mismatch)
   if (activeCleanup !== null) {
     return (
       <div className="flex items-center gap-1.5" aria-label={`Cleanup running for ${activeCleanup.projectName}`}>
