@@ -11,16 +11,18 @@ function makeMockGitLabClient(): GitLabClient {
   } as unknown as GitLabClient;
 }
 
-function makeJob(id: number, hasArtifacts = true) {
+function makeJob(id: number) {
   return {
     id,
     name: `job-${id}`,
     status: 'success',
     created_at: '2024-01-01T00:00:00.000Z',
-    artifacts: hasArtifacts ? [{ file_type: 'archive', size: 1000, filename: 'artifacts.zip' }] : [],
-    artifacts_file: hasArtifacts ? { filename: 'artifacts.zip', size: 1000 } : null,
+    artifacts: [{ file_type: 'archive', size: 1000, filename: 'artifacts.zip' }],
+    artifacts_file: { filename: 'artifacts.zip', size: 1000 },
   };
 }
+
+const BASE_PATH = '/projects/42/jobs?per_page=100&pagination=keyset&order_by=id&sort=desc&scope=artifacts';
 
 describe('ArtifactLoader.getProjectJobs', () => {
   let client: GitLabClient;
@@ -44,9 +46,7 @@ describe('ArtifactLoader.getProjectJobs', () => {
     expect(batches).toHaveLength(1);
     expect(batches[0]).toHaveLength(50);
     expect(getMock).toHaveBeenCalledTimes(1);
-    expect(getMock).toHaveBeenCalledWith(
-      '/projects/42/jobs?per_page=100&pagination=keyset&order_by=id&sort=desc'
-    );
+    expect(getMock).toHaveBeenCalledWith(BASE_PATH);
   });
 
   test('multi-page result yields two batches with correct keyset cursor', async () => {
@@ -56,7 +56,7 @@ describe('ArtifactLoader.getProjectJobs', () => {
     getMock.mockResolvedValueOnce(firstPage).mockResolvedValueOnce(secondPage);
 
     const batches: unknown[][] = [];
-    for await (const batch of loader.getProjectJobs(7)) {
+    for await (const batch of loader.getProjectJobs(42)) {
       batches.push(batch);
     }
 
@@ -64,52 +64,23 @@ describe('ArtifactLoader.getProjectJobs', () => {
     expect(batches[0]).toHaveLength(100);
     expect(batches[1]).toHaveLength(50);
     expect(getMock).toHaveBeenCalledTimes(2);
-    // Second page uses id_before cursor = last ID of first page = 1000 - 99 = 901
     const lastIdFirstPage = firstPage[firstPage.length - 1].id;
     expect(getMock).toHaveBeenNthCalledWith(
       2,
-      `/projects/7/jobs?per_page=100&pagination=keyset&order_by=id&sort=desc&id_before=${lastIdFirstPage}`
+      `${BASE_PATH}&id_before=${lastIdFirstPage}`
     );
   });
 
-  test('jobs with no artifacts are filtered out of yielded batches', async () => {
+  test('uses scope=artifacts to only fetch jobs with artifacts from GitLab', async () => {
     const getMock = client.get as ReturnType<typeof vi.fn>;
-    const jobs = [
-      makeJob(10, true),
-      makeJob(9, false),
-      makeJob(8, true),
-      makeJob(7, false),
-    ];
-    getMock.mockResolvedValueOnce(jobs);
+    getMock.mockResolvedValueOnce([makeJob(1)]);
 
     const batches: unknown[][] = [];
-    for await (const batch of loader.getProjectJobs(5)) {
+    for await (const batch of loader.getProjectJobs(42)) {
       batches.push(batch);
     }
 
-    expect(batches).toHaveLength(1);
-    expect(batches[0]).toHaveLength(2);
-    const batchIds = (batches[0] as Array<{ id: number }>).map((j) => j.id);
-    expect(batchIds).toEqual([10, 8]);
-  });
-
-  test('all jobs in batch have no artifacts — batch is not yielded but pagination continues', async () => {
-    const getMock = client.get as ReturnType<typeof vi.fn>;
-    // First page: 100 jobs all with no artifacts (full page so pagination continues)
-    const firstPage = Array.from({ length: 100 }, (_, i) => makeJob(1000 - i, false));
-    // Second page: 2 jobs with artifacts
-    const secondPage = [makeJob(50, true), makeJob(49, true)];
-    getMock.mockResolvedValueOnce(firstPage).mockResolvedValueOnce(secondPage);
-
-    const batches: unknown[][] = [];
-    for await (const batch of loader.getProjectJobs(3)) {
-      batches.push(batch);
-    }
-
-    // First page yields nothing (all filtered), second page yields 2 jobs
-    expect(batches).toHaveLength(1);
-    expect(batches[0]).toHaveLength(2);
-    expect(getMock).toHaveBeenCalledTimes(2);
+    expect(getMock).toHaveBeenCalledWith(expect.stringContaining('scope=artifacts'));
   });
 
   test('GitLabApiError from client propagates to caller', async () => {
@@ -117,7 +88,7 @@ describe('ArtifactLoader.getProjectJobs', () => {
     getMock.mockRejectedValueOnce(new GitLabApiError(404, 'Project not found'));
 
     await expect(async () => {
-      for await (const _batch of loader.getProjectJobs(999)) {
+      for await (const _batch of loader.getProjectJobs(42)) {
         // should not reach here
       }
     }).rejects.toThrow(GitLabApiError);
@@ -128,7 +99,7 @@ describe('ArtifactLoader.getProjectJobs', () => {
     getMock.mockResolvedValueOnce([]);
 
     const batches: unknown[][] = [];
-    for await (const batch of loader.getProjectJobs(1)) {
+    for await (const batch of loader.getProjectJobs(42)) {
       batches.push(batch);
     }
 

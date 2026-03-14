@@ -23,19 +23,15 @@ export class ArtifactLoader {
     let hasMore = true;
 
     while (hasMore) {
-      const path = cursor
-        ? `/projects/${projectId}/jobs?per_page=100&pagination=keyset&order_by=id&sort=desc&id_before=${cursor}`
-        : `/projects/${projectId}/jobs?per_page=100&pagination=keyset&order_by=id&sort=desc`;
+      // Use scope=artifacts to only fetch jobs that have artifacts —
+      // avoids downloading 40k+ jobs just to filter client-side
+      const base = `/projects/${projectId}/jobs?per_page=100&pagination=keyset&order_by=id&sort=desc&scope=artifacts`;
+      const path = cursor ? `${base}&id_before=${cursor}` : base;
 
       const jobs: GitLabJob[] = await this.gitLabClient.get(path);
 
-      // Filter out jobs with no artifacts
-      const withArtifacts = jobs.filter(
-        (j) => j.artifacts.length > 0 || j.artifacts_file !== null
-      );
-
-      if (withArtifacts.length > 0) {
-        yield withArtifacts;
+      if (jobs.length > 0) {
+        yield jobs;
       }
 
       hasMore = jobs.length === 100;
