@@ -135,7 +135,11 @@ Plans:
   2. Each entry displays timestamp, project, artifact counts (requested/confirmed/skipped/failed), storage sizes (before/expected/actual), duration, and verification status
   3. History entries persist across browser sessions and page reloads (IndexedDB); opening the app in a new tab still shows previous cleanups
   4. In Safari private mode the history section shows a graceful notice explaining persistence is unavailable rather than crashing or silently losing data
-**Plans**: TBD
+**Plans:** 3 plans
+Plans:
+- [ ] 15-01-PLAN.md — Types + IndexedDB module + pure helpers with TDD tests
+- [ ] 15-02-PLAN.md — History tab UI: cards, badges, tab navigation, empty state, export, clear
+- [ ] 15-03-PLAN.md — Store write-through + entry point links + CleanupSummary removal + UAT
 
 ## Progress
 
@@ -153,6 +157,6 @@ Plans:
 | 10. Backend Proxy & API Foundation | v1.4 | 3/3 | Complete | 2026-03-13 |
 | 11. State Stores & Health Bar | v1.4 | 4/4 | Complete | 2026-03-13 |
 | 12. Storage Overview Dashboard | v1.4 | 4/4 | Complete | 2026-03-14 |
-| 13. Artifact Explorer | 4/4 | Complete   | 2026-03-14 | - |
-| 14. Cleanup Execution & Verification | 3/3 | Complete    | 2026-03-14 | - |
-| 15. Cleanup History | v1.4 | 0/TBD | Not started | - |
+| 13. Artifact Explorer | v1.4 | 4/4 | Complete | 2026-03-14 |
+| 14. Cleanup Execution & Verification | v1.4 | 3/3 | Complete | 2026-03-14 |
+| 15. Cleanup History | v1.4 | 0/3 | Not started | - |
