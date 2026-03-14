@@ -1,5 +1,7 @@
+import { useState, useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useInstanceHealthStore } from '../../stores/useInstanceHealthStore'
+import { useCleanupStore } from '../../stores/useCleanupStore'
 import { StorageDonut } from '../../components/monitoring/StorageDonut'
 import { TopProjectsBar } from '../../components/monitoring/TopProjectsBar'
 import { SidekiqPanel } from '../../components/monitoring/SidekiqPanel'
@@ -12,6 +14,18 @@ export function AdminMonitoringPage() {
   const storage = useInstanceHealthStore((s) => s.storage)
   const sidekiq = useInstanceHealthStore((s) => s.sidekiq)
   const storageLimitBytes = useInstanceHealthStore((s) => s.storageLimitBytes)
+  const cleanupPhase = useCleanupStore((s) => s.phase)
+
+  // Increment refreshCounter whenever cleanup transitions to 'complete' or 'aborted'
+  const [refreshCounter, setRefreshCounter] = useState(0)
+  const prevPhaseRef = useRef(cleanupPhase)
+  useEffect(() => {
+    const prev = prevPhaseRef.current
+    prevPhaseRef.current = cleanupPhase
+    if (prev !== cleanupPhase && (cleanupPhase === 'complete' || cleanupPhase === 'aborted')) {
+      setRefreshCounter((n) => n + 1)
+    }
+  }, [cleanupPhase])
 
   const activeTab: TabValue =
     searchParams.get('tab') === 'history' ? 'history' : 'overview'
@@ -143,7 +157,7 @@ export function AdminMonitoringPage() {
 
       {/* History tab */}
       {activeTab === 'history' && (
-        <CleanupHistoryTab refreshKey={0} />
+        <CleanupHistoryTab refreshKey={refreshCounter} />
       )}
     </div>
   )

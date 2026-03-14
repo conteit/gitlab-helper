@@ -1,10 +1,39 @@
 import { create } from 'zustand'
 import { useArtifactStore } from './useArtifactStore'
 import { useInstanceHealthStore } from './useInstanceHealthStore'
+import { putRecord, isIndexedDbAvailable, type CleanupHistoryRecord } from '../db/cleanupHistoryDb'
+
+// ─── SessionStorage helpers for cleanedJobIds ────────────────────────────────
+
+const CLEANED_KEY = 'cleanup:cleanedJobIds'
+
+function loadCleanedJobIds(): Set<number> {
+  try {
+    const raw = sessionStorage.getItem(CLEANED_KEY)
+    if (!raw) return new Set()
+    return new Set(JSON.parse(raw) as number[])
+  } catch {
+    return new Set()
+  }
+}
+
+function saveCleanedJobIds(ids: Set<number>): void {
+  try {
+    if (ids.size === 0) {
+      sessionStorage.removeItem(CLEANED_KEY)
+    } else {
+      sessionStorage.setItem(CLEANED_KEY, JSON.stringify([...ids]))
+    }
+  } catch {
+    // quota exceeded — non-critical
+  }
+}
 
 // ─── Backend API event shapes (mirrored from backend, no imports) ─────────────
 
 export interface BatchProgressEvent {
+  jobId: number
+  jobResult: 'confirmed' | 'skipped' | 'errored'
   totalProcessed: number
   totalConfirmed: number
   totalSkipped: number
@@ -37,6 +66,7 @@ interface VerificationState {
 
 interface CleanupState {
   phase: 'idle' | 'confirming' | 'running' | 'complete' | 'aborted'
+  dialogOpen: boolean
   progress: BatchProgressEvent | null
   errors: string[]
   rateLimitRetryAfterMs: number | null
@@ -46,6 +76,10 @@ interface CleanupState {
   projectName: string
   artifactCount: number
   totalBytes: number
+  /** Job IDs confirmed deleted — used to mark rows in the artifact table */
+  cleanedJobIds: Set<number>
+  /** Job IDs pending deletion (selected but not yet processed) */
+  pendingJobIds: Set<number>
 }
 
 interface CleanupActions {
@@ -59,8 +93,11 @@ interface CleanupActions {
   confirmCleanup(): Promise<void>
   cancelConfirmation(): void
   requestAbort(): Promise<void>
+  openDialog(): void
+  closeDialog(): void
   reset(): void
   triggerVerificationPoll(): void
+  checkActiveCleanup(): Promise<void>
 }
 
 // ─── Module-level refs (outside Zustand to prevent re-renders) ────────────────
@@ -70,6 +107,11 @@ let _verificationTimer: ReturnType<typeof setTimeout> | null = null
 let _verificationPollCount = 0
 let _verificationStartEpoch = 0
 let _rateLimitClearTimer: ReturnType<typeof setTimeout> | null = null
+
+// ─── IndexedDB tracking refs ──────────────────────────────────────────────────
+
+let _currentHistoryRecordId: string | null = null
+let _currentHistoryStartedAt: number = 0
 
 // ─── Pure helper functions (exported for testing) ─────────────────────────────
 
@@ -115,6 +157,40 @@ export function getNextPollIntervalMs(pollCount: number, startEpoch: number): nu
   return 5 * 60_000                   // then every 5 min
 }
 
+// ─── IndexedDB helpers ────────────────────────────────────────────────────────
+
+/**
+ * Builds a CleanupHistoryRecord from current store state plus optional overrides.
+ * Uses module-level vars for id and startedAt.
+ */
+function buildCurrentHistoryRecord(
+  state: CleanupState,
+  statusOverride: CleanupHistoryRecord['status'],
+  summaryOverride?: CleanupHistoryRecord['summary']
+): CleanupHistoryRecord | null {
+  if (_currentHistoryRecordId === null || state.projectId === null) return null
+  return {
+    id: _currentHistoryRecordId,
+    startedAt: _currentHistoryStartedAt,
+    projectId: state.projectId,
+    projectName: state.projectName,
+    artifactCount: state.artifactCount,
+    totalBytes: state.totalBytes,
+    status: statusOverride,
+    summary: summaryOverride !== undefined ? summaryOverride : state.summary,
+    verification: state.verification
+      ? {
+          beforeBytes: state.verification.beforeBytes,
+          expectedBytes: state.verification.expectedBytes,
+          actualBytes: state.verification.actualBytes,
+          pollCount: state.verification.pollCount,
+          isVerified: state.verification.isVerified,
+        }
+      : null,
+    errors: state.errors,
+  }
+}
+
 // ─── Private helpers ──────────────────────────────────────────────────────────
 
 function closeSseStream(): void {
@@ -144,6 +220,7 @@ export const useCleanupStore = create<CleanupState & CleanupActions>()(
   (set, get) => ({
     // ── Initial state ──────────────────────────────────────────────────────
     phase: 'idle',
+    dialogOpen: false,
     progress: null,
     errors: [],
     rateLimitRetryAfterMs: null,
@@ -153,6 +230,8 @@ export const useCleanupStore = create<CleanupState & CleanupActions>()(
     projectName: '',
     artifactCount: 0,
     totalBytes: 0,
+    cleanedJobIds: loadCleanedJobIds(),
+    pendingJobIds: new Set(),
 
     // ── startConfirming ────────────────────────────────────────────────────
     startConfirming({ projectId, projectName, artifactCount, totalBytes, beforeBytes }) {
@@ -182,14 +261,11 @@ export const useCleanupStore = create<CleanupState & CleanupActions>()(
       const state = get()
       if (state.phase !== 'confirming' || state.projectId === null) return
 
-      // Derive artifact IDs from selected jobs in the artifact store
-      const artifactState = useArtifactStore.getState()
-      const selectedJobIds = artifactState.selectedJobIds
-      const activeJobs = artifactState.activeJobs
+      // Collect selected job IDs — backend resolves artifact IDs via GraphQL
+      const selectedJobIds = [...useArtifactStore.getState().selectedJobIds]
 
-      const artifactIds: number[] = activeJobs
-        .filter((job) => selectedJobIds.has(job.id))
-        .flatMap((job) => job.artifacts.map((a) => a.id))
+      // Stop any in-flight artifact fetching — no point streaming jobs during cleanup
+      useArtifactStore.getState().stopLoading()
 
       // Notify health store to suspend storage polling (shares rate-limit budget)
       useInstanceHealthStore.getState().setActiveCleanup({
@@ -202,7 +278,34 @@ export const useCleanupStore = create<CleanupState & CleanupActions>()(
       // Open SSE BEFORE posting to avoid missing early events
       openSseStream()
 
-      set({ phase: 'running' })
+      set({ phase: 'running', dialogOpen: true, pendingJobIds: new Set(selectedJobIds), cleanedJobIds: new Set() })
+
+      // Write initial IndexedDB history record (fire-and-forget — must NOT block cleanup)
+      if (isIndexedDbAvailable()) {
+        const recordId = crypto.randomUUID()
+        _currentHistoryRecordId = recordId
+        _currentHistoryStartedAt = Date.now()
+        void putRecord({
+          id: recordId,
+          startedAt: _currentHistoryStartedAt,
+          projectId: state.projectId!,
+          projectName: state.projectName,
+          artifactCount: state.artifactCount,
+          totalBytes: state.totalBytes,
+          status: 'running',
+          summary: null,
+          verification: state.verification
+            ? {
+                beforeBytes: state.verification.beforeBytes,
+                expectedBytes: state.verification.expectedBytes,
+                actualBytes: null,
+                pollCount: 0,
+                isVerified: false,
+              }
+            : null,
+          errors: [],
+        }).catch(() => {})
+      }
 
       try {
         const res = await fetch('/api/admin/monitoring/cleanup/start', {
@@ -211,19 +314,27 @@ export const useCleanupStore = create<CleanupState & CleanupActions>()(
           body: JSON.stringify({
             projectId: state.projectId,
             projectName: state.projectName,
-            artifactIds,
+            jobIds: selectedJobIds,
           }),
         })
 
         if (!res.ok) {
           const text = await res.text().catch(() => '')
-          set((s) => ({
-            errors: [...s.errors, `Failed to start cleanup: HTTP ${res.status} ${text}`],
-          }))
+          closeSseStream()
+          useInstanceHealthStore.getState().setActiveCleanup(null)
+          set({
+            phase: 'confirming',
+            errors: [`Failed to start cleanup: HTTP ${res.status} ${text}`],
+          })
         }
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Network error'
-        set((s) => ({ errors: [...s.errors, `Failed to start cleanup: ${message}`] }))
+        closeSseStream()
+        useInstanceHealthStore.getState().setActiveCleanup(null)
+        set({
+          phase: 'confirming',
+          errors: [`Failed to start cleanup: ${message}`],
+        })
       }
     },
 
@@ -231,6 +342,7 @@ export const useCleanupStore = create<CleanupState & CleanupActions>()(
     cancelConfirmation(): void {
       set({
         phase: 'idle',
+        dialogOpen: false,
         projectId: null,
         projectName: '',
         artifactCount: 0,
@@ -240,6 +352,8 @@ export const useCleanupStore = create<CleanupState & CleanupActions>()(
         errors: [],
         rateLimitRetryAfterMs: null,
         summary: null,
+        // Preserve cleanedJobIds from previous cleanups
+        pendingJobIds: new Set(),
       })
     },
 
@@ -251,6 +365,14 @@ export const useCleanupStore = create<CleanupState & CleanupActions>()(
       } catch {
         // Ignore network errors — backend will still abort eventually
       }
+    },
+
+    // ── openDialog / closeDialog ────────────────────────────────────────────
+    openDialog(): void {
+      set({ dialogOpen: true })
+    },
+    closeDialog(): void {
+      set({ dialogOpen: false })
     },
 
     // ── triggerVerificationPoll ────────────────────────────────────────────
@@ -265,20 +387,19 @@ export const useCleanupStore = create<CleanupState & CleanupActions>()(
       clearVerificationTimer()
       clearRateLimitTimer()
 
+      // Clear IndexedDB tracking ref
+      _currentHistoryRecordId = null
+
       // Resume storage polling
       useInstanceHealthStore.getState().setActiveCleanup(null)
 
-      // Invalidate artifact cache for cleaned project so next visit refreshes
-      const projectId = get().projectId
-      if (projectId !== null) {
-        const artifactState = useArtifactStore.getState()
-        const cache = new Map(artifactState.projectCache)
-        cache.delete(projectId)
-        useArtifactStore.setState({ projectCache: cache })
-      }
+      // Clear selection for cleaned jobs (they stay in the table with badges)
+      useArtifactStore.setState({ selectedJobIds: new Set() })
 
+      // Keep cleanedJobIds so table continues to show "Deleted" badges
       set({
         phase: 'idle',
+        dialogOpen: false,
         progress: null,
         errors: [],
         rateLimitRetryAfterMs: null,
@@ -288,10 +409,46 @@ export const useCleanupStore = create<CleanupState & CleanupActions>()(
         projectName: '',
         artifactCount: 0,
         totalBytes: 0,
+        pendingJobIds: new Set(),
       })
+    },
+
+    // ── checkActiveCleanup ──────────────────────────────────────────────
+    async checkActiveCleanup(): Promise<void> {
+      try {
+        const res = await fetch('/api/admin/monitoring/cleanup/status')
+        if (!res.ok) return
+        const data = await res.json()
+        if (data.active && get().phase === 'idle') {
+          set({
+            phase: 'running',
+            dialogOpen: true,
+            projectId: data.projectId,
+            projectName: data.projectName,
+          })
+          useInstanceHealthStore.getState().setActiveCleanup({
+            projectId: data.projectId,
+            projectName: data.projectName,
+            startedBy: 0,
+            startedAt: new Date(data.startedAt),
+          })
+          openSseStream()
+        }
+      } catch {
+        // Ignore — cleanup status check is best-effort
+      }
     },
   })
 )
+
+// Sync cleanedJobIds to sessionStorage on every change
+let _prevCleanedJobIds = useCleanupStore.getState().cleanedJobIds
+useCleanupStore.subscribe((state) => {
+  if (state.cleanedJobIds !== _prevCleanedJobIds) {
+    _prevCleanedJobIds = state.cleanedJobIds
+    saveCleanedJobIds(state.cleanedJobIds)
+  }
+})
 
 // ─── Private SSE logic (module-level, references store via getState) ──────────
 
@@ -303,12 +460,25 @@ function openSseStream(): void {
 
   source.addEventListener('batch:progress', (e: MessageEvent) => {
     const data: BatchProgressEvent = JSON.parse(e.data)
-    useCleanupStore.setState({ progress: data })
+    useCleanupStore.setState((s) => {
+      const cleanedJobIds = new Set(s.cleanedJobIds)
+      const pendingJobIds = new Set(s.pendingJobIds)
+      if (data.jobResult === 'confirmed') {
+        cleanedJobIds.add(data.jobId)
+      }
+      pendingJobIds.delete(data.jobId)
+      return { progress: data, cleanedJobIds, pendingJobIds }
+    })
   })
 
   source.addEventListener('batch:error', (e: MessageEvent) => {
     const data: { message: string } = JSON.parse(e.data)
     useCleanupStore.setState((s) => ({ errors: [...s.errors, data.message] }))
+    if (isIndexedDbAvailable() && _currentHistoryRecordId !== null) {
+      const current = useCleanupStore.getState()
+      const record = buildCurrentHistoryRecord(current, 'running')
+      if (record) void putRecord(record).catch(() => {})
+    }
   })
 
   source.addEventListener('rate:limited', (e: MessageEvent) => {
@@ -325,6 +495,11 @@ function openSseStream(): void {
     const data: CleanupSummaryEvent = JSON.parse(e.data)
     closeSseStream()
     useCleanupStore.setState({ phase: 'complete', summary: data })
+    if (isIndexedDbAvailable() && _currentHistoryRecordId !== null) {
+      const current = useCleanupStore.getState()
+      const record = buildCurrentHistoryRecord(current, 'complete', data)
+      if (record) void putRecord(record).catch(() => {})
+    }
     startVerificationPolling()
   })
 
@@ -332,6 +507,11 @@ function openSseStream(): void {
     const data: CleanupSummaryEvent = JSON.parse(e.data)
     closeSseStream()
     useCleanupStore.setState({ phase: 'aborted', summary: data })
+    if (isIndexedDbAvailable() && _currentHistoryRecordId !== null) {
+      const current = useCleanupStore.getState()
+      const record = buildCurrentHistoryRecord(current, 'aborted', data)
+      if (record) void putRecord(record).catch(() => {})
+    }
     startVerificationPolling()
   })
 
@@ -387,6 +567,12 @@ async function pollVerification(): Promise<void> {
           }
         : s.verification,
     }))
+
+    if (isIndexedDbAvailable() && _currentHistoryRecordId !== null) {
+      const current = useCleanupStore.getState()
+      const record = buildCurrentHistoryRecord(current, current.phase as CleanupHistoryRecord['status'])
+      if (record) void putRecord(record).catch(() => {})
+    }
 
     if (!stop) {
       const delay = getNextPollIntervalMs(pollCount, _verificationStartEpoch)

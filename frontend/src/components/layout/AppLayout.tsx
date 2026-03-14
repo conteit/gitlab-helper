@@ -3,9 +3,9 @@ import { Link, Outlet } from 'react-router'
 import { LogOut, Shield } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useInstanceHealthStore } from '../../stores/useInstanceHealthStore'
+import { detectIndexedDbAvailable, recoverStaleRecords } from '../../db/cleanupHistoryDb'
 import { HealthBar } from '../health-bar/HealthBar'
 import { UserMenu } from './UserMenu'
-import { AppFooter } from './AppFooter'
 
 export function AppLayout() {
   const { user, logout } = useAuth()
@@ -19,6 +19,10 @@ export function AppLayout() {
   // isAdmin controls endpoint selection: admin gets full data + Sidekiq; non-admin gets storage summary only.
   useEffect(() => {
     startPolling(isAdmin)
+    // Probe IndexedDB availability and recover any stale records (fire-and-forget)
+    void detectIndexedDbAvailable().then((available) => {
+      if (available) void recoverStaleRecords()
+    })
     return () => stopPolling()
   }, [startPolling, stopPolling, isAdmin])
 
@@ -75,7 +79,6 @@ export function AppLayout() {
       </main>
 
       <HealthBar />
-      <AppFooter />
     </div>
   )
 }
