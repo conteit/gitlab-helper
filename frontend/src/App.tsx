@@ -13,6 +13,7 @@ import { AdminActionsPage } from './pages/admin/AdminActionsPage'
 import { AdminActionFormPage } from './pages/admin/AdminActionFormPage'
 import { AdminUsersPage } from './pages/admin/AdminUsersPage'
 import { AdminAuditLogPage } from './pages/admin/AdminAuditLogPage'
+import { AdminMonitoringPage } from './pages/admin/AdminMonitoringPage'
 
 // Root layout: wraps all routes in AuthProvider (inside Router context so useNavigate works)
 function RootLayout() {
@@ -78,6 +79,10 @@ const router = createBrowserRouter([
                       {
                         path: '/admin/audit-log',
                         element: <AdminAuditLogPage />,
+                      },
+                      {
+                        path: '/admin/monitoring',
+                        element: <AdminMonitoringPage />,
                       },
                     ],
                   },

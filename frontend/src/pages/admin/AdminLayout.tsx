@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
-import { Zap, Users, ScrollText, Menu, X, Shield } from 'lucide-react'
+import { Zap, Users, ScrollText, Menu, X, Shield, HardDrive } from 'lucide-react'
 
 const navItems = [
   { label: 'Actions', href: '/admin', icon: Zap, end: true },
   { label: 'Users', href: '/admin/users', icon: Users, end: false },
   { label: 'Audit Log', href: '/admin/audit-log', icon: ScrollText, end: false },
+  { label: 'Storage', href: '/admin/monitoring', icon: HardDrive, end: false },
 ]
 
 export function AdminLayout() {
