@@ -1,5 +1,29 @@
 # Milestones
 
+## v1.4 GitLab Instance Monitoring & Artifact Cleanup (Shipped: 2026-03-14)
+
+**Phases completed:** 6 phases, 21 plans, ~40 tasks
+**Stats:** 129 commits, 137 files, 22,006 insertions / 137 deletions, 14 days (2026-02-28 → 2026-03-14)
+**Git range:** 58db41b..95acd83
+
+**Delivered:** Admins can monitor GitLab instance storage pressure and Sidekiq load in real-time, explore and filter artifacts per project, execute batched bulk cleanup with SSE progress tracking, and review persistent cleanup history across sessions.
+
+**Key accomplishments:**
+- Backend GraphQL proxy with GID helpers, rate-limit backoff, and SSE cleanup streaming
+- Persistent Health Bar with storage gauge, Sidekiq status dot, and centralised polling lifecycle
+- Storage Overview Dashboard with donut chart, top-10 projects bar chart, and budget utilization indicator
+- Artifact Explorer with virtual scrolling, filtering, lock detection, CSV export, and NDJSON streaming
+- Batched cleanup execution with real-time SSE progress, abort capability, and post-deletion verification polling
+- IndexedDB-backed cleanup history with status badges, JSON export, and Safari private-mode fallback
+
+### Known Tech Debt
+- `cleanup-executor.test.ts` has pre-existing `afterEach is not defined` ReferenceError — test file partially broken since commit `3bd7143`
+- All monitoring routes silently return 404 when `GITLAB_URL`/`GITLAB_TOKEN` env vars are absent — no startup warning for operators
+- `/api/admin/monitoring/cleanup/status` route is functional and consumed but was not in the original API inventory documentation
+- ARTF-01 and ARTF-06 traceability labels were stale ("Pending" instead of "Complete") — corrected during audit
+
+---
+
 ## v1.1 Hardening (Shipped: 2026-03-02)
 
 **Phases completed:** 4 phases, 6 plans, 12 tasks

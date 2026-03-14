@@ -93,17 +93,69 @@
 
 ---
 
+## Milestone: v1.4 — GitLab Instance Monitoring & Artifact Cleanup
+
+**Shipped:** 2026-03-14
+**Phases:** 6 | **Plans:** 21 | **Commits:** 129
+
+### What Was Built
+- Backend GraphQL proxy with GID helpers, rate-limit backoff, and SSE cleanup streaming
+- Persistent Health Bar with storage gauge, Sidekiq status dot, and centralised polling lifecycle
+- Storage Overview Dashboard with donut chart, top-10 projects bar chart, and budget utilization indicator
+- Artifact Explorer with virtual scrolling, filtering, lock detection, CSV export, and NDJSON streaming
+- Batched cleanup execution with real-time SSE progress, abort capability, and post-deletion verification
+- IndexedDB-backed cleanup history with status badges, JSON export, and Safari private-mode fallback
+
+### What Worked
+- TDD pattern (pure helper functions first, then UI) produced testable code with minimal rework
+- Centralised polling lifecycle in AppLayout prevented the timer duplication bugs that plagued earlier iterations
+- Gap-closure plans (11-03, 11-04, 12-04) continued to be effective for pre-ship polish
+- NDJSON streaming with async generators provided natural backpressure for large artifact lists
+- Module-level timer handles outside Zustand state eliminated re-render-triggered duplicate intervals
+- Milestone audit (32/32 requirements, 38/38 integration points) validated completeness before archival
+
+### What Was Inefficient
+- Phase 11 required two gap-closure plans (11-03, 11-04) — initial implementation underestimated Health Bar complexity
+- `cleanup-executor.test.ts` broken since Phase 10 commit 3bd7143 — `afterEach is not defined` error not caught until milestone audit
+- STATE.md accumulated 40+ decisions inline that are better suited for phase SUMMARY.md frontmatter
+- Storage gauge used absolute byte thresholds because self-managed GitLab has no disk quota API — workaround, not ideal
+
+### Patterns Established
+- Zustand store with module-level timer handles: polling state inside store, timer refs outside to prevent re-render loops
+- Pure helper + DOM side-effect separation: `buildArtifactsCsvString()` (testable) alongside `exportArtifactsCSV()` (DOM download)
+- Fire-and-forget IndexedDB writes: `void ...catch(() => {})` pattern ensures DB writes never block critical execution paths
+- NDJSON streaming route: async generator → for-await-of → NDJSON line writes for natural backpressure
+- Individual Zustand selectors (not object selectors) to avoid Zustand v5 referential equality re-render issues
+- `replace: true` in setSearchParams for tab switching — prevents history stack pollution
+
+### Key Lessons
+1. Two Zustand stores with explicit start/stop lifecycle prevented CPU exhaustion — centralised timer ownership is essential
+2. Pure function extraction enables TDD without DOM dependencies — pattern should be default for all future data transformations
+3. Gap-closure plans scale: this milestone used 3 (phases 11, 11, 12) and each caught real issues
+4. IndexedDB local-first approach works well for PWA audit logs — avoids server schema changes and stays consistent with PWA philosophy
+5. SSE EventSource should be opened before POST request to avoid race conditions with early events
+6. Absolute byte thresholds are a pragmatic workaround when no quota API exists, but should be configurable (env var) in future
+
+### Cost Observations
+- Model mix: primarily opus for execution, balanced profile
+- Sessions: ~8 sessions across 14 days
+- Notable: 22,006 lines added across 137 files — largest milestone by code volume
+
+---
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
 
-| Milestone | Phases | Plans | Key Change |
-|-----------|--------|-------|------------|
-| v1.0 | 5 | 21 | Baseline — established verification checkpoint pattern |
-| v1.1 | 4 | 6 | Gap-closure phases validated; SUMMARY frontmatter gap identified |
+| Milestone | Phases | Plans | Commits | Key Change |
+|-----------|--------|-------|---------|------------|
+| v1.0 | 5 | 21 | 107 | Baseline — established verification checkpoint pattern |
+| v1.1 | 4 | 6 | 55 | Gap-closure phases validated; SUMMARY frontmatter gap identified |
+| v1.4 | 6 | 21 | 129 | TDD pure-helper pattern; centralised polling lifecycle; NDJSON streaming |
 
 ### Top Lessons (Verified Across Milestones)
 
-1. Milestone audits consistently catch real gaps — worth the cost every time (v1.0: DASH-04/06, v1.1: ADMIN-06)
-2. Gap-closure phases (Phase 5 in v1.0, Phase 9 in v1.1) are a reliable pattern for pre-ship polish
-3. Research phases pay for themselves by surfacing platform differences (SSE in v1.0, Docker Stack in v1.1) before execution
+1. Milestone audits consistently catch real gaps — worth the cost every time (v1.0: DASH-04/06, v1.1: ADMIN-06, v1.4: test breakage + stale traceability)
+2. Gap-closure phases are a reliable pattern for pre-ship polish (v1.0: Phase 5, v1.1: Phase 9, v1.4: 11-03/11-04/12-04)
+3. Research phases pay for themselves by surfacing platform differences (SSE in v1.0, Docker Stack in v1.1, GitLab GraphQL error model in v1.4)
+4. Pure function extraction enables TDD without DOM dependencies — verified across v1.4 phases 13-15

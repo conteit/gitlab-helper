@@ -27,19 +27,18 @@ Developers can safely trigger specific GitLab pipeline actions without needing e
 - ✓ Admin users implicitly bypass action permissions (no manual grants needed) — v1.1
 - ✓ Distributable production deployment ZIP (bash generator script, configurable port + image tag/registry, no test LDAP) — v1.1
 - ✓ App version displayed in page footer (git tag or tag+SHA for non-tag commits) — v1.1
+- ✓ Instance Health Bar — persistent ambient-awareness strip showing storage pressure, Sidekiq load, and cleanup entry point — v1.4
+- ✓ Storage & Cleanup Admin Section — overview dashboard with donut chart, top projects by artifact size, Sidekiq status — v1.4
+- ✓ Artifact Explorer — project drill-down with filtering, selection, cleanup preview, CSV export — v1.4
+- ✓ Cleanup Execution — batched GraphQL artifact deletion with progress tracking, abort capability — v1.4
+- ✓ Cleanup Verification — post-deletion storage polling with convergence tracking — v1.4
+- ✓ Cleanup History — IndexedDB-backed audit log of all cleanup operations — v1.4
+- ✓ Sidekiq Health Monitoring — compound metrics polling with health status indicators — v1.4
+- ✓ GraphQL Integration — artifact listing and bulk deletion via GitLab GraphQL API — v1.4
 
 ### Active
 
-<!-- Current scope: v1.4 GitLab Instance Monitoring & Artifact Cleanup -->
-
-- [ ] Instance Health Bar — persistent ambient-awareness strip showing storage pressure, Sidekiq load, and cleanup entry point
-- [ ] Storage & Cleanup Admin Section — overview dashboard with donut chart, top projects by artifact size, Sidekiq status
-- [ ] Artifact Explorer — project drill-down with filtering, selection, cleanup preview, CSV export
-- [ ] Cleanup Execution — batched GraphQL artifact deletion with progress tracking, abort capability
-- [ ] Cleanup Verification — post-deletion storage polling with convergence tracking
-- [ ] Cleanup History — IndexedDB-backed audit log of all cleanup operations
-- [ ] Sidekiq Health Monitoring — compound metrics polling with health status indicators
-- [ ] GraphQL Integration — artifact listing and bulk deletion via GitLab GraphQL API
+(No active requirements — next milestone not yet planned)
 
 ### Out of Scope
 
@@ -56,7 +55,7 @@ Developers can safely trigger specific GitLab pipeline actions without needing e
 ## Context
 
 - **Problem:** GitLab's access control doesn't allow fine-grained pipeline action permissions. Developers need to trigger specific scheduled pipelines and play manual jobs but lack the required project-level access.
-- **Shipped:** v1.1 Hardening on 2026-03-02 — 8,701 LOC TypeScript/TSX/CSS/Bash
+- **Shipped:** v1.4 GitLab Instance Monitoring & Artifact Cleanup on 2026-03-14 — 17,148 LOC TypeScript/TSX/CSS
 - **Tech stack:** Fastify v5 + React 19 + SQLite (WAL mode) + Drizzle ORM + Tailwind CSS v4 + shadcn/ui
 - **Deployment:** Docker Compose (nginx frontend, Fastify backend, SQLite volume) with `build-release.sh` for production ZIP generation
 - **Team size:** 15-50 users with 20-50 configured actions across multiple GitLab projects
@@ -94,17 +93,16 @@ Developers can safely trigger specific GitLab pipeline actions without needing e
 | Heredoc compose generation (not sed/awk on dev compose) | Prevents LDAP depends_on inheritance; clean Stack-compatible output | ✓ Good |
 | Two-layer secrets guard in build-release.sh | zipinfo path check + unzip content grep for glpat- tokens | ✓ Good — defense in depth |
 
-## Current Milestone: v1.4 GitLab Instance Monitoring & Artifact Cleanup
+## Key Decisions (v1.4)
 
-**Goal:** Add ambient GitLab instance health monitoring and managed artifact cleanup workflows to the PWA, enabling admins to monitor storage pressure and Sidekiq load, explore artifacts per project, and execute bulk cleanups with full lifecycle tracking.
-
-**Target features:**
-- Instance Health Bar (persistent strip above footer with storage gauge, Sidekiq summary, cleanup quick action)
-- Storage & Cleanup Admin Section (overview dashboard, artifact explorer, cleanup execution + verification)
-- Cleanup History (IndexedDB audit log with export capability)
-- GraphQL API integration for artifact listing and bulk deletion
-
-**Spec:** `gitlab-monitoring-spec.md` (detailed architecture, API integration, UX state machine)
+| Decision | Rationale | Outcome |
+|----------|-----------|---------|
+| All GitLab API calls proxy through Fastify backend | Token never reaches browser; centralizes audit | ✓ Good |
+| Two Zustand stores with explicit start/stop lifecycle | Prevents CPU exhaustion from orphaned timers | ✓ Good |
+| IndexedDB for cleanup history (local-first) | PWA-consistent; avoids SQLite schema changes | ✓ Good |
+| Storage scan suspended during cleanup | Shares admin token rate-limit budget (2000 req/10 min) | ✓ Good |
+| NDJSON streaming for artifact loading | Natural backpressure control with async generators | ✓ Good |
+| Absolute byte thresholds for storage gauge | No disk quota API on self-managed GitLab | ✓ Good |
 
 ---
-*Last updated: 2026-03-13 after v1.4 milestone start*
+*Last updated: 2026-03-14 after v1.4 milestone completion*
