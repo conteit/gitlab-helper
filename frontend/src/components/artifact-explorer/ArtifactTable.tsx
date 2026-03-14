@@ -57,10 +57,9 @@ export function ArtifactTable({ jobs, lockedJobIds, selectedJobIds, onToggleSele
                   top: 0,
                   left: 0,
                   width: '100%',
+                  height: `${virtualItem.size}px`,
                   transform: `translateY(${virtualItem.start}px)`,
                 }}
-                ref={virtualizer.measureElement}
-                data-index={virtualItem.index}
               >
                 <ArtifactTableRow
                   job={job}
