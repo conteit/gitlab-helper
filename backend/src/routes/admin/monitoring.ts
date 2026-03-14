@@ -20,6 +20,19 @@ export async function monitoringRoutes(
   fastify: FastifyInstance,
   opts: MonitoringRouteOpts
 ): Promise<void> {
+  // GET /monitoring/config — Returns instance configuration values for the frontend.
+  // Currently exposes storageLimitBytes derived from STORAGE_LIMIT_GB env var.
+  // Optional: set STORAGE_LIMIT_GB to a positive integer (GB) to show budget utilization.
+  fastify.get('/config', async (_request, reply) => {
+    const raw = process.env.STORAGE_LIMIT_GB;
+    const limitGB = parseInt(raw ?? '', 10);
+    const storageLimitBytes =
+      Number.isInteger(limitGB) && limitGB > 0
+        ? limitGB * 1024 * 1024 * 1024
+        : null;
+    return reply.send({ success: true, data: { storageLimitBytes } });
+  });
+
   // GET /monitoring/sidekiq — Sidekiq compound metrics
   fastify.get('/sidekiq', async (_request, reply) => {
     try {
