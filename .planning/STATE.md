@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.4
 milestone_name: GitLab Instance Monitoring & Artifact Cleanup
 status: executing
-stopped_at: Completed 14-cleanup-execution-verification/14-01-PLAN.md
-last_updated: "2026-03-14T11:49:34.610Z"
+stopped_at: Completed 14-cleanup-execution-verification/14-02-PLAN.md
+last_updated: "2026-03-14T11:53:18.270Z"
 last_activity: "2026-03-13 — Phase 11 Plan 01 complete: Zustand health store, helper functions, storage summary endpoint"
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 18
-  completed_plans: 16
+  completed_plans: 17
   percent: 40
 ---
 
@@ -73,6 +73,8 @@ Recent decisions affecting v1.4:
 - [Phase 13-artifact-explorer]: artifactLoader optional in opts interfaces — returns 501 Not Implemented when absent, avoids blocking route registration
 - [Phase 14-cleanup-execution-verification]: CSV export fires on ConfirmationModal confirm click (not on Start Cleanup) to avoid double-export if user cancels and retries
 - [Phase 14-cleanup-execution-verification]: SSE EventSource opened before POST /cleanup/start to avoid race condition with early batch:progress events
+- [Phase 14-cleanup-execution-verification]: RateLimitNotice extracted as separate subcomponent so its countdown useEffect is scoped to its own mount/unmount lifecycle
+- [Phase 14-cleanup-execution-verification]: Errored counter uses button element for accessibility; disabled when errors.length === 0
 
 ### Pending Todos
 
@@ -90,6 +92,6 @@ None
 
 ## Session Continuity
 
-Last session: 2026-03-14T11:49:34.607Z
-Stopped at: Completed 14-cleanup-execution-verification/14-01-PLAN.md
+Last session: 2026-03-14T11:53:11.694Z
+Stopped at: Completed 14-cleanup-execution-verification/14-02-PLAN.md
 Resume file: None

@@ -37,8 +37,8 @@ Requirements for GitLab Instance Monitoring & Artifact Cleanup milestone.
 
 - [x] **CLEN-01**: Admin can initiate cleanup with a pre-flight confirmation modal showing artifact count, space to reclaim, and irreversibility warning
 - [x] **CLEN-02**: Cleanup uses GraphQL `bulkDestroyJobArtifacts` mutation in batches of 20 with configurable inter-batch delay (default 500ms)
-- [ ] **CLEN-03**: Admin can see real-time cleanup progress via SSE (batch count, processed/confirmed/errors, elapsed time, estimated remaining)
-- [ ] **CLEN-04**: Admin can abort remaining batches during cleanup execution without rolling back completed deletions
+- [x] **CLEN-03**: Admin can see real-time cleanup progress via SSE (batch count, processed/confirmed/errors, elapsed time, estimated remaining)
+- [x] **CLEN-04**: Admin can abort remaining batches during cleanup execution without rolling back completed deletions
 - [x] **CLEN-05**: Cleanup handles rate limiting with exponential backoff on 429 responses and continues past individual artifact errors
 
 ### Cleanup Verification
@@ -113,8 +113,8 @@ Requirements for GitLab Instance Monitoring & Artifact Cleanup milestone.
 | ARTF-06 | Phase 13 | Pending |
 | CLEN-01 | Phase 14 | Complete |
 | CLEN-02 | Phase 14 | Complete |
-| CLEN-03 | Phase 14 | Pending |
-| CLEN-04 | Phase 14 | Pending |
+| CLEN-03 | Phase 14 | Complete |
+| CLEN-04 | Phase 14 | Complete |
 | CLEN-05 | Phase 14 | Complete |
 | VRFY-01 | Phase 14 | Pending |
 | VRFY-02 | Phase 14 | Pending |
