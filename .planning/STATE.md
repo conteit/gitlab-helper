@@ -81,6 +81,7 @@ Recent decisions affecting v1.4:
 ### Pending Todos
 
 - Swap locked/cleaned counts between summary line and table rows (2026-03-14)
+- Show pending reclaim on storage bar and distinguish no-limit mode (2026-03-14)
 
 ### Blockers/Concerns
 
