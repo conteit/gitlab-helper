@@ -36,7 +36,7 @@
 - [x] **Phase 10: Backend Proxy & API Foundation** — Fastify monitoring routes, GraphQL client, and SSE/concurrency contracts (completed 2026-03-13)
 - [x] **Phase 11: State Stores & Health Bar** — Zustand stores with centralised polling lifecycle and persistent ambient Health Bar (completed 2026-03-13)
 - [x] **Phase 12: Storage Overview Dashboard** — Storage breakdown charts, top-projects ranking, and Sidekiq status panel (completed 2026-03-14)
-- [ ] **Phase 13: Artifact Explorer** — Per-project virtual-scrolled artifact table with filtering, selection, preview, and CSV export
+- [x] **Phase 13: Artifact Explorer** — Per-project virtual-scrolled artifact table with filtering, selection, preview, and CSV export (completed 2026-03-14)
 - [ ] **Phase 14: Cleanup Execution & Verification** — Batched GraphQL deletion with SSE progress, abort, and post-deletion verification
 - [ ] **Phase 15: Cleanup History** — IndexedDB-backed audit log with status badges and Safari private-mode fallback
 
@@ -103,7 +103,7 @@ Plans:
   4. The cleanup preview panel updates live as selections change, showing current size, size of selection, and predicted size after deletion
   5. Clicking "Export CSV" downloads a file containing job ID, artifact name, size, created date, and pipeline ref for every selected artifact
   6. A project with thousands of jobs scrolls smoothly without frame drops (virtual scrolling active)
-**Plans:** 3/4 plans executed
+**Plans:** 4/4 plans complete
 Plans:
 - [ ] 13-01-PLAN.md — Types + pure helpers (lock detection, filters, CSV, preview) with TDD
 - [ ] 13-02-PLAN.md — Backend ArtifactLoader service + NDJSON streaming endpoint
@@ -149,6 +149,6 @@ Plans:
 | 10. Backend Proxy & API Foundation | v1.4 | 3/3 | Complete | 2026-03-13 |
 | 11. State Stores & Health Bar | v1.4 | 4/4 | Complete | 2026-03-13 |
 | 12. Storage Overview Dashboard | v1.4 | 4/4 | Complete | 2026-03-14 |
-| 13. Artifact Explorer | 3/4 | In Progress|  | - |
+| 13. Artifact Explorer | 4/4 | Complete   | 2026-03-14 | - |
 | 14. Cleanup Execution & Verification | v1.4 | 0/TBD | Not started | - |
 | 15. Cleanup History | v1.4 | 0/TBD | Not started | - |
