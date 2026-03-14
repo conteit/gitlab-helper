@@ -37,7 +37,7 @@
 - [x] **Phase 11: State Stores & Health Bar** — Zustand stores with centralised polling lifecycle and persistent ambient Health Bar (completed 2026-03-13)
 - [x] **Phase 12: Storage Overview Dashboard** — Storage breakdown charts, top-projects ranking, and Sidekiq status panel (completed 2026-03-14)
 - [x] **Phase 13: Artifact Explorer** — Per-project virtual-scrolled artifact table with filtering, selection, preview, and CSV export (completed 2026-03-14)
-- [ ] **Phase 14: Cleanup Execution & Verification** — Batched GraphQL deletion with SSE progress, abort, and post-deletion verification
+- [x] **Phase 14: Cleanup Execution & Verification** — Batched GraphQL deletion with SSE progress, abort, and post-deletion verification (completed 2026-03-14)
 - [ ] **Phase 15: Cleanup History** — IndexedDB-backed audit log with status badges and Safari private-mode fallback
 
 ## Phase Details
@@ -120,7 +120,7 @@ Plans:
   3. Clicking "Abort" stops submission of remaining batches immediately; already-processed batches are not rolled back and the final counts reflect what was actually deleted
   4. On a 429 response the executor pauses with exponential backoff, shows a "rate limited — retrying" message, and resumes automatically; individual artifact errors do not abort the entire run
   5. After execution completes, the verification view shows before/expected/actual storage sizes polling every 60 seconds, with a prominently displayed "GitLab statistics update asynchronously (~90 min)" notice from the first poll; confirmed deletion count is shown as a stable green state regardless of statistics lag
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 Plans:
 - [ ] 14-01-PLAN.md — Artifact ID data model + useCleanupStore + ConfirmationModal + CleanupPreviewPanel rewire
 - [ ] 14-02-PLAN.md — CleanupProgressCard + ArtifactExplorerPage conditional rendering
@@ -154,5 +154,5 @@ Plans:
 | 11. State Stores & Health Bar | v1.4 | 4/4 | Complete | 2026-03-13 |
 | 12. Storage Overview Dashboard | v1.4 | 4/4 | Complete | 2026-03-14 |
 | 13. Artifact Explorer | 4/4 | Complete   | 2026-03-14 | - |
-| 14. Cleanup Execution & Verification | 2/3 | In Progress|  | - |
+| 14. Cleanup Execution & Verification | 3/3 | Complete   | 2026-03-14 | - |
 | 15. Cleanup History | v1.4 | 0/TBD | Not started | - |

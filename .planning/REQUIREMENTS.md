@@ -43,9 +43,9 @@ Requirements for GitLab Instance Monitoring & Artifact Cleanup milestone.
 
 ### Cleanup Verification
 
-- [ ] **VRFY-01**: After cleanup completes, admin can see verification view polling project storage statistics every 60 seconds showing before/expected/actual size convergence
-- [ ] **VRFY-02**: Verification auto-stops when actual size reaches within 5% of expected, two consecutive polls show no change, or 15 minutes elapse
-- [ ] **VRFY-03**: Verification communicates that GitLab statistics update asynchronously (~90 minutes) and actual values may lag
+- [x] **VRFY-01**: After cleanup completes, admin can see verification view polling project storage statistics every 60 seconds showing before/expected/actual size convergence
+- [x] **VRFY-02**: Verification auto-stops when actual size reaches within 5% of expected, two consecutive polls show no change, or 15 minutes elapse
+- [x] **VRFY-03**: Verification communicates that GitLab statistics update asynchronously (~90 minutes) and actual values may lag
 
 ### Cleanup History
 
@@ -116,9 +116,9 @@ Requirements for GitLab Instance Monitoring & Artifact Cleanup milestone.
 | CLEN-03 | Phase 14 | Complete |
 | CLEN-04 | Phase 14 | Complete |
 | CLEN-05 | Phase 14 | Complete |
-| VRFY-01 | Phase 14 | Pending |
-| VRFY-02 | Phase 14 | Pending |
-| VRFY-03 | Phase 14 | Pending |
+| VRFY-01 | Phase 14 | Complete |
+| VRFY-02 | Phase 14 | Complete |
+| VRFY-03 | Phase 14 | Complete |
 | HIST-01 | Phase 15 | Pending |
 | HIST-02 | Phase 15 | Pending |
 | HIST-03 | Phase 15 | Pending |
