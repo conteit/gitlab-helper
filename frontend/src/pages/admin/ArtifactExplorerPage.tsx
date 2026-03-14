@@ -14,6 +14,11 @@ import { ArtifactTable } from '../../components/artifact-explorer/ArtifactTable'
 import { ArtifactFilters } from '../../components/artifact-explorer/ArtifactFilters'
 import { CleanupPreviewPanel } from '../../components/artifact-explorer/CleanupPreviewPanel'
 
+const EMPTY_PROJECTS: { id: number; name: string; artifactBytes: number }[] = []
+const EMPTY_JOBS: never[] = []
+const EMPTY_SET = new Set<number>()
+function noop() {}
+
 export function ArtifactExplorerPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const projectIdParam = searchParams.get('projectId')
@@ -27,7 +32,7 @@ export function ArtifactExplorerPage() {
   const lockedJobIds = useArtifactStore((s) => s.lockedJobIds)
   const filters = useArtifactStore((s) => s.filters)
 
-  const allJobs = useArtifactStore((s) => s.getActiveJobs())
+  const allJobs = useArtifactStore((s) => s.activeJobs)
 
   // Derive filter dropdown options from allJobs
   const uniqueRefs = useMemo(
@@ -85,7 +90,7 @@ export function ArtifactExplorerPage() {
   )
 
   // Resolve project name from instance health store's top projects list
-  const topProjects = useInstanceHealthStore((s) => s.storage?.topProjects ?? [])
+  const topProjects = useInstanceHealthStore((s) => s.storage?.topProjects ?? EMPTY_PROJECTS)
   const projectName = useMemo(() => {
     if (activeProjectId === null) return 'project'
     return topProjects.find((p) => p.id === activeProjectId)?.name ?? `project-${activeProjectId}`
@@ -244,10 +249,10 @@ export function ArtifactExplorerPage() {
       {/* Empty state - loaded but no artifacts */}
       {!isLoading && !error && activeProjectId !== null && allJobs.length === 0 && loadedCount === 0 && totalEstimate !== null && (
         <ArtifactTable
-          jobs={[]}
-          lockedJobIds={new Set()}
-          selectedJobIds={new Set()}
-          onToggleSelect={() => {}}
+          jobs={EMPTY_JOBS}
+          lockedJobIds={EMPTY_SET}
+          selectedJobIds={EMPTY_SET}
+          onToggleSelect={noop}
         />
       )}
 

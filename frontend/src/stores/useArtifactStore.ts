@@ -3,12 +3,15 @@ import type { GitLabJob, ArtifactFilters, NdjsonMessage } from '../components/ar
 import { DEFAULT_FILTERS } from '../components/artifact-explorer/artifact-types'
 import { computeLockedJobIds } from '../components/artifact-explorer/artifact-helpers'
 
-// Module-level AbortController ref — prevents re-renders and allows cancellation
+// Module-level refs — outside Zustand state to avoid re-renders
 let activeAbortController: AbortController | null = null
+let streamingJobs: GitLabJob[] = []
 
 interface ArtifactState {
   projectCache: Map<number, GitLabJob[]>
   activeProjectId: number | null
+  /** Jobs for the active project — set once on load completion or cache hit */
+  activeJobs: GitLabJob[]
   isLoading: boolean
   loadedCount: number
   totalEstimate: number | null
@@ -27,13 +30,13 @@ interface ArtifactActions {
   clearSelection(): void
   setFilters(partial: Partial<ArtifactFilters>): void
   resetFilters(): void
-  getActiveJobs(): GitLabJob[]
 }
 
 export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
   (set, get) => ({
     projectCache: new Map(),
     activeProjectId: null,
+    activeJobs: [],
     isLoading: false,
     loadedCount: 0,
     totalEstimate: null,
@@ -54,6 +57,7 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
       if (cached) {
         set({
           activeProjectId: projectId,
+          activeJobs: cached,
           lockedJobIds: computeLockedJobIds(cached),
           loadedCount: cached.length,
           isLoading: false,
@@ -65,9 +69,11 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
 
       const controller = new AbortController()
       activeAbortController = controller
+      streamingJobs = []
 
       set({
         activeProjectId: projectId,
+        activeJobs: [],
         isLoading: true,
         loadedCount: 0,
         totalEstimate: null,
@@ -90,7 +96,6 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
 
         const decoder = new TextDecoder()
         let buffer = ''
-        const allJobs: GitLabJob[] = []
 
         while (true) {
           const { done, value } = await reader.read()
@@ -98,7 +103,6 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
 
           buffer += decoder.decode(value, { stream: true })
           const lines = buffer.split('\n')
-          // Keep the last partial line in buffer
           buffer = lines.pop() ?? ''
 
           for (const line of lines) {
@@ -108,24 +112,25 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
             const msg: NdjsonMessage = JSON.parse(trimmed)
 
             if (msg.type === 'batch') {
-              allJobs.push(...msg.jobs)
+              streamingJobs.push(...msg.jobs)
+              // Only update counter during streaming — no Map/array copies
+              set({ loadedCount: streamingJobs.length })
+            } else if (msg.type === 'done') {
+              // Streaming complete — materialize jobs into state once
+              const finalJobs = [...streamingJobs]
               const cache = new Map(get().projectCache)
-              cache.set(projectId, [...allJobs])
+              cache.set(projectId, finalJobs)
               set({
                 projectCache: cache,
-                loadedCount: allJobs.length,
-                lockedJobIds: computeLockedJobIds(allJobs),
-              })
-            } else if (msg.type === 'done') {
-              set({
+                activeJobs: finalJobs,
+                lockedJobIds: computeLockedJobIds(finalJobs),
                 isLoading: false,
                 totalEstimate: msg.totalFetched,
+                loadedCount: finalJobs.length,
               })
+              streamingJobs = []
             } else if (msg.type === 'error') {
-              set({
-                error: msg.message,
-                isLoading: false,
-              })
+              set({ error: msg.message, isLoading: false })
             }
           }
         }
@@ -134,26 +139,39 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
         if (buffer.trim()) {
           const msg: NdjsonMessage = JSON.parse(buffer.trim())
           if (msg.type === 'batch') {
-            allJobs.push(...msg.jobs)
+            streamingJobs.push(...msg.jobs)
+            set({ loadedCount: streamingJobs.length })
+          } else if (msg.type === 'done') {
+            const finalJobs = [...streamingJobs]
             const cache = new Map(get().projectCache)
-            cache.set(projectId, [...allJobs])
+            cache.set(projectId, finalJobs)
             set({
               projectCache: cache,
-              loadedCount: allJobs.length,
-              lockedJobIds: computeLockedJobIds(allJobs),
+              activeJobs: finalJobs,
+              lockedJobIds: computeLockedJobIds(finalJobs),
+              isLoading: false,
+              totalEstimate: msg.totalFetched,
+              loadedCount: finalJobs.length,
             })
-          } else if (msg.type === 'done') {
-            set({ isLoading: false, totalEstimate: msg.totalFetched })
+            streamingJobs = []
           } else if (msg.type === 'error') {
             set({ error: msg.message, isLoading: false })
           }
         }
 
-        // Ensure final cache state
-        if (allJobs.length > 0) {
+        // If stream ended without a 'done' message, finalize from accumulated jobs
+        if (streamingJobs.length > 0) {
+          const finalJobs = [...streamingJobs]
           const cache = new Map(get().projectCache)
-          cache.set(projectId, allJobs)
-          set({ projectCache: cache })
+          cache.set(projectId, finalJobs)
+          set({
+            projectCache: cache,
+            activeJobs: finalJobs,
+            lockedJobIds: computeLockedJobIds(finalJobs),
+            isLoading: false,
+            loadedCount: finalJobs.length,
+          })
+          streamingJobs = []
         }
       } catch (err: unknown) {
         if (err instanceof DOMException && err.name === 'AbortError') return
@@ -180,6 +198,7 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
       if (cached) {
         set({
           activeProjectId: projectId,
+          activeJobs: cached,
           lockedJobIds: computeLockedJobIds(cached),
           loadedCount: cached.length,
           selectedJobIds: new Set(),
@@ -227,10 +246,5 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
       })
     },
 
-    getActiveJobs(): GitLabJob[] {
-      const { activeProjectId, projectCache } = get()
-      if (activeProjectId === null) return []
-      return projectCache.get(activeProjectId) ?? []
-    },
   })
 )

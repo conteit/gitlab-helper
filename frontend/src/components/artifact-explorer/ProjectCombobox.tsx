@@ -3,13 +3,15 @@ import { Search, ChevronDown } from 'lucide-react'
 import { useInstanceHealthStore } from '../../stores/useInstanceHealthStore'
 import { formatBytes } from '../../lib/format-bytes'
 
+const EMPTY_PROJECTS: { id: number; name: string; artifactBytes: number }[] = []
+
 interface ProjectComboboxProps {
   activeProjectId: number | null
   onSelect: (projectId: number) => void
 }
 
 export function ProjectCombobox({ activeProjectId, onSelect }: ProjectComboboxProps) {
-  const topProjects = useInstanceHealthStore((s) => s.storage?.topProjects ?? [])
+  const topProjects = useInstanceHealthStore((s) => s.storage?.topProjects ?? EMPTY_PROJECTS)
   const [isOpen, setIsOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [manualId, setManualId] = useState('')
