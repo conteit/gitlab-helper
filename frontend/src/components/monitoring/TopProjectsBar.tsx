@@ -61,33 +61,7 @@ export function TopProjectsBar({ topProjects }: TopProjectsBarProps) {
 
   return (
     <div className="space-y-3">
-      {/*
-        Stacked bar — iPhone Storage style.
-        Aspect-ratio responsive:
-          - Portrait (default):  flex-direction: row,  full width, fixed height (32px)
-          - Landscape (≥1:1 AR): flex-direction: column-reverse, fixed width (32px), auto height
-        We use an inline <style> for the aspect-ratio media query because Tailwind's
-        arbitrary media query syntax for aspect-ratio is too verbose for class attributes.
-      */}
-      <style>{`
-        .top-projects-bar {
-          display: flex;
-          flex-direction: row;
-          width: 100%;
-          height: 32px;
-          border-radius: 6px;
-          overflow: hidden;
-        }
-        @media (min-aspect-ratio: 1/1) {
-          .top-projects-bar {
-            flex-direction: column-reverse;
-            width: 32px;
-            height: 200px;
-          }
-        }
-      `}</style>
-
-      <div className="top-projects-bar" aria-label="Top projects by artifact size">
+      <div className="flex h-8 w-full overflow-hidden rounded-md" aria-label="Top projects by artifact size">
         {projectsWithColor.map((project, idx) => {
           const isHighlighted = highlightedId === project.id;
           const isDimmed = highlightedId !== null && !isHighlighted;

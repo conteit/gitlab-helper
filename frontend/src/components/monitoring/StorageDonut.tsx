@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { TYPE_LABELS, SEGMENT_COLORS } from '../../lib/storage-labels';
 import { formatBytes } from '../../lib/format-bytes';
 
@@ -106,6 +107,7 @@ interface StorageDonutProps {
 export function StorageDonut({ byType, totalBytes, storageLimitBytes }: StorageDonutProps) {
   const segments = computeDonutSegments(byType, totalBytes, storageLimitBytes);
   const hasLimit = storageLimitBytes !== null && storageLimitBytes > 0;
+  const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
 
   // Legend shows all individual byType entries (not merged), sorted largest first
   const legendEntries = Object.entries(byType)
@@ -134,20 +136,29 @@ export function StorageDonut({ byType, totalBytes, storageLimitBytes }: StorageD
           />
 
           {/* Segments */}
-          {segments.map((seg) => (
-            <circle
-              key={seg.key}
-              cx="100"
-              cy="100"
-              r={RADIUS}
-              fill="none"
-              stroke={seg.color}
-              strokeWidth="28"
-              strokeDasharray={seg.dashArray}
-              strokeDashoffset={seg.dashOffset}
-              style={{ transition: 'stroke-dashoffset 0.3s ease' }}
-            />
-          ))}
+          {segments.map((seg) => {
+            const isDimmed = highlightedKey !== null && highlightedKey !== seg.key;
+            return (
+              <circle
+                key={seg.key}
+                cx="100"
+                cy="100"
+                r={RADIUS}
+                fill="none"
+                stroke={seg.color}
+                strokeWidth="28"
+                strokeDasharray={seg.dashArray}
+                strokeDashoffset={seg.dashOffset}
+                style={{
+                  opacity: isDimmed ? 0.35 : 1,
+                  transition: 'opacity 150ms ease, stroke-dashoffset 0.3s ease',
+                  cursor: 'pointer',
+                }}
+                onMouseEnter={() => setHighlightedKey(seg.key)}
+                onMouseLeave={() => setHighlightedKey(null)}
+              />
+            );
+          })}
 
           {/* Center text */}
           {hasLimit ? (
@@ -207,34 +218,51 @@ export function StorageDonut({ byType, totalBytes, storageLimitBytes }: StorageD
         {legendEntries.length === 0 && (
           <p className="text-sm text-muted-foreground">No storage data available.</p>
         )}
-        {legendEntries.map(([key, bytes]) => (
-          <div key={key} className="flex items-center gap-2 min-w-0">
-            <span
-              className="inline-block h-3 w-3 shrink-0 rounded-full"
-              style={{ backgroundColor: SEGMENT_COLORS[key] ?? '#94a3b8' }}
-              aria-hidden="true"
-            />
-            <span className="min-w-0 flex-1 truncate text-sm text-foreground">
-              {TYPE_LABELS[key] ?? key}
-            </span>
-            <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
-              {formatBytes(bytes)}
-            </span>
-          </div>
-        ))}
-        {hasLimit && (
-          <div className="flex items-center gap-2 mt-1 border-t border-border pt-1.5">
-            <span
-              className="inline-block h-3 w-3 shrink-0 rounded-full"
-              style={{ backgroundColor: SEGMENT_COLORS['free'] }}
-              aria-hidden="true"
-            />
-            <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">Free</span>
-            <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
-              {formatBytes(Math.max(0, storageLimitBytes! - totalBytes))}
-            </span>
-          </div>
-        )}
+        {legendEntries.map(([key, bytes]) => {
+          const isDimmed = highlightedKey !== null && highlightedKey !== key;
+          return (
+            <div
+              key={key}
+              className="flex items-center gap-2 min-w-0"
+              style={{ opacity: isDimmed ? 0.35 : 1, transition: 'opacity 150ms ease', cursor: 'default' }}
+              onMouseEnter={() => setHighlightedKey(key)}
+              onMouseLeave={() => setHighlightedKey(null)}
+            >
+              <span
+                className="inline-block h-3 w-3 shrink-0 rounded-full"
+                style={{ backgroundColor: SEGMENT_COLORS[key] ?? '#94a3b8' }}
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+                {TYPE_LABELS[key] ?? key}
+              </span>
+              <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
+                {formatBytes(bytes)}
+              </span>
+            </div>
+          );
+        })}
+        {hasLimit && (() => {
+          const isDimmedFree = highlightedKey !== null && highlightedKey !== 'free';
+          return (
+            <div
+              className="flex items-center gap-2 mt-1 border-t border-border pt-1.5"
+              style={{ opacity: isDimmedFree ? 0.35 : 1, transition: 'opacity 150ms ease', cursor: 'default' }}
+              onMouseEnter={() => setHighlightedKey('free')}
+              onMouseLeave={() => setHighlightedKey(null)}
+            >
+              <span
+                className="inline-block h-3 w-3 shrink-0 rounded-full"
+                style={{ backgroundColor: SEGMENT_COLORS['free'] }}
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">Free</span>
+              <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
+                {formatBytes(Math.max(0, storageLimitBytes! - totalBytes))}
+              </span>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );
