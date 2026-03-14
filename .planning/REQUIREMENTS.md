@@ -49,9 +49,9 @@ Requirements for GitLab Instance Monitoring & Artifact Cleanup milestone.
 
 ### Cleanup History
 
-- [ ] **HIST-01**: Admin can view reverse-chronological list of all cleanup operations with status badges (verified, partial, unverified)
-- [ ] **HIST-02**: Each history entry shows timestamp, project, artifact count (requested/confirmed/skipped/failed), size (before/expected/actual), duration, and verification status
-- [ ] **HIST-03**: Cleanup history persists in IndexedDB across sessions with graceful fallback for Safari private mode
+- [x] **HIST-01**: Admin can view reverse-chronological list of all cleanup operations with status badges (verified, partial, unverified)
+- [x] **HIST-02**: Each history entry shows timestamp, project, artifact count (requested/confirmed/skipped/failed), size (before/expected/actual), duration, and verification status
+- [x] **HIST-03**: Cleanup history persists in IndexedDB across sessions with graceful fallback for Safari private mode
 
 ### API Integration
 
@@ -119,9 +119,9 @@ Requirements for GitLab Instance Monitoring & Artifact Cleanup milestone.
 | VRFY-01 | Phase 14 | Complete |
 | VRFY-02 | Phase 14 | Complete |
 | VRFY-03 | Phase 14 | Complete |
-| HIST-01 | Phase 15 | Pending |
-| HIST-02 | Phase 15 | Pending |
-| HIST-03 | Phase 15 | Pending |
+| HIST-01 | Phase 15 | Complete |
+| HIST-02 | Phase 15 | Complete |
+| HIST-03 | Phase 15 | Complete |
 
 **Coverage:**
 - v1.4 requirements: 32 total
