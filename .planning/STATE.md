@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.4
 milestone_name: GitLab Instance Monitoring & Artifact Cleanup
 status: executing
-stopped_at: Phase 12 context gathered
-last_updated: "2026-03-14T05:06:35.115Z"
+stopped_at: Completed 12-01-PLAN.md
+last_updated: "2026-03-14T05:35:47.744Z"
 last_activity: "2026-03-13 — Phase 11 Plan 01 complete: Zustand health store, helper functions, storage summary endpoint"
 progress:
   total_phases: 6
   completed_phases: 2
-  total_plans: 7
-  completed_plans: 7
+  total_plans: 10
+  completed_plans: 8
   percent: 40
 ---
 
@@ -59,6 +59,8 @@ Recent decisions affecting v1.4:
 - [Phase 11]: useRelativeTime counter-in-deps: setter is stable ref so counter value used instead to chain timeouts
 - [Phase 11]: StorageGauge cooldown: useState+useEffect timer rather than static Date.now() computation to drive re-render
 - [Phase 11]: HealthBarExpanded toggleRef exclusion: ref-based click-outside excludes toggle button to prevent mousedown/click race
+- [Phase 12-storage-overview-dashboard]: TYPE_LABELS extracted to frontend/src/lib/storage-labels.ts for cross-component reuse; SEGMENT_COLORS colocated for chart rendering
+- [Phase 12-storage-overview-dashboard]: GET /config returns storageLimitBytes null (not 0) when STORAGE_LIMIT_GB is absent — null distinguishes not-configured from zero limit
 
 ### Pending Todos
 
@@ -76,6 +78,6 @@ None
 
 ## Session Continuity
 
-Last session: 2026-03-14T05:06:35.113Z
-Stopped at: Phase 12 context gathered
-Resume file: .planning/phases/12-storage-overview-dashboard/12-CONTEXT.md
+Last session: 2026-03-14T05:35:47.742Z
+Stopped at: Completed 12-01-PLAN.md
+Resume file: None
