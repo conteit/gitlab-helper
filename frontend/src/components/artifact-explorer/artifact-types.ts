@@ -18,6 +18,7 @@ export type JobStatus =
   | 'created'
 
 export interface GitLabArtifact {
+  id: number
   file_type: string
   size: number
   filename: string
