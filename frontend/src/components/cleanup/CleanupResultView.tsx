@@ -70,9 +70,9 @@ export function CleanupResultView() {
       </div>
 
       {/* ── Async notice — prominently displayed from first render ────── */}
-      <div className="flex items-start gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 dark:border-blue-900 dark:bg-blue-950/30">
+      <div className="flex items-start gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
         <Info className="h-4 w-4 mt-0.5 shrink-0 text-blue-500" />
-        <p className="text-sm text-blue-700 dark:text-blue-300">
+        <p className="text-sm text-blue-700">
           GitLab statistics update asynchronously (~90 minutes). Actual storage
           values may lag behind confirmed deletions.
         </p>
@@ -114,7 +114,7 @@ export function CleanupResultView() {
 
         {/* Remaining (aborted only) */}
         {isAborted && (
-          <div className="col-span-2 sm:col-span-4 flex flex-col gap-0.5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 dark:border-amber-900 dark:bg-amber-950/30">
+          <div className="col-span-2 sm:col-span-4 flex flex-col gap-0.5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
             <span className="text-xs text-muted-foreground">Remaining (unprocessed)</span>
             <span className="text-lg font-semibold text-amber-600">
               {remaining > 0 ? remaining : 0}
@@ -172,7 +172,7 @@ export function CleanupResultView() {
                   {formatBytes(verification.actualBytes)}
                 </span>
                 {verification.isVerified && (
-                  <span className="rounded-full bg-green-100 px-1.5 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900/40 dark:text-green-400">
+                  <span className="rounded-full bg-green-100 px-1.5 py-0.5 text-xs font-medium text-green-700">
                     Verified
                   </span>
                 )}
@@ -189,7 +189,7 @@ export function CleanupResultView() {
       <div className="flex items-center justify-end gap-2">
         <button
           type="button"
-          onClick={() => navigate('/admin/monitoring?tab=history')}
+          onClick={() => { useCleanupStore.getState().reset(); navigate('/admin/monitoring?tab=history') }}
           className="flex items-center gap-1.5 rounded-md border border-input px-4 py-2 text-sm font-medium text-foreground hover:bg-accent transition-colors"
         >
           <History className="h-4 w-4" />

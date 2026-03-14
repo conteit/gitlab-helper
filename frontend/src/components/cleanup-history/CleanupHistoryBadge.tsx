@@ -7,16 +7,16 @@ interface CleanupHistoryBadgeProps {
 const STATUS_CONFIG: Record<BadgeStatus, { classes: string; label: string }> = {
   verified: {
     classes:
-      'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400',
+      'bg-green-600 text-white',
     label: 'Verified',
   },
   partial: {
     classes:
-      'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400',
+      'bg-amber-500 text-white',
     label: 'Partial',
   },
   unverified: {
-    classes: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
+    classes: 'bg-gray-500 text-white',
     label: 'Unverified',
   },
 }

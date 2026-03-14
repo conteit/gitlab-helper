@@ -26,7 +26,7 @@ function RateLimitNotice({ retryAfterMs }: { retryAfterMs: number }) {
   }, [retryAfterMs])
 
   return (
-    <div className="mt-2 rounded-md bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-sm text-amber-600 dark:text-amber-400">
+    <div className="mt-2 rounded-md bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-sm text-amber-600">
       Rate limited &mdash; retrying in {secondsLeft}s...
     </div>
   )
@@ -61,8 +61,7 @@ export function CleanupProgressCard() {
   }
 
   return (
-    <div className="flex justify-center">
-      <div className="w-full max-w-lg rounded-lg border border-border bg-card p-6 space-y-5 shadow-sm">
+    <div className="space-y-5">
 
         {/* Header */}
         <div className="text-center">
@@ -96,14 +95,14 @@ export function CleanupProgressCard() {
         <div className="grid grid-cols-4 gap-3 text-center">
           <div className="space-y-0.5">
             <p className="text-xs text-muted-foreground">Confirmed</p>
-            <p className="text-base font-semibold text-green-600 dark:text-green-400">
+            <p className="text-base font-semibold text-green-600">
               {progress?.totalConfirmed ?? 0}
             </p>
           </div>
 
           <div className="space-y-0.5">
             <p className="text-xs text-muted-foreground">Skipped</p>
-            <p className="text-base font-semibold text-amber-600 dark:text-amber-400">
+            <p className="text-base font-semibold text-amber-600">
               {progress?.totalSkipped ?? 0}
             </p>
           </div>
@@ -114,7 +113,7 @@ export function CleanupProgressCard() {
               type="button"
               onClick={handleErroredClick}
               disabled={errors.length === 0}
-              className={`text-base font-semibold text-red-600 dark:text-red-400 ${
+              className={`text-base font-semibold text-red-600 ${
                 errors.length > 0
                   ? 'cursor-pointer underline decoration-dotted underline-offset-2 hover:text-red-700'
                   : 'cursor-default'
@@ -158,18 +157,16 @@ export function CleanupProgressCard() {
           </div>
         )}
 
-        {/* Abort button */}
-        <div className="pt-1 flex justify-center">
-          <button
-            type="button"
-            onClick={handleAbort}
-            disabled={isAborting}
-            className="rounded-md border border-destructive/50 bg-destructive/10 px-5 py-2 text-sm font-medium text-destructive hover:bg-destructive/20 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {isAborting ? 'Aborting...' : 'Abort Cleanup'}
-          </button>
-        </div>
-
+      {/* Abort button */}
+      <div className="pt-1 flex justify-center">
+        <button
+          type="button"
+          onClick={handleAbort}
+          disabled={isAborting}
+          className="rounded-md border border-destructive/50 bg-destructive/10 px-5 py-2 text-sm font-medium text-destructive hover:bg-destructive/20 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          {isAborting ? 'Aborting...' : 'Abort Cleanup'}
+        </button>
       </div>
     </div>
   )

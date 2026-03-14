@@ -14,8 +14,6 @@ import { ProjectCombobox } from '../../components/artifact-explorer/ProjectCombo
 import { ArtifactTable } from '../../components/artifact-explorer/ArtifactTable'
 import { ArtifactFilters } from '../../components/artifact-explorer/ArtifactFilters'
 import { CleanupPreviewPanel } from '../../components/artifact-explorer/CleanupPreviewPanel'
-import { CleanupProgressCard } from '../../components/cleanup/CleanupProgressCard'
-import { CleanupResultView } from '../../components/cleanup/CleanupResultView'
 
 const EMPTY_PROJECTS: { id: number; name: string; artifactBytes: number }[] = []
 const EMPTY_JOBS: never[] = []
@@ -36,6 +34,8 @@ export function ArtifactExplorerPage() {
   const allJobs = useArtifactStore((s) => s.activeJobs)
 
   const cleanupPhase = useCleanupStore((s) => s.phase)
+  const cleanedJobIds = useCleanupStore((s) => s.cleanedJobIds)
+  const pendingJobIds = useCleanupStore((s) => s.pendingJobIds)
 
   // Derive filter dropdown options from allJobs
   const uniqueRefs = useMemo(
@@ -95,6 +95,17 @@ export function ArtifactExplorerPage() {
     () => allJobs.reduce((sum, j) => sum + getJobTotalSize(j), 0),
     [allJobs],
   )
+
+  // Compute pending space reclaim from cleaned jobs
+  const cleanedBytes = useMemo(
+    () => allJobs.filter((j) => cleanedJobIds.has(j.id)).reduce((sum, j) => sum + getJobTotalSize(j), 0),
+    [allJobs, cleanedJobIds],
+  )
+
+  // Check if a cleanup is already running on the backend
+  useEffect(() => {
+    void useCleanupStore.getState().checkActiveCleanup()
+  }, [])
 
   // Load project from URL param
   useEffect(() => {
@@ -172,133 +183,133 @@ export function ArtifactExplorerPage() {
         </div>
       )}
 
-      {/* Cleanup running — show progress card instead of table */}
-      {cleanupPhase === 'running' && <CleanupProgressCard />}
 
-      {/* Cleanup complete or aborted — verification view */}
-      {(cleanupPhase === 'complete' || cleanupPhase === 'aborted') && (
-        <CleanupResultView />
-      )}
-
-      {/* Idle or confirming — normal table/filters/skeleton/empty view */}
-      {(cleanupPhase === 'idle' || cleanupPhase === 'confirming') && (
+      {/* Table + filters — always visible */}
+      {hasJobs && (
         <>
-          {/* Summary + Filters + Table */}
-          {hasJobs && (
-            <>
-              {/* Summary line */}
-              <p className="text-sm text-muted-foreground">
-                Total: {allJobs.length} jobs &middot; {formatBytes(totalSize)}
-                {filteredJobs.length !== allJobs.length && (
-                  <span> &middot; Showing {filteredJobs.length} after filters</span>
-                )}
-                {selectedJobIds.size > 0 && (
-                  <span> &middot; {selectedJobIds.size} selected</span>
-                )}
-              </p>
+          {/* Summary line */}
+          <p className="text-sm text-muted-foreground">
+            Total: {allJobs.length} jobs &middot; {formatBytes(totalSize)}
+            {lockedJobIds.size > 0 && (
+              <span> &middot; {lockedJobIds.size} protected</span>
+            )}
+            {filteredJobs.length !== allJobs.length && (
+              <span> &middot; Showing {filteredJobs.length} after filters</span>
+            )}
+            {selectedJobIds.size > 0 && (
+              <span> &middot; {selectedJobIds.size} selected</span>
+            )}
+            {cleanedJobIds.size > 0 && (
+              <span className="text-green-600 dark:text-green-400">
+                {' '}&middot; {formatBytes(cleanedBytes)} pending reclaim ({cleanedJobIds.size} job{cleanedJobIds.size !== 1 ? 's' : ''} deleted)
+              </span>
+            )}
+          </p>
 
-              {/* Filter bar */}
-              <ArtifactFilters
-                filters={filters}
-                onFilterChange={useArtifactStore.getState().setFilters}
-                onReset={useArtifactStore.getState().resetFilters}
-                uniqueRefs={uniqueRefs}
-                uniqueStatuses={uniqueStatuses}
-                uniqueFileTypes={uniqueFileTypes}
-              />
+          {/* Filter bar */}
+          <ArtifactFilters
+            filters={filters}
+            onFilterChange={useArtifactStore.getState().setFilters}
+            onReset={useArtifactStore.getState().resetFilters}
+            uniqueRefs={uniqueRefs}
+            uniqueStatuses={uniqueStatuses}
+            uniqueFileTypes={uniqueFileTypes}
+          />
 
-              <ArtifactTable
-                jobs={filteredJobs}
-                lockedJobIds={lockedJobIds}
-                selectedJobIds={selectedJobIds}
-                onToggleSelect={useArtifactStore.getState().toggleJobSelection}
-                isLoading={isLoading}
-                allSelected={allFilteredSelected}
-                someSelected={someFilteredSelected}
-                onSelectAll={handleSelectAll}
-              />
-            </>
-          )}
-
-          {/* Skeleton — loading with no data yet */}
-          {isLoading && !error && activeProjectId !== null && allJobs.length === 0 && (
-            <>
-              {/* Summary skeleton */}
-              <div className="flex items-center gap-2">
-                <div className="h-3.5 w-48 rounded bg-muted animate-pulse" />
-              </div>
-
-              {/* Filter bar skeleton — matches ArtifactFilters layout */}
-              <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/30 px-3 py-2 opacity-50 pointer-events-none">
-                <Filter className="h-4 w-4 shrink-0 text-muted-foreground" />
-                {['w-28', 'w-24', 'w-24', 'w-32', 'w-28'].map((w, i) => (
-                  <div key={i} className={`${w} h-8 rounded-md border border-input bg-background`} />
-                ))}
-              </div>
-
-              {/* Table skeleton */}
-              <div className="rounded-md border border-border overflow-hidden">
-                {/* Header */}
-                <div className="flex items-center bg-muted/50 h-10 border-b border-border px-2 gap-2">
-                  <div className="w-10 shrink-0" />
-                  <div className="h-3 w-24 rounded bg-muted animate-pulse" />
-                  <div className="flex-1" />
-                  <div className="h-3 w-16 rounded bg-muted animate-pulse" />
-                  <div className="h-3 w-14 rounded bg-muted animate-pulse" />
-                  <div className="h-3 w-10 rounded bg-muted animate-pulse" />
-                  <div className="h-3 w-14 rounded bg-muted animate-pulse" />
-                </div>
-                {/* Sliding progress bar */}
-                <div className="h-0.5 bg-muted overflow-hidden">
-                  <div className="h-full w-1/3 bg-primary/60 animate-[slide_1.5s_ease-in-out_infinite]" />
-                </div>
-                {/* Row skeletons */}
-                {Array.from({ length: 8 }, (_, i) => (
-                  <div key={i} className="flex items-center h-12 border-b border-border last:border-b-0 px-2 gap-2">
-                    <div className="w-10 flex items-center justify-center shrink-0">
-                      <div className="h-4 w-4 rounded border border-muted-foreground/20" />
-                    </div>
-                    <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-                      <div className="h-3 rounded bg-muted animate-pulse" style={{ width: `${45 + (i * 7) % 35}%` }} />
-                    </div>
-                    <div className="w-36 px-2">
-                      <div className="h-3 rounded bg-muted animate-pulse" style={{ width: `${50 + (i * 11) % 40}%` }} />
-                    </div>
-                    <div className="w-28 px-2">
-                      <div className="h-3 w-16 rounded bg-muted animate-pulse" />
-                    </div>
-                    <div className="w-16 px-2 flex justify-end">
-                      <div className="h-3 w-6 rounded bg-muted animate-pulse" />
-                    </div>
-                    <div className="w-24 px-2 flex justify-end">
-                      <div className="h-3 w-14 rounded bg-muted animate-pulse" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-
-          {/* Empty state - loaded but no artifacts */}
-          {!isLoading && !error && activeProjectId !== null && allJobs.length === 0 && (
-            <ArtifactTable
-              jobs={EMPTY_JOBS}
-              lockedJobIds={EMPTY_SET}
-              selectedJobIds={EMPTY_SET}
-              onToggleSelect={noop}
-              allSelected={false}
-              someSelected={false}
-              onSelectAll={noop}
-            />
-          )}
-
-          {/* Cleanup preview panel — only during idle/confirming */}
-          <CleanupPreviewPanel
-            previewStats={previewStats}
-            projectName={projectName}
-            selectedJobs={selectedJobs}
+          <ArtifactTable
+            jobs={filteredJobs}
+            lockedJobIds={lockedJobIds}
+            selectedJobIds={selectedJobIds}
+            onToggleSelect={useArtifactStore.getState().toggleJobSelection}
+            isLoading={isLoading}
+            allSelected={allFilteredSelected}
+            someSelected={someFilteredSelected}
+            onSelectAll={handleSelectAll}
+            cleanedJobIds={cleanedJobIds}
+            pendingJobIds={pendingJobIds}
           />
         </>
+      )}
+
+      {/* Skeleton — loading with no data yet */}
+      {isLoading && !error && activeProjectId !== null && allJobs.length === 0 && (
+        <>
+          {/* Summary skeleton */}
+          <div className="flex items-center gap-2">
+            <div className="h-3.5 w-48 rounded bg-muted animate-pulse" />
+          </div>
+
+          {/* Filter bar skeleton — matches ArtifactFilters layout */}
+          <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/30 px-3 py-2 opacity-50 pointer-events-none">
+            <Filter className="h-4 w-4 shrink-0 text-muted-foreground" />
+            {['w-28', 'w-24', 'w-24', 'w-32', 'w-28'].map((w, i) => (
+              <div key={i} className={`${w} h-8 rounded-md border border-input bg-background`} />
+            ))}
+          </div>
+
+          {/* Table skeleton */}
+          <div className="rounded-md border border-border overflow-hidden">
+            {/* Header */}
+            <div className="flex items-center bg-muted/50 h-10 border-b border-border px-2 gap-2">
+              <div className="w-10 shrink-0" />
+              <div className="h-3 w-24 rounded bg-muted animate-pulse" />
+              <div className="flex-1" />
+              <div className="h-3 w-16 rounded bg-muted animate-pulse" />
+              <div className="h-3 w-14 rounded bg-muted animate-pulse" />
+              <div className="h-3 w-10 rounded bg-muted animate-pulse" />
+              <div className="h-3 w-14 rounded bg-muted animate-pulse" />
+            </div>
+            {/* Sliding progress bar */}
+            <div className="h-0.5 bg-muted overflow-hidden">
+              <div className="h-full w-1/3 bg-primary/60 animate-[slide_1.5s_ease-in-out_infinite]" />
+            </div>
+            {/* Row skeletons */}
+            {Array.from({ length: 8 }, (_, i) => (
+              <div key={i} className="flex items-center h-12 border-b border-border last:border-b-0 px-2 gap-2">
+                <div className="w-10 flex items-center justify-center shrink-0">
+                  <div className="h-4 w-4 rounded border border-muted-foreground/20" />
+                </div>
+                <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+                  <div className="h-3 rounded bg-muted animate-pulse" style={{ width: `${45 + (i * 7) % 35}%` }} />
+                </div>
+                <div className="w-36 px-2">
+                  <div className="h-3 rounded bg-muted animate-pulse" style={{ width: `${50 + (i * 11) % 40}%` }} />
+                </div>
+                <div className="w-28 px-2">
+                  <div className="h-3 w-16 rounded bg-muted animate-pulse" />
+                </div>
+                <div className="w-16 px-2 flex justify-end">
+                  <div className="h-3 w-6 rounded bg-muted animate-pulse" />
+                </div>
+                <div className="w-24 px-2 flex justify-end">
+                  <div className="h-3 w-14 rounded bg-muted animate-pulse" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* Empty state - loaded but no artifacts */}
+      {!isLoading && !error && activeProjectId !== null && allJobs.length === 0 && (
+        <ArtifactTable
+          jobs={EMPTY_JOBS}
+          lockedJobIds={EMPTY_SET}
+          selectedJobIds={EMPTY_SET}
+          onToggleSelect={noop}
+          allSelected={false}
+          someSelected={false}
+          onSelectAll={noop}
+        />
+      )}
+
+      {/* Cleanup preview panel — only during idle/confirming */}
+      {(cleanupPhase === 'idle' || cleanupPhase === 'confirming') && (
+        <CleanupPreviewPanel
+          previewStats={previewStats}
+          projectName={projectName}
+          selectedJobs={selectedJobs}
+        />
       )}
     </div>
   )

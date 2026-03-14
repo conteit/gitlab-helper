@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useInstanceHealthStore } from '../../stores/useInstanceHealthStore'
 import { detectIndexedDbAvailable, recoverStaleRecords } from '../../db/cleanupHistoryDb'
 import { HealthBar } from '../health-bar/HealthBar'
+import { CleanupProgressDialog } from '../cleanup/CleanupProgressDialog'
 import { UserMenu } from './UserMenu'
 
 export function AppLayout() {
@@ -79,6 +80,7 @@ export function AppLayout() {
       </main>
 
       <HealthBar />
+      <CleanupProgressDialog />
     </div>
   )
 }

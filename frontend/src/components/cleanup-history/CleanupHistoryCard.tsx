@@ -83,7 +83,7 @@ export function CleanupHistoryCard({ record }: CleanupHistoryCardProps) {
               </div>
               <div>
                 <span className="text-muted-foreground">Confirmed: </span>
-                <span className="text-green-600 dark:text-green-400">
+                <span className="text-green-600">
                   {record.summary?.totalConfirmed ?? '—'}
                 </span>
               </div>

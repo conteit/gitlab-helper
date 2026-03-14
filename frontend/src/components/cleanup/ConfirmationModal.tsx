@@ -82,7 +82,7 @@ export function ConfirmationModal({
         {/* CSV export notice */}
         {exportCsv && (
           <div className="mb-4 rounded-md border border-green-600/30 bg-green-600/10 px-3 py-2">
-            <p className="text-sm text-green-700 dark:text-green-400">
+            <p className="text-sm text-green-700">
               CSV will be exported before deletion
             </p>
           </div>

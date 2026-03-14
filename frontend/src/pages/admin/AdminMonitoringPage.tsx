@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 import { useInstanceHealthStore } from '../../stores/useInstanceHealthStore'
 import { useCleanupStore } from '../../stores/useCleanupStore'
 import { StorageDonut } from '../../components/monitoring/StorageDonut'

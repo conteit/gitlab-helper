@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { History, PackageSearch, Download, Trash2, AlertTriangle, X } from 'lucide-react'
 import {
   getAllRecords,
@@ -38,17 +38,17 @@ export function CleanupHistoryTab({ refreshKey = 0 }: CleanupHistoryTabProps) {
   if (!idbAvailable && !idbBannerDismissed) {
     return (
       <div
-        className="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-700 dark:bg-amber-950/30"
+        className="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3"
         role="alert"
       >
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-        <p className="flex-1 text-sm text-amber-700 dark:text-amber-300">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        <p className="flex-1 text-sm text-amber-700">
           Cleanup history is unavailable in private browsing mode.
         </p>
         <button
           type="button"
           aria-label="Dismiss"
-          className="text-amber-500 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-200"
+          className="text-amber-500 hover:text-amber-700"
           onClick={() => setIdbBannerDismissed(true)}
         >
           <X className="h-4 w-4" />
@@ -130,7 +130,7 @@ export function CleanupHistoryTab({ refreshKey = 0 }: CleanupHistoryTabProps) {
           <Link
             to="/admin/artifacts"
             className="text-xs text-primary hover:underline"
-            onClick={(e) => e.stopPropagation()}
+            onClick={(e: React.MouseEvent) => e.stopPropagation()}
           >
             Start from the Artifact Explorer
           </Link>
