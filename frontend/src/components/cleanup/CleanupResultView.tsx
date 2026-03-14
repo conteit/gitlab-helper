@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { CheckCircle2, Square, Info, Loader2, RefreshCw } from 'lucide-react'
+import { useNavigate } from 'react-router'
+import { CheckCircle2, Square, Info, Loader2, RefreshCw, History } from 'lucide-react'
 import { useCleanupStore } from '../../stores/useCleanupStore'
 import { formatBytes } from '../../lib/format-bytes'
 
@@ -15,6 +16,7 @@ function formatDuration(ms: number): string {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function CleanupResultView() {
+  const navigate = useNavigate()
   const phase = useCleanupStore((s) => s.phase)
   const summary = useCleanupStore((s) => s.summary)
   const verification = useCleanupStore((s) => s.verification)
@@ -47,7 +49,7 @@ export function CleanupResultView() {
   }
 
   return (
-    <div className="flex flex-col gap-6 py-6 max-w-2xl mx-auto">
+    <div className="flex flex-col gap-6">
       {/* ── Header ──────────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
@@ -184,20 +186,21 @@ export function CleanupResultView() {
       </div>
 
       {/* ── Footer buttons ───────────────────────────────────────────────── */}
-      <div className="flex items-center justify-end gap-3">
+      <div className="flex items-center justify-end gap-2">
         <button
           type="button"
-          onClick={handleBack}
-          className="rounded-md border border-input px-4 py-2 text-sm hover:bg-accent transition-colors text-foreground"
+          onClick={() => navigate('/admin/monitoring?tab=history')}
+          className="flex items-center gap-1.5 rounded-md border border-input px-4 py-2 text-sm font-medium text-foreground hover:bg-accent transition-colors"
         >
-          Back to Explorer
+          <History className="h-4 w-4" />
+          View in History
         </button>
         <button
           type="button"
           onClick={handleBack}
           className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
         >
-          Close
+          Done
         </button>
       </div>
     </div>

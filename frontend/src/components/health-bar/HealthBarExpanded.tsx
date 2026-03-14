@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
-import { X } from 'lucide-react'
+import { X, History } from 'lucide-react'
 import { useInstanceHealthStore } from '../../stores/useInstanceHealthStore'
 import { formatBytes } from '../../lib/format-bytes'
 import { TYPE_LABELS } from '../../lib/storage-labels'
@@ -84,13 +84,23 @@ export function HealthBarExpanded({ onClose, toggleRef }: HealthBarExpandedProps
         {/* Header row */}
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-semibold text-foreground">Instance Health</h2>
-          <button
-            onClick={onClose}
-            className="rounded-md p-1 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-            aria-label="Close health details"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => { navigate('/admin/monitoring?tab=history'); onClose() }}
+              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+              aria-label="View cleanup history"
+            >
+              <History className="h-3 w-3" />
+              History
+            </button>
+            <button
+              onClick={onClose}
+              className="rounded-md p-1 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+              aria-label="Close health details"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* Responsive grid: 3 cols on lg, 1 on mobile */}
