@@ -2,22 +2,11 @@ import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 import { useInstanceHealthStore } from '../../stores/useInstanceHealthStore'
 import { formatBytes } from '../../lib/format-bytes'
+import { TYPE_LABELS } from '../../lib/storage-labels'
 
 interface HealthBarExpandedProps {
   onClose: () => void
   toggleRef: React.RefObject<HTMLButtonElement | null>
-}
-
-const TYPE_LABELS: Record<string, string> = {
-  artifacts: 'Artifacts',
-  repositories: 'Repositories',
-  lfs: 'LFS',
-  packages: 'Packages',
-  container_registry: 'Container Registry',
-  wiki: 'Wiki',
-  uploads: 'Uploads',
-  snippets: 'Snippets',
-  pipeline_artifacts: 'Pipeline Artifacts',
 }
 
 const STATUS_COLOR: Record<string, string> = {

@@ -130,7 +130,7 @@ export function getSidekiqStatus(
 /**
  * Aggregate a full project list (admin path) into a StorageSnapshot.
  * - Sums storage_size for totalBytes
- * - Sorts top 3 by job_artifacts_size descending
+ * - Sorts top 10 by job_artifacts_size descending
  * - Sums each stat category into byType
  * - usedPercent is 0 (no disk quota available in this phase)
  */
@@ -164,7 +164,7 @@ export function buildStorageSnapshot(projects: ProjectWithStats[]): StorageSnaps
 
   const topProjects = [...projects]
     .sort((a, b) => b.statistics.job_artifacts_size - a.statistics.job_artifacts_size)
-    .slice(0, 3)
+    .slice(0, 10)
     .map((p) => ({
       id: p.id,
       name: p.name,

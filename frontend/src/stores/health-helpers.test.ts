@@ -127,7 +127,7 @@ describe('buildStorageSnapshot', () => {
     expect(snapshot.totalBytes).toBe(6000);
   });
 
-  it('returns top 3 projects sorted by job_artifacts_size desc', () => {
+  it('returns top projects sorted by job_artifacts_size desc (up to 10)', () => {
     const projects = [
       makeProject(1, { job_artifacts_size: 100 }),
       makeProject(2, { job_artifacts_size: 500 }),
@@ -135,10 +135,34 @@ describe('buildStorageSnapshot', () => {
       makeProject(4, { job_artifacts_size: 200 }),
     ];
     const snapshot = buildStorageSnapshot(projects);
-    expect(snapshot.topProjects).toHaveLength(3);
+    // 4 projects < 10 limit — all should be returned
+    expect(snapshot.topProjects).toHaveLength(4);
     expect(snapshot.topProjects[0].id).toBe(2);
     expect(snapshot.topProjects[1].id).toBe(3);
     expect(snapshot.topProjects[2].id).toBe(4);
+    expect(snapshot.topProjects[3].id).toBe(1);
+  });
+
+  it('limits to top 10 when more than 10 projects exist', () => {
+    // Create 12 projects with distinct job_artifacts_size values
+    const projects = [
+      makeProject(1,  { job_artifacts_size: 1200 }),
+      makeProject(2,  { job_artifacts_size: 1100 }),
+      makeProject(3,  { job_artifacts_size: 1000 }),
+      makeProject(4,  { job_artifacts_size: 900 }),
+      makeProject(5,  { job_artifacts_size: 800 }),
+      makeProject(6,  { job_artifacts_size: 700 }),
+      makeProject(7,  { job_artifacts_size: 600 }),
+      makeProject(8,  { job_artifacts_size: 500 }),
+      makeProject(9,  { job_artifacts_size: 400 }),
+      makeProject(10, { job_artifacts_size: 300 }),
+      makeProject(11, { job_artifacts_size: 200 }), // should be excluded
+      makeProject(12, { job_artifacts_size: 100 }), // should be excluded
+    ];
+    const snapshot = buildStorageSnapshot(projects);
+    expect(snapshot.topProjects).toHaveLength(10);
+    // Top 10 should be projects 1–10 in descending order
+    expect(snapshot.topProjects.map((p) => p.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 
   it('computes byType sums across all projects', () => {
