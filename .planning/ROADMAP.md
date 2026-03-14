@@ -120,7 +120,11 @@ Plans:
   3. Clicking "Abort" stops submission of remaining batches immediately; already-processed batches are not rolled back and the final counts reflect what was actually deleted
   4. On a 429 response the executor pauses with exponential backoff, shows a "rate limited — retrying" message, and resumes automatically; individual artifact errors do not abort the entire run
   5. After execution completes, the verification view shows before/expected/actual storage sizes polling every 60 seconds, with a prominently displayed "GitLab statistics update asynchronously (~90 min)" notice from the first poll; confirmed deletion count is shown as a stable green state regardless of statistics lag
-**Plans**: TBD
+**Plans:** 3 plans
+Plans:
+- [ ] 14-01-PLAN.md — Artifact ID data model + useCleanupStore + ConfirmationModal + CleanupPreviewPanel rewire
+- [ ] 14-02-PLAN.md — CleanupProgressCard + ArtifactExplorerPage conditional rendering
+- [ ] 14-03-PLAN.md — CleanupResultView (verification) + HealthBar progress pill + final page wiring
 
 ### Phase 15: Cleanup History
 **Goal**: Admins can review a persistent reverse-chronological log of all cleanup operations across sessions, with enough detail to reconstruct what was deleted and whether storage reclaimed as expected, and the log works even in Safari private mode
@@ -150,5 +154,5 @@ Plans:
 | 11. State Stores & Health Bar | v1.4 | 4/4 | Complete | 2026-03-13 |
 | 12. Storage Overview Dashboard | v1.4 | 4/4 | Complete | 2026-03-14 |
 | 13. Artifact Explorer | 4/4 | Complete   | 2026-03-14 | - |
-| 14. Cleanup Execution & Verification | v1.4 | 0/TBD | Not started | - |
+| 14. Cleanup Execution & Verification | v1.4 | 0/3 | Not started | - |
 | 15. Cleanup History | v1.4 | 0/TBD | Not started | - |
