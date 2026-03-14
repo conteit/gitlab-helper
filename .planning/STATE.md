@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.4
 milestone_name: GitLab Instance Monitoring & Artifact Cleanup
 status: executing
-stopped_at: Completed 13-01-PLAN.md
-last_updated: "2026-03-14T08:09:10.220Z"
+stopped_at: Completed 13-artifact-explorer 13-02-PLAN.md
+last_updated: "2026-03-14T08:09:25.474Z"
 last_activity: "2026-03-13 — Phase 11 Plan 01 complete: Zustand health store, helper functions, storage summary endpoint"
 progress:
   total_phases: 6
@@ -69,6 +69,8 @@ Recent decisions affecting v1.4:
 - [Phase 12-storage-overview-dashboard]: AdminMonitoringPage Cleanup section moved outside grid as standalone full-width section — cleaner than col-span-2
 - [Phase 13]: buildArtifactsCsvString exported as pure function alongside exportArtifactsCSV — DOM download side-effect isolated from pure string building for testability
 - [Phase 13]: computeLockedJobIds uses highest job ID (not created_at) as recency proxy — monotonically increasing GitLab IDs are reliable for ordering
+- [Phase 13-artifact-explorer]: ArtifactLoader.getProjectJobs uses async generator for natural backpressure control in for-await-of streaming route handler
+- [Phase 13-artifact-explorer]: artifactLoader optional in opts interfaces — returns 501 Not Implemented when absent, avoids blocking route registration
 
 ### Pending Todos
 
@@ -86,6 +88,6 @@ None
 
 ## Session Continuity
 
-Last session: 2026-03-14T08:09:04.513Z
-Stopped at: Completed 13-01-PLAN.md
+Last session: 2026-03-14T08:09:25.472Z
+Stopped at: Completed 13-artifact-explorer 13-02-PLAN.md
 Resume file: None
