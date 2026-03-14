@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { useInstanceHealthStore } from '../../stores/useInstanceHealthStore'
+import { useCleanupStore } from '../../stores/useCleanupStore'
 import { useRelativeTime } from '../../hooks/useRelativeTime'
 import { formatBytes } from '../../lib/format-bytes'
 import { HealthBarSkeleton } from './HealthBarSkeleton'
@@ -28,6 +29,11 @@ export function StorageGauge({ isAdmin }: StorageGaugeProps) {
   const lastRefreshAttempt = useInstanceHealthStore((s) => s.lastRefreshAttempt)
   const refreshStorage = useInstanceHealthStore((s) => s.refreshStorage)
   const storageLimitBytes = useInstanceHealthStore((s) => s.storageLimitBytes)
+
+  // Pending reclaim from cleanup — totalBytes of the cleanup when cleaned jobs exist
+  const cleanedJobCount = useCleanupStore((s) => s.cleanedJobIds.size)
+  const cleanupTotalBytes = useCleanupStore((s) => s.totalBytes)
+  const pendingReclaimBytes = cleanedJobCount > 0 ? cleanupTotalBytes : 0
 
   const lastScannedRelative = useRelativeTime(
     storage?.lastScannedAt?.toISOString() ?? null
@@ -104,33 +110,66 @@ export function StorageGauge({ isAdmin }: StorageGaugeProps) {
   const fillPercent = hasLimit
     ? Math.min((storage.totalBytes / storageLimitBytes!) * 100, 100)
     : 100
-  const barWidthStyle = hasLimit
-    ? { width: `${fillPercent.toFixed(1)}%` }
-    : undefined
+
+  // Pending reclaim segment — shown as a striped portion at the end of the bar
+  const reclaimPercent = hasLimit && pendingReclaimBytes > 0
+    ? Math.min((pendingReclaimBytes / storageLimitBytes!) * 100, fillPercent)
+    : 0
+  const solidPercent = fillPercent - reclaimPercent
 
   const gaugeContent = (
     <div
       aria-label={
         hasLimit
-          ? `Storage: ${formatBytes(storage.totalBytes)} of ${formatBytes(storageLimitBytes!)} (${fillPercent.toFixed(0)}%)`
-          : `Storage: ${formatBytes(storage.totalBytes)}`
+          ? `Storage: ${formatBytes(storage.totalBytes)} of ${formatBytes(storageLimitBytes!)} (${fillPercent.toFixed(0)}%)${pendingReclaimBytes > 0 ? `, ${formatBytes(pendingReclaimBytes)} pending reclaim` : ''}`
+          : `Storage: ${formatBytes(storage.totalBytes)}${pendingReclaimBytes > 0 ? `, ${formatBytes(pendingReclaimBytes)} pending reclaim` : ''}`
       }
       className="flex items-center gap-2"
     >
-      {/* Status bar — proportional fill when quota known; full-width otherwise */}
+      {/* Status bar */}
       <div className="relative h-2 w-28 rounded-full bg-muted overflow-hidden">
-        <div
-          className={`h-full rounded-full transition-all duration-300 ${barColor}`}
-          style={barWidthStyle}
-        />
+        {hasLimit ? (
+          <>
+            {/* Solid fill — current usage minus pending reclaim */}
+            <div
+              className={`absolute inset-y-0 left-0 rounded-full transition-all duration-300 ${barColor}`}
+              style={{ width: `${solidPercent.toFixed(1)}%` }}
+            />
+            {/* Striped reclaim segment */}
+            {reclaimPercent > 0 && (
+              <div
+                className="absolute inset-y-0 rounded-r-full overflow-hidden"
+                style={{ left: `${solidPercent.toFixed(1)}%`, width: `${reclaimPercent.toFixed(1)}%` }}
+                title={`${formatBytes(pendingReclaimBytes)} pending reclaim`}
+              >
+                <div
+                  className={`h-full w-full ${barColor} opacity-40`}
+                  style={{
+                    backgroundImage: 'repeating-linear-gradient(135deg, transparent, transparent 2px, rgba(255,255,255,0.4) 2px, rgba(255,255,255,0.4) 4px)',
+                  }}
+                />
+              </div>
+            )}
+          </>
+        ) : (
+          /* No limit — full-width bar with diagonal stripe overlay to signal unknown quota */
+          <div
+            className={`h-full rounded-full ${barColor}`}
+            style={{
+              backgroundImage: 'repeating-linear-gradient(135deg, transparent, transparent 3px, rgba(255,255,255,0.15) 3px, rgba(255,255,255,0.15) 6px)',
+            }}
+          />
+        )}
       </div>
 
       {/* Size label — shows bytes used; adds "/ limit (xx%)" when quota is configured */}
       <div className="flex flex-col">
         <span className="text-xs leading-tight">
           <span className="font-medium text-foreground">{formatBytes(storage.totalBytes)}</span>
-          {hasLimit && (
+          {hasLimit ? (
             <span className="text-muted-foreground"> / {formatBytes(storageLimitBytes!)}</span>
+          ) : (
+            <span className="text-muted-foreground"> (no limit)</span>
           )}
         </span>
         {lastScannedRelative && (

@@ -20,6 +20,14 @@ interface ArtifactTableProps {
   cleanedJobIds?: Set<number>
   /** Job IDs pending deletion */
   pendingJobIds?: Set<number>
+  /** Total locked count across all jobs (not just filtered) — for collapsible header */
+  totalLockedCount?: number
+  /** Total locked size in bytes across all jobs — for collapsible header */
+  totalLockedSize?: number
+  /** Total cleaned count across all jobs — for collapsible header */
+  totalCleanedCount?: number
+  /** Total cleaned bytes across all jobs — for collapsible header */
+  totalCleanedBytes?: number
 }
 
 export function ArtifactTable({
@@ -33,6 +41,10 @@ export function ArtifactTable({
   onSelectAll,
   cleanedJobIds,
   pendingJobIds,
+  totalLockedCount,
+  totalLockedSize,
+  totalCleanedCount,
+  totalCleanedBytes,
 }: ArtifactTableProps) {
   const parentRef = useRef<HTMLDivElement>(null)
   const selectAllRef = useRef<HTMLInputElement>(null)
@@ -53,8 +65,13 @@ export function ArtifactTable({
     : unlockedJobs.filter((j) => cleanedJobIds?.has(j.id))
 
   const lockedJobs = jobs.filter((j) => lockedJobIds.has(j.id))
-  const lockedTotalSize = lockedJobs.reduce((sum, j) => sum + getJobTotalSize(j), 0)
-  const cleanedTotalSize = cleanedJobs.reduce((sum, j) => sum + getJobTotalSize(j), 0)
+
+  // Use total project-level counts for collapsible headers (big picture),
+  // falling back to filtered counts if totals aren't provided
+  const headerLockedCount = totalLockedCount ?? lockedJobs.length
+  const headerLockedSize = totalLockedSize ?? lockedJobs.reduce((sum, j) => sum + getJobTotalSize(j), 0)
+  const headerCleanedCount = totalCleanedCount ?? cleanedJobs.length
+  const headerCleanedSize = totalCleanedBytes ?? cleanedJobs.reduce((sum, j) => sum + getJobTotalSize(j), 0)
 
   const virtualizer = useVirtualizer({
     count: virtualizerJobs.length,
@@ -126,8 +143,8 @@ export function ArtifactTable({
               </div>
               <Trash2 className="h-3.5 w-3.5 shrink-0" />
               <span>
-                {cleanedJobs.length} deleted job{cleanedJobs.length !== 1 ? 's' : ''}{' '}
-                ({formatBytes(cleanedTotalSize)}) — pending reclaim
+                {headerCleanedCount} deleted job{headerCleanedCount !== 1 ? 's' : ''}{' '}
+                ({formatBytes(headerCleanedSize)}) — pending reclaim
               </span>
             </button>
             {cleanedExpanded && cleanedJobs.map((job) => (
@@ -160,8 +177,8 @@ export function ArtifactTable({
               </div>
               <Lock className="h-3.5 w-3.5 shrink-0" />
               <span>
-                {lockedJobs.length} protected job{lockedJobs.length !== 1 ? 's' : ''}{' '}
-                ({formatBytes(lockedTotalSize)}) — most recent successful build per ref
+                {headerLockedCount} protected job{headerLockedCount !== 1 ? 's' : ''}{' '}
+                ({formatBytes(headerLockedSize)}) — most recent successful build per ref
               </span>
             </button>
             {lockedExpanded && lockedJobs.map((job) => (

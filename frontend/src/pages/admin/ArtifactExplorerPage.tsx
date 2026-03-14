@@ -96,8 +96,31 @@ export function ArtifactExplorerPage() {
     [allJobs],
   )
 
-  // Compute pending space reclaim from cleaned jobs
-  const cleanedBytes = useMemo(
+  // Filtered counts for the summary line (what user sees in current view)
+  const filteredLockedCount = useMemo(
+    () => filteredJobs.filter((j) => lockedJobIds.has(j.id)).length,
+    [filteredJobs, lockedJobIds],
+  )
+  const filteredCleanedJobs = useMemo(
+    () => filteredJobs.filter((j) => cleanedJobIds.has(j.id)),
+    [filteredJobs, cleanedJobIds],
+  )
+  const filteredCleanedBytes = useMemo(
+    () => filteredCleanedJobs.reduce((sum, j) => sum + getJobTotalSize(j), 0),
+    [filteredCleanedJobs],
+  )
+
+  // Total counts for the table collapsible rows (full project picture)
+  const totalLockedCount = lockedJobIds.size
+  const totalLockedSize = useMemo(
+    () => allJobs.filter((j) => lockedJobIds.has(j.id)).reduce((sum, j) => sum + getJobTotalSize(j), 0),
+    [allJobs, lockedJobIds],
+  )
+  const totalCleanedCount = useMemo(
+    () => allJobs.filter((j) => cleanedJobIds.has(j.id)).length,
+    [allJobs, cleanedJobIds],
+  )
+  const totalCleanedBytes = useMemo(
     () => allJobs.filter((j) => cleanedJobIds.has(j.id)).reduce((sum, j) => sum + getJobTotalSize(j), 0),
     [allJobs, cleanedJobIds],
   )
@@ -190,18 +213,18 @@ export function ArtifactExplorerPage() {
           {/* Summary line */}
           <p className="text-sm text-muted-foreground">
             Total: {allJobs.length} jobs &middot; {formatBytes(totalSize)}
-            {lockedJobIds.size > 0 && (
-              <span> &middot; {lockedJobIds.size} protected</span>
-            )}
             {filteredJobs.length !== allJobs.length && (
               <span> &middot; Showing {filteredJobs.length} after filters</span>
+            )}
+            {filteredLockedCount > 0 && (
+              <span> &middot; {filteredLockedCount} protected</span>
             )}
             {selectedJobIds.size > 0 && (
               <span> &middot; {selectedJobIds.size} selected</span>
             )}
-            {cleanedJobIds.size > 0 && (
+            {filteredCleanedJobs.length > 0 && (
               <span className="text-green-600 dark:text-green-400">
-                {' '}&middot; {formatBytes(cleanedBytes)} pending reclaim ({cleanedJobIds.size} job{cleanedJobIds.size !== 1 ? 's' : ''} deleted)
+                {' '}&middot; {formatBytes(filteredCleanedBytes)} pending reclaim ({filteredCleanedJobs.length} job{filteredCleanedJobs.length !== 1 ? 's' : ''} deleted)
               </span>
             )}
           </p>
@@ -227,6 +250,10 @@ export function ArtifactExplorerPage() {
             onSelectAll={handleSelectAll}
             cleanedJobIds={cleanedJobIds}
             pendingJobIds={pendingJobIds}
+            totalLockedCount={totalLockedCount}
+            totalLockedSize={totalLockedSize}
+            totalCleanedCount={totalCleanedCount}
+            totalCleanedBytes={totalCleanedBytes}
           />
         </>
       )}
