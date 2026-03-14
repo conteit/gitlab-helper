@@ -1,6 +1,5 @@
 import { GitLabApiError } from '../gitlab/client.js';
 import type { GitLabClient } from '../gitlab/client.js';
-import { intToGid, projectIntToGid } from '../gitlab/gid.js';
 
 export interface CleanupSseClient {
   sendEvent: (eventName: string, data: unknown) => boolean;
@@ -17,13 +16,14 @@ export interface ActiveCleanup {
 export interface StartCleanupParams {
   projectId: number;
   projectName: string;
-  artifactIds: number[];
+  jobIds: number[];
   startedBy: number;
-  batchSize?: number;         // default 20
   interBatchDelayMs?: number; // default 500
 }
 
 export interface BatchProgressEvent {
+  jobId: number;
+  jobResult: 'confirmed' | 'skipped' | 'errored';
   totalProcessed: number;
   totalConfirmed: number;
   totalSkipped: number;
@@ -49,33 +49,7 @@ export interface CleanupAbortedEvent {
   elapsedMs: number;
 }
 
-interface BulkDestroyResult {
-  bulkDestroyJobArtifacts: {
-    destroyedCount: number;
-    destroyedIds: string[];
-    errors: string[];
-  };
-}
-
-const BULK_DESTROY_MUTATION = `
-  mutation BulkDestroyArtifacts($projectId: ProjectID!, $ids: [CiJobArtifactID!]!) {
-    bulkDestroyJobArtifacts(input: { projectId: $projectId, ids: $ids }) {
-      destroyedCount
-      destroyedIds
-      errors
-    }
-  }
-`;
-
 const BACKOFF_DELAYS_MS = [1000, 2000, 4000, 8000, 30000];
-
-function chunkArray<T>(arr: T[], size: number): T[][] {
-  const chunks: T[][] = [];
-  for (let i = 0; i < arr.length; i += size) {
-    chunks.push(arr.slice(i, i + size));
-  }
-  return chunks;
-}
 
 export class CleanupExecutor {
   private activeCleanup: ActiveCleanup | null = null;
@@ -107,6 +81,13 @@ export class CleanupExecutor {
     return true;
   }
 
+  /**
+   * Deletes artifacts for the given jobs using the REST API.
+   *
+   * Uses `DELETE /projects/:id/jobs/:job_id/artifacts` per job.
+   * Each job deletion is one "unit" of progress. Rate-limited requests
+   * are retried with exponential backoff.
+   */
   async start(params: StartCleanupParams): Promise<void> {
     if (this.activeCleanup !== null) {
       throw new Error('Cleanup already active');
@@ -115,9 +96,8 @@ export class CleanupExecutor {
     const {
       projectId,
       projectName,
-      artifactIds,
+      jobIds,
       startedBy,
-      batchSize = 20,
       interBatchDelayMs = 500,
     } = params;
 
@@ -130,12 +110,10 @@ export class CleanupExecutor {
     let totalConfirmed = 0;
     let totalSkipped = 0;
     let totalErrored = 0;
-
-    const batches = chunkArray(artifactIds, batchSize);
-    const projectGid = projectIntToGid(projectId);
+    const totalArtifacts = jobIds.length;
 
     try {
-      for (const batch of batches) {
+      for (const jobId of jobIds) {
         if (this.abortRequested) {
           const elapsedMs = Date.now() - startEpoch;
           const event: CleanupAbortedEvent = {
@@ -150,72 +128,62 @@ export class CleanupExecutor {
           return;
         }
 
-        const artifactGids = batch.map((id) => intToGid(id));
-
         let backoffIndex = 0;
-        let batchDone = false;
+        let done = false;
+        let jobResult: 'confirmed' | 'skipped' | 'errored' = 'confirmed';
 
-        while (!batchDone) {
+        while (!done) {
           try {
-            const result = await this.gitLabClient.graphql<BulkDestroyResult>(
-              BULK_DESTROY_MUTATION,
-              { projectId: projectGid, ids: artifactGids }
-            );
-
-            const { destroyedCount, errors } = result.bulkDestroyJobArtifacts;
-            totalProcessed += batch.length;
-            totalConfirmed += destroyedCount;
-            const unaccounted = batch.length - destroyedCount - errors.length;
-            totalSkipped += unaccounted > 0 ? unaccounted : 0;
-
-            const elapsedMs = Date.now() - startEpoch;
-            const processedSoFar = totalProcessed;
-            const estimatedRemainingMs =
-              processedSoFar > 0
-                ? Math.round(
-                    (artifactIds.length - processedSoFar) *
-                      (elapsedMs / processedSoFar)
-                  )
-                : null;
-
-            const progressEvent: BatchProgressEvent = {
-              totalProcessed,
-              totalConfirmed,
-              totalSkipped,
-              totalErrored,
-              totalArtifacts: artifactIds.length,
-              elapsedMs,
-              estimatedRemainingMs,
-            };
-            this.broadcast('batch:progress', progressEvent);
-
-            if (errors.length > 0) {
-              totalErrored += errors.length;
-              this.broadcast('batch:error', { errors, batchSize: batch.length });
-            }
-
-            batchDone = true;
+            await this.gitLabClient.delete(`/projects/${projectId}/jobs/${jobId}/artifacts`);
+            totalProcessed++;
+            totalConfirmed++;
+            jobResult = 'confirmed';
+            done = true;
           } catch (err) {
             if (err instanceof GitLabApiError && err.status === 429) {
               const delayMs = BACKOFF_DELAYS_MS[Math.min(backoffIndex, BACKOFF_DELAYS_MS.length - 1)];
               backoffIndex++;
               this.broadcast('rate:limited', { retryAfterMs: delayMs });
               await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
-              // retry same batch
+              // retry same job
+            } else if (err instanceof GitLabApiError && err.status === 404) {
+              totalProcessed++;
+              totalSkipped++;
+              jobResult = 'skipped';
+              done = true;
             } else {
-              // Non-429 error: count as errored and move on to next batch
-              totalProcessed += batch.length;
-              totalErrored += batch.length;
+              totalProcessed++;
+              totalErrored++;
+              jobResult = 'errored';
               this.broadcast('batch:error', {
                 errors: [err instanceof Error ? err.message : String(err)],
-                batchSize: batch.length,
+                batchSize: 1,
               });
-              batchDone = true;
+              done = true;
             }
           }
         }
 
-        if (interBatchDelayMs > 0) {
+        const elapsedMs = Date.now() - startEpoch;
+        const estimatedRemainingMs =
+          totalProcessed > 0
+            ? Math.round((totalArtifacts - totalProcessed) * (elapsedMs / totalProcessed))
+            : null;
+
+        const progressEvent: BatchProgressEvent = {
+          jobId,
+          jobResult,
+          totalProcessed,
+          totalConfirmed,
+          totalSkipped,
+          totalErrored,
+          totalArtifacts,
+          elapsedMs,
+          estimatedRemainingMs,
+        };
+        this.broadcast('batch:progress', progressEvent);
+
+        if (interBatchDelayMs > 0 && totalProcessed < totalArtifacts) {
           await new Promise<void>((resolve) => setTimeout(resolve, interBatchDelayMs));
         }
       }

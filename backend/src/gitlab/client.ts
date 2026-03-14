@@ -59,6 +59,21 @@ export class GitLabClient {
     return response.json() as Promise<T>;
   }
 
+  async delete(path: string): Promise<void> {
+    const url = `${this.baseUrl}/api/v4${path}`;
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers: {
+        'PRIVATE-TOKEN': this.token,
+      },
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      throw new GitLabApiError(response.status, text);
+    }
+  }
+
   async graphql<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
     const url = `${this.baseUrl}/api/graphql`;
     const response = await fetch(url, {

@@ -15,7 +15,7 @@ interface MonitoringRouteOpts {
 interface CleanupStartBody {
   projectId: number;
   projectName: string;
-  artifactIds: number[];
+  jobIds: number[];
 }
 
 export async function monitoringRoutes(
@@ -85,9 +85,24 @@ export async function monitoringRoutes(
     }
   });
 
+  // GET /monitoring/cleanup/status — Check if a cleanup is currently active
+  fastify.get('/cleanup/status', async (_request, reply) => {
+    if (!opts.cleanupExecutor.isActive()) {
+      return reply.send({ active: false });
+    }
+    const ctx = opts.cleanupExecutor.getActiveCleanupContext()!;
+    return reply.send({
+      active: true,
+      projectId: ctx.projectId,
+      projectName: ctx.projectName,
+      startedAt: ctx.startedAt.toISOString(),
+      elapsedSeconds: Math.floor((Date.now() - ctx.startedAt.getTime()) / 1000),
+    });
+  });
+
   // POST /monitoring/cleanup/start — Initiates a cleanup operation (fire-and-forget)
   fastify.post<{ Body: CleanupStartBody }>('/cleanup/start', async (request, reply) => {
-    const { projectId, projectName, artifactIds } = request.body ?? {};
+    const { projectId, projectName, jobIds } = request.body ?? {};
 
     // Input validation
     if (
@@ -100,13 +115,13 @@ export async function monitoringRoutes(
       return reply.status(400).send({ success: false, error: 'projectName must be a non-empty string' });
     }
     if (
-      !Array.isArray(artifactIds) ||
-      artifactIds.length === 0 ||
-      !artifactIds.every((id) => Number.isInteger(id) && id > 0)
+      !Array.isArray(jobIds) ||
+      jobIds.length === 0 ||
+      !jobIds.every((id) => Number.isInteger(id) && id > 0)
     ) {
       return reply
         .status(400)
-        .send({ success: false, error: 'artifactIds must be a non-empty array of positive integers' });
+        .send({ success: false, error: 'jobIds must be a non-empty array of positive integers' });
     }
 
     // Concurrency check
@@ -130,7 +145,7 @@ export async function monitoringRoutes(
     opts.cleanupExecutor.start({
       projectId,
       projectName: projectName.trim(),
-      artifactIds,
+      jobIds,
       startedBy: request.session.user_id,
     }).catch((err: unknown) => {
       fastify.log.error({ err }, '[cleanup] Unhandled error in CleanupExecutor.start()');

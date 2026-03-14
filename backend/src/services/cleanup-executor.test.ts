@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { CleanupExecutor } from './cleanup-executor.js';
 import type { GitLabClient } from '../gitlab/client.js';
 
@@ -7,8 +7,17 @@ function makeMockGitLabClient(): GitLabClient {
     graphql: vi.fn(),
     get: vi.fn(),
     post: vi.fn(),
+    delete: vi.fn().mockResolvedValue(undefined),
   } as unknown as GitLabClient;
 }
+
+const DEFAULT_PARAMS = {
+  projectId: 1,
+  projectName: 'test-project',
+  jobIds: [100],
+  startedBy: 1,
+  interBatchDelayMs: 0,
+} as const;
 
 describe('CleanupExecutor — isActive / getActiveCleanupContext', () => {
   let client: GitLabClient;
@@ -28,47 +37,33 @@ describe('CleanupExecutor — isActive / getActiveCleanupContext', () => {
   });
 
   test('isActive() returns true while a cleanup is running', async () => {
-    const graphqlMock = client.graphql as ReturnType<typeof vi.fn>;
-    // Slow response — keeps executor in active state during check
-    let resolveGraphql!: () => void;
-    graphqlMock.mockImplementation(
-      () => new Promise<void>((resolve) => { resolveGraphql = resolve; })
-    );
+    const deleteMock = client.delete as ReturnType<typeof vi.fn>;
+    let resolveDelete!: () => void;
+    deleteMock.mockImplementation(() => new Promise<void>((resolve) => { resolveDelete = resolve; }));
 
-    const startPromise = executor.start({
-      projectId: 1,
-      projectName: 'test-project',
-      artifactIds: [10, 20],
-      startedBy: 99,
-      batchSize: 2,
-      interBatchDelayMs: 0,
-    });
+    const startPromise = executor.start({ ...DEFAULT_PARAMS });
 
-    // Give the event loop a tick so start() can set activeCleanup
-    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 10));
     expect(executor.isActive()).toBe(true);
 
-    resolveGraphql();
+    resolveDelete();
     await startPromise;
   });
 
   test('getActiveCleanupContext() returns context while active', async () => {
-    const graphqlMock = client.graphql as ReturnType<typeof vi.fn>;
-    let resolveGraphql!: () => void;
-    graphqlMock.mockImplementation(
-      () => new Promise<void>((resolve) => { resolveGraphql = resolve; })
-    );
+    const deleteMock = client.delete as ReturnType<typeof vi.fn>;
+    let resolveDelete!: () => void;
+    deleteMock.mockImplementation(() => new Promise<void>((resolve) => { resolveDelete = resolve; }));
 
     const startPromise = executor.start({
       projectId: 42,
       projectName: 'my-project',
-      artifactIds: [1],
+      jobIds: [100],
       startedBy: 7,
-      batchSize: 1,
       interBatchDelayMs: 0,
     });
 
-    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 10));
     const ctx = executor.getActiveCleanupContext();
     expect(ctx).not.toBeNull();
     expect(ctx!.projectId).toBe(42);
@@ -76,7 +71,7 @@ describe('CleanupExecutor — isActive / getActiveCleanupContext', () => {
     expect(ctx!.startedBy).toBe(7);
     expect(ctx!.startedAt).toBeInstanceOf(Date);
 
-    resolveGraphql();
+    resolveDelete();
     await startPromise;
   });
 });
@@ -91,35 +86,19 @@ describe('CleanupExecutor — concurrency guard', () => {
   });
 
   test('start() while active throws Error("Cleanup already active")', async () => {
-    const graphqlMock = client.graphql as ReturnType<typeof vi.fn>;
-    let resolveGraphql!: () => void;
-    graphqlMock.mockImplementation(
-      () => new Promise<void>((resolve) => { resolveGraphql = resolve; })
-    );
+    const deleteMock = client.delete as ReturnType<typeof vi.fn>;
+    let resolveDelete!: () => void;
+    deleteMock.mockImplementation(() => new Promise<void>((resolve) => { resolveDelete = resolve; }));
 
-    const firstStart = executor.start({
-      projectId: 1,
-      projectName: 'project',
-      artifactIds: [1],
-      startedBy: 1,
-      batchSize: 1,
-      interBatchDelayMs: 0,
-    });
+    const firstStart = executor.start({ ...DEFAULT_PARAMS });
 
-    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 10));
 
     await expect(
-      executor.start({
-        projectId: 2,
-        projectName: 'other',
-        artifactIds: [2],
-        startedBy: 1,
-        batchSize: 1,
-        interBatchDelayMs: 0,
-      })
+      executor.start({ ...DEFAULT_PARAMS, projectId: 2, projectName: 'other' })
     ).rejects.toThrow('Cleanup already active');
 
-    resolveGraphql();
+    resolveDelete();
     await firstStart;
   });
 });
@@ -134,37 +113,14 @@ describe('CleanupExecutor — finally-block cleanup', () => {
   });
 
   test('isActive() is false after successful completion', async () => {
-    const graphqlMock = client.graphql as ReturnType<typeof vi.fn>;
-    graphqlMock.mockResolvedValue({
-      bulkDestroyJobArtifacts: { destroyedCount: 1, destroyedIds: ['gid://gitlab/Ci::JobArtifact/1'], errors: [] },
-    });
-
-    await executor.start({
-      projectId: 1,
-      projectName: 'project',
-      artifactIds: [1],
-      startedBy: 1,
-      batchSize: 1,
-      interBatchDelayMs: 0,
-    });
-
+    await executor.start({ ...DEFAULT_PARAMS });
     expect(executor.isActive()).toBe(false);
     expect(executor.getActiveCleanupContext()).toBeNull();
   });
 
   test('isActive() is false after execution error', async () => {
-    const graphqlMock = client.graphql as ReturnType<typeof vi.fn>;
-    graphqlMock.mockRejectedValue(new Error('Network error'));
-
-    await executor.start({
-      projectId: 1,
-      projectName: 'project',
-      artifactIds: [1],
-      startedBy: 1,
-      batchSize: 1,
-      interBatchDelayMs: 0,
-    });
-
+    (client.delete as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('Network error'));
+    await executor.start({ ...DEFAULT_PARAMS });
     expect(executor.isActive()).toBe(false);
   });
 });
@@ -183,67 +139,48 @@ describe('CleanupExecutor — abort', () => {
   });
 
   test('abort() when active returns true and isActive becomes false after loop ends', async () => {
-    const graphqlMock = client.graphql as ReturnType<typeof vi.fn>;
-    let resolveGraphql!: () => void;
-    graphqlMock.mockImplementation(
-      () => new Promise<void>((resolve) => { resolveGraphql = resolve; })
-    );
+    const deleteMock = client.delete as ReturnType<typeof vi.fn>;
+    let resolveDelete!: () => void;
+    deleteMock.mockImplementation(() => new Promise<void>((resolve) => { resolveDelete = resolve; }));
 
     const startPromise = executor.start({
-      projectId: 1,
-      projectName: 'project',
-      artifactIds: [1, 2, 3, 4],
-      startedBy: 1,
-      batchSize: 1,
-      interBatchDelayMs: 0,
+      ...DEFAULT_PARAMS,
+      jobIds: [100, 200, 300, 400],
     });
 
-    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 10));
     const abortResult = executor.abort();
     expect(abortResult).toBe(true);
 
-    resolveGraphql();
+    resolveDelete();
     await startPromise;
     expect(executor.isActive()).toBe(false);
   });
 
-  test('abort() stops batch loop before processing remaining batches', async () => {
-    const graphqlMock = client.graphql as ReturnType<typeof vi.fn>;
+  test('abort() stops loop before processing remaining jobs', async () => {
+    const deleteMock = client.delete as ReturnType<typeof vi.fn>;
+    let callCount = 0;
+    let firstResolve!: () => void;
 
-    let batchCount = 0;
-    let firstBatchResolve!: () => void;
-
-    // First batch blocks until we manually resolve it (giving us control to call abort first)
-    graphqlMock.mockImplementation(async () => {
-      batchCount++;
-      if (batchCount === 1) {
-        await new Promise<void>((resolve) => { firstBatchResolve = resolve; });
+    deleteMock.mockImplementation(async () => {
+      callCount++;
+      if (callCount === 1) {
+        await new Promise<void>((resolve) => { firstResolve = resolve; });
       }
-      return {
-        bulkDestroyJobArtifacts: { destroyedCount: 1, destroyedIds: [], errors: [] },
-      };
     });
 
     const startPromise = executor.start({
-      projectId: 1,
-      projectName: 'project',
-      artifactIds: [1, 2, 3, 4, 5, 6],
-      startedBy: 1,
-      batchSize: 2,
-      interBatchDelayMs: 0,
+      ...DEFAULT_PARAMS,
+      jobIds: [100, 200, 300],
     });
 
-    // Wait for first batch to start (firstBatchResolve will be set)
-    await new Promise((r) => setTimeout(r, 0));
-    // Abort while first batch is in-flight
+    await new Promise((r) => setTimeout(r, 10));
     executor.abort();
-    // Let first batch complete
-    firstBatchResolve!();
+    firstResolve!();
 
     await startPromise;
-
-    // Abort check fires before second batch — only 1 batch processed
-    expect(batchCount).toBe(1);
+    // First job was in-flight when abort was requested, abort checked before second job
+    expect(callCount).toBe(1);
   });
 });
 
@@ -257,11 +194,6 @@ describe('CleanupExecutor — SSE client subscribe/unsubscribe', () => {
   });
 
   test('subscribed client receives broadcast events', async () => {
-    const graphqlMock = client.graphql as ReturnType<typeof vi.fn>;
-    graphqlMock.mockResolvedValue({
-      bulkDestroyJobArtifacts: { destroyedCount: 2, destroyedIds: [], errors: [] },
-    });
-
     const receivedEvents: Array<{ eventName: string; data: unknown }> = [];
     const mockClient = {
       sendEvent: vi.fn((eventName: string, data: unknown) => {
@@ -274,26 +206,16 @@ describe('CleanupExecutor — SSE client subscribe/unsubscribe', () => {
     executor.subscribe(mockClient);
 
     await executor.start({
-      projectId: 1,
-      projectName: 'project',
-      artifactIds: [1, 2],
-      startedBy: 1,
-      batchSize: 2,
-      interBatchDelayMs: 0,
+      ...DEFAULT_PARAMS,
+      jobIds: [100, 200],
     });
 
-    // Should have received batch:progress and cleanup:complete
     const eventNames = receivedEvents.map((e) => e.eventName);
     expect(eventNames).toContain('batch:progress');
     expect(eventNames).toContain('cleanup:complete');
   });
 
   test('unsubscribed client does not receive events', async () => {
-    const graphqlMock = client.graphql as ReturnType<typeof vi.fn>;
-    graphqlMock.mockResolvedValue({
-      bulkDestroyJobArtifacts: { destroyedCount: 1, destroyedIds: [], errors: [] },
-    });
-
     const sendEventMock = vi.fn(() => true);
     const mockClient = {
       sendEvent: sendEventMock,
@@ -303,24 +225,12 @@ describe('CleanupExecutor — SSE client subscribe/unsubscribe', () => {
     executor.subscribe(mockClient);
     executor.unsubscribe(mockClient);
 
-    await executor.start({
-      projectId: 1,
-      projectName: 'project',
-      artifactIds: [1],
-      startedBy: 1,
-      batchSize: 1,
-      interBatchDelayMs: 0,
-    });
+    await executor.start({ ...DEFAULT_PARAMS });
 
     expect(sendEventMock).not.toHaveBeenCalled();
   });
 
   test('client.close() is called after terminal cleanup:complete event', async () => {
-    const graphqlMock = client.graphql as ReturnType<typeof vi.fn>;
-    graphqlMock.mockResolvedValue({
-      bulkDestroyJobArtifacts: { destroyedCount: 1, destroyedIds: [], errors: [] },
-    });
-
     const closeMock = vi.fn();
     const mockClient = {
       sendEvent: vi.fn(() => true),
@@ -329,30 +239,14 @@ describe('CleanupExecutor — SSE client subscribe/unsubscribe', () => {
 
     executor.subscribe(mockClient);
 
-    await executor.start({
-      projectId: 1,
-      projectName: 'project',
-      artifactIds: [1],
-      startedBy: 1,
-      batchSize: 1,
-      interBatchDelayMs: 0,
-    });
+    await executor.start({ ...DEFAULT_PARAMS });
 
     expect(closeMock).toHaveBeenCalledOnce();
   });
 
   test('client that returns false from sendEvent is evicted', async () => {
-    const graphqlMock = client.graphql as ReturnType<typeof vi.fn>;
-    graphqlMock.mockResolvedValue({
-      bulkDestroyJobArtifacts: { destroyedCount: 1, destroyedIds: [], errors: [] },
-    });
-
-    let callCount = 0;
     const badClient = {
-      sendEvent: vi.fn(() => {
-        callCount++;
-        return false; // signals disconnected
-      }),
+      sendEvent: vi.fn(() => false),
       close: vi.fn(),
     };
 
@@ -364,18 +258,9 @@ describe('CleanupExecutor — SSE client subscribe/unsubscribe', () => {
     executor.subscribe(badClient);
     executor.subscribe(goodClient);
 
-    await executor.start({
-      projectId: 1,
-      projectName: 'project',
-      artifactIds: [1],
-      startedBy: 1,
-      batchSize: 1,
-      interBatchDelayMs: 0,
-    });
+    await executor.start({ ...DEFAULT_PARAMS });
 
-    // badClient was evicted after first false return — should only be called once
     expect(badClient.sendEvent).toHaveBeenCalledOnce();
-    // goodClient received all events
     expect(goodClient.sendEvent.mock.calls.length).toBeGreaterThan(0);
   });
 });
@@ -396,14 +281,11 @@ describe('CleanupExecutor — rate limiting with exponential backoff', () => {
 
   test('broadcasts rate:limited event on 429 and retries after backoff', async () => {
     const { GitLabApiError } = await import('../gitlab/client.js');
-    const graphqlMock = client.graphql as ReturnType<typeof vi.fn>;
+    const deleteMock = client.delete as ReturnType<typeof vi.fn>;
 
-    // First call returns 429, second succeeds
-    graphqlMock
+    deleteMock
       .mockRejectedValueOnce(new GitLabApiError(429, 'Too Many Requests'))
-      .mockResolvedValueOnce({
-        bulkDestroyJobArtifacts: { destroyedCount: 1, destroyedIds: [], errors: [] },
-      });
+      .mockResolvedValueOnce(undefined);
 
     const receivedEvents: string[] = [];
     const mockClient = {
@@ -412,22 +294,47 @@ describe('CleanupExecutor — rate limiting with exponential backoff', () => {
     };
     executor.subscribe(mockClient);
 
-    const startPromise = executor.start({
-      projectId: 1,
-      projectName: 'project',
-      artifactIds: [1],
-      startedBy: 1,
-      batchSize: 1,
-      interBatchDelayMs: 0,
-    });
+    const startPromise = executor.start({ ...DEFAULT_PARAMS });
 
-    // Advance time past the first backoff delay (1000ms)
     await vi.runAllTimersAsync();
 
     await startPromise;
 
     expect(receivedEvents).toContain('rate:limited');
     expect(receivedEvents).toContain('cleanup:complete');
-    expect(graphqlMock).toHaveBeenCalledTimes(2);
+    expect(deleteMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('CleanupExecutor — 404 handling', () => {
+  let client: GitLabClient;
+  let executor: CleanupExecutor;
+
+  beforeEach(() => {
+    client = makeMockGitLabClient();
+    executor = new CleanupExecutor(client);
+  });
+
+  test('404 response counts as skipped (artifacts already gone)', async () => {
+    const { GitLabApiError } = await import('../gitlab/client.js');
+    (client.delete as ReturnType<typeof vi.fn>).mockRejectedValue(new GitLabApiError(404, 'Not Found'));
+
+    const receivedEvents: Array<{ eventName: string; data: unknown }> = [];
+    const mockClient = {
+      sendEvent: vi.fn((eventName: string, data: unknown) => {
+        receivedEvents.push({ eventName, data });
+        return true;
+      }),
+      close: vi.fn(),
+    };
+    executor.subscribe(mockClient);
+
+    await executor.start({ ...DEFAULT_PARAMS });
+
+    const complete = receivedEvents.find((e) => e.eventName === 'cleanup:complete');
+    expect(complete).toBeDefined();
+    const data = complete!.data as { totalSkipped: number; totalConfirmed: number };
+    expect(data.totalSkipped).toBe(1);
+    expect(data.totalConfirmed).toBe(0);
   });
 });
