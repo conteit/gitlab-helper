@@ -80,7 +80,7 @@ Recent decisions affecting v1.4:
 
 ### Pending Todos
 
-None
+- Swap locked/cleaned counts between summary line and table rows (2026-03-14)
 
 ### Blockers/Concerns
 
