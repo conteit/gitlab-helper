@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronRight, ChevronDown } from 'lucide-react'
+import { ChevronRight, ChevronDown, Trash2, Clock } from 'lucide-react'
 import { formatBytes } from '../../lib/format-bytes'
 import { getJobTotalSize } from './artifact-helpers'
 import type { GitLabJob } from './artifact-types'
@@ -9,6 +9,8 @@ interface ArtifactTableRowProps {
   isLocked: boolean
   isSelected: boolean
   onToggleSelect: (jobId: number) => void
+  /** 'cleaned' = confirmed deleted, 'pending' = queued for deletion */
+  cleanupStatus?: 'cleaned' | 'pending' | null
 }
 
 function formatAge(dateString: string): string {
@@ -25,17 +27,22 @@ function formatAge(dateString: string): string {
   return `${years} years ago`
 }
 
-export function ArtifactTableRow({ job, isSelected, onToggleSelect }: ArtifactTableRowProps) {
+export function ArtifactTableRow({ job, isSelected, onToggleSelect, cleanupStatus }: ArtifactTableRowProps) {
   const [expanded, setExpanded] = useState(false)
   const totalSize = getJobTotalSize(job)
+
+  const isCleaned = cleanupStatus === 'cleaned'
+  const isPending = cleanupStatus === 'pending'
 
   return (
     <div>
       {/* Main row */}
       <div
-        className={`flex items-center border-b border-border text-sm h-12 hover:bg-accent/50 transition-colors ${
-          isSelected ? 'bg-primary/5' : ''
-        }`}
+        className={[
+          'flex items-center border-b border-border text-sm h-12 transition-colors',
+          isCleaned ? 'bg-green-500/5 opacity-60' : isPending ? 'bg-amber-500/5' : 'hover:bg-accent/50',
+          isSelected && !isCleaned ? 'bg-primary/5' : '',
+        ].join(' ')}
         role="row"
       >
         {/* Checkbox */}
@@ -43,8 +50,9 @@ export function ArtifactTableRow({ job, isSelected, onToggleSelect }: ArtifactTa
           <input
             type="checkbox"
             checked={isSelected}
+            disabled={isCleaned}
             onChange={() => onToggleSelect(job.id)}
-            className="h-4 w-4 rounded border-input"
+            className="h-4 w-4 rounded border-input disabled:opacity-30 disabled:cursor-not-allowed"
           />
         </div>
 
@@ -59,7 +67,19 @@ export function ArtifactTableRow({ job, isSelected, onToggleSelect }: ArtifactTa
           ) : (
             <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
           )}
-          <span className="truncate">{job.name}</span>
+          <span className={`truncate ${isCleaned ? 'line-through text-muted-foreground' : ''}`}>{job.name}</span>
+          {isCleaned && (
+            <span className="inline-flex items-center gap-0.5 rounded bg-green-500/15 px-1.5 py-0.5 text-[10px] font-medium text-green-700 dark:text-green-400 shrink-0">
+              <Trash2 className="h-2.5 w-2.5" />
+              Deleted
+            </span>
+          )}
+          {isPending && (
+            <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400 shrink-0">
+              <Clock className="h-2.5 w-2.5" />
+              Pending
+            </span>
+          )}
         </div>
 
         {/* Ref */}

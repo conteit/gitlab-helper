@@ -32,9 +32,9 @@ export function CleanupPreviewPanel({
   const cleanupArtifactCount = useCleanupStore((s) => s.artifactCount)
   const cleanupTotalBytes = useCleanupStore((s) => s.totalBytes)
 
-  // Hide bar when cleanup is in progress or complete — those states own the UI
-  const isCleanupActive = cleanupPhase === 'running' || cleanupPhase === 'complete' || cleanupPhase === 'aborted'
-  const isVisible = previewStats.selectedCount > 0 && !isCleanupActive
+  // Hide bar when cleanup is confirming, in progress, or complete — those states own the UI
+  const isBarHidden = cleanupPhase !== 'idle'
+  const isVisible = previewStats.selectedCount > 0 && !isBarHidden
 
   function handleStartCleanup() {
     const projectId = useArtifactStore.getState().activeProjectId

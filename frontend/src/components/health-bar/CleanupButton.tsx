@@ -23,7 +23,8 @@ export function CleanupButton({ isAdmin }: CleanupButtonProps) {
   const cleanupPhase = useCleanupStore((s) => s.phase)
 
   // Cleanup in progress with rich store state — show progress pill
-  if (cleanupPhase === 'running') {
+  // Also show pill for complete/aborted so user can reopen result view
+  if (cleanupPhase === 'running' || cleanupPhase === 'complete' || cleanupPhase === 'aborted') {
     return <CleanupProgressPill />
   }
 

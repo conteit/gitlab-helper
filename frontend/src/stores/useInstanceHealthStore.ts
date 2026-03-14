@@ -42,6 +42,12 @@ interface InstanceHealthState {
   lastRefreshAttempt: number | null;
   /** Whether the current user is admin — controls endpoint selection and Sidekiq polling */
   isAdmin: boolean;
+  /**
+   * Configured disk quota in bytes from STORAGE_LIMIT_GB env var, or null if not set.
+   * Fetched once from /api/admin/monitoring/config at startPolling time (admin only).
+   * Used by StorageGauge to show proportional fill and percentage-based status colors.
+   */
+  storageLimitBytes: number | null;
 }
 
 // ─── Actions ──────────────────────────────────────────────────────────────────
@@ -92,6 +98,7 @@ export const useInstanceHealthStore = create<InstanceHealthState & InstanceHealt
     isExpanded: false,
     lastRefreshAttempt: null,
     isAdmin: false,
+    storageLimitBytes: null,
 
     // ── startPolling ────────────────────────────────────────────────────────
     startPolling(isAdmin: boolean): void {
@@ -101,8 +108,25 @@ export const useInstanceHealthStore = create<InstanceHealthState & InstanceHealt
       // Idempotency guard — critical fix for v1.2.1/v1.3.1 timer accumulation bug
       if (_storageTimer !== null || _sidekiqTimer !== null) return;
 
-      // Fire immediately on start
-      void get().refreshStorage();
+      // Admin-only: fetch disk quota config before first storage refresh so the
+      // snapshot is built with percentage-based status when a limit is configured.
+      // Non-admin path has no access to /api/admin/monitoring/config — falls back to absolute thresholds.
+      const configReady = isAdmin
+        ? fetch('/api/admin/monitoring/config')
+            .then((res) => {
+              if (!res.ok) return;
+              return res.json() as Promise<{ success: boolean; data: { storageLimitBytes: number | null } }>;
+            })
+            .then((json) => {
+              if (json) set({ storageLimitBytes: json.data.storageLimitBytes });
+            })
+            .catch(() => {
+              // storageLimitBytes stays null — StorageGauge falls back to absolute thresholds
+            })
+        : Promise.resolve();
+
+      // Fire storage refresh after config is loaded so status color reflects the limit
+      void configReady.then(() => get().refreshStorage());
       if (isAdmin) {
         void get().refreshSidekiq();
       }
@@ -150,19 +174,20 @@ export const useInstanceHealthStore = create<InstanceHealthState & InstanceHealt
       set({ isStorageLoading: true, lastRefreshAttempt: Date.now() });
 
       try {
+        const { storageLimitBytes } = get();
         if (get().isAdmin) {
           // Admin path: full per-project breakdown
           const res = await fetch('/api/admin/monitoring/storage/projects');
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const json = (await res.json()) as { success: boolean; data: ProjectWithStats[] };
-          const snapshot = buildStorageSnapshot(json.data);
+          const snapshot = buildStorageSnapshot(json.data, storageLimitBytes);
           set({ storage: snapshot, isStorageLoading: false, storageError: null });
         } else {
           // Non-admin path: summary totals only
           const res = await fetch('/api/monitoring/storage-summary');
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const json = (await res.json()) as { success: boolean; data: StorageSummary };
-          const snapshot = buildStorageSummarySnapshot(json.data);
+          const snapshot = buildStorageSummarySnapshot(json.data, storageLimitBytes);
           set({ storage: snapshot, isStorageLoading: false, storageError: null });
         }
       } catch {

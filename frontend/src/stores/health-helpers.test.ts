@@ -189,6 +189,52 @@ describe('buildStorageSnapshot', () => {
     const snapshot = buildStorageSnapshot([makeProject(1, { storage_size: 1000 })]);
     expect(snapshot.status).toBe('green');
   });
+
+  it('sets usedPercent to 0 when no storageLimitBytes provided', () => {
+    const snapshot = buildStorageSnapshot([makeProject(1, { storage_size: 1000 })]);
+    expect(snapshot.usedPercent).toBe(0);
+  });
+
+  describe('with storageLimitBytes', () => {
+    it('computes usedPercent proportionally', () => {
+      // 100 GB used of 500 GB = 20%
+      const projects = [makeProject(1, { storage_size: 100 * GB })];
+      const snapshot = buildStorageSnapshot(projects, 500 * GB);
+      expect(snapshot.usedPercent).toBeCloseTo(20, 5);
+    });
+
+    it('clamps usedPercent to 100 when usage exceeds limit', () => {
+      const projects = [makeProject(1, { storage_size: 600 * GB })];
+      const snapshot = buildStorageSnapshot(projects, 500 * GB);
+      expect(snapshot.usedPercent).toBe(100);
+    });
+
+    it('uses percentage-based status: green below 60%', () => {
+      const projects = [makeProject(1, { storage_size: 100 * GB })];
+      const snapshot = buildStorageSnapshot(projects, 500 * GB); // 20%
+      expect(snapshot.status).toBe('green');
+    });
+
+    it('uses percentage-based status: amber at 60%', () => {
+      const projects = [makeProject(1, { storage_size: 300 * GB })];
+      const snapshot = buildStorageSnapshot(projects, 500 * GB); // 60%
+      expect(snapshot.status).toBe('amber');
+    });
+
+    it('uses percentage-based status: red at 80%', () => {
+      const projects = [makeProject(1, { storage_size: 400 * GB })];
+      const snapshot = buildStorageSnapshot(projects, 500 * GB); // 80%
+      expect(snapshot.status).toBe('red');
+    });
+
+    it('uses absolute thresholds (not percentage) when storageLimitBytes is null', () => {
+      // 110 GB with no limit -> red by absolute threshold (>=100 GB)
+      const projects = [makeProject(1, { storage_size: 110 * GB })];
+      const snapshot = buildStorageSnapshot(projects, null);
+      expect(snapshot.status).toBe('red');
+      expect(snapshot.usedPercent).toBe(0);
+    });
+  });
 });
 
 describe('buildSidekiqSnapshot', () => {
@@ -287,5 +333,38 @@ describe('buildStorageSummarySnapshot', () => {
   it('sets status to green (no quota so always non-red)', () => {
     const snapshot = buildStorageSummarySnapshot(makeSummary());
     expect(snapshot.status).toBe('green');
+  });
+
+  it('sets usedPercent to 0 when no storageLimitBytes provided', () => {
+    const snapshot = buildStorageSummarySnapshot(makeSummary());
+    expect(snapshot.usedPercent).toBe(0);
+  });
+
+  describe('with storageLimitBytes', () => {
+    it('computes usedPercent proportionally', () => {
+      // 5_000_000 bytes of 100 GB = ~0.005%
+      const snapshot = buildStorageSummarySnapshot(makeSummary(), 100 * GB);
+      expect(snapshot.usedPercent).toBeCloseTo(5_000_000 / (100 * GB) * 100, 5);
+    });
+
+    it('clamps usedPercent to 100 when usage exceeds limit', () => {
+      const over = buildStorageSummarySnapshot({ totalBytes: 200 * GB, projectCount: 1, lastScannedAt: '2024-06-01T10:00:00.000Z' }, 100 * GB);
+      expect(over.usedPercent).toBe(100);
+    });
+
+    it('uses percentage-based status: amber at 60%', () => {
+      const snapshot = buildStorageSummarySnapshot(
+        { totalBytes: 300 * GB, projectCount: 5, lastScannedAt: '2024-06-01T10:00:00.000Z' },
+        500 * GB, // 60%
+      );
+      expect(snapshot.status).toBe('amber');
+    });
+
+    it('uses absolute thresholds when storageLimitBytes is null', () => {
+      // 5_000_000 bytes < 50 GB -> green by absolute threshold
+      const snapshot = buildStorageSummarySnapshot(makeSummary(), null);
+      expect(snapshot.status).toBe('green');
+      expect(snapshot.usedPercent).toBe(0);
+    });
   });
 });

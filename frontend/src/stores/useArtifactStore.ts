@@ -24,6 +24,7 @@ interface ArtifactState {
 interface ArtifactActions {
   loadProject(projectId: number): Promise<void>
   refreshProject(projectId: number): Promise<void>
+  stopLoading(): void
   setActiveProject(projectId: number): void
   toggleJobSelection(jobId: number): void
   selectAllMatching(filteredJobs: GitLabJob[]): void
@@ -201,6 +202,30 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
       cache.delete(projectId)
       set({ projectCache: cache })
       await get().loadProject(projectId)
+    },
+
+    stopLoading(): void {
+      if (activeAbortController) {
+        activeAbortController.abort()
+        activeAbortController = null
+      }
+      // Finalize whatever has been accumulated so far
+      if (streamingJobs.length > 0) {
+        const finalJobs = [...streamingJobs]
+        const projectId = get().activeProjectId
+        const cache = new Map(get().projectCache)
+        if (projectId !== null) cache.set(projectId, finalJobs)
+        set({
+          projectCache: cache,
+          activeJobs: finalJobs,
+          lockedJobIds: computeLockedJobIds(finalJobs),
+          isLoading: false,
+          loadedCount: finalJobs.length,
+        })
+        streamingJobs = []
+      } else {
+        set({ isLoading: false })
+      }
     },
 
     setActiveProject(projectId: number): void {

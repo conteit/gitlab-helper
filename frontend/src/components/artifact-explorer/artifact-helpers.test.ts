@@ -48,12 +48,31 @@ describe('getJobTotalSize', () => {
     expect(getJobTotalSize(job)).toBe(0)
   })
 
-  it('sums all artifact sizes', () => {
+  it('uses artifacts_file.size when larger than sum of artifacts[].size', () => {
     const job = makeJob({
       id: 2,
+      artifacts: [makeArtifact(0), makeArtifact(0)],
+      artifacts_file: { filename: 'artifacts.zip', size: 5000 },
+    })
+    expect(getJobTotalSize(job)).toBe(5000)
+  })
+
+  it('uses sum of artifacts[].size when artifacts_file is null', () => {
+    const job = makeJob({
+      id: 3,
       artifacts: [makeArtifact(500), makeArtifact(300), makeArtifact(200)],
     })
     expect(getJobTotalSize(job)).toBe(1000)
+  })
+
+  it('uses the larger value when both sources are populated', () => {
+    const job = makeJob({
+      id: 4,
+      artifacts: [makeArtifact(1000), makeArtifact(500), makeArtifact(200)],
+      artifacts_file: { filename: 'artifacts.zip', size: 1000 },
+    })
+    // sum = 1700 > artifacts_file 1000
+    expect(getJobTotalSize(job)).toBe(1700)
   })
 })
 
@@ -127,8 +146,8 @@ describe('applyArtifactFilters', () => {
   })
 
   it('filters out jobs smaller than minSizeBytes', () => {
-    const bigJob = makeJob({ id: 1, artifacts: [makeArtifact(2_000_000)] })
-    const smallJob = makeJob({ id: 2, artifacts: [makeArtifact(500)] })
+    const bigJob = makeJob({ id: 1, artifacts_file: { filename: 'a.zip', size: 2_000_000 }, artifacts: [makeArtifact(0)] })
+    const smallJob = makeJob({ id: 2, artifacts_file: { filename: 'a.zip', size: 500 }, artifacts: [makeArtifact(0)] })
     const result = applyArtifactFilters([bigJob, smallJob], {
       ...noFilters,
       minSizeBytes: 1_000_000,

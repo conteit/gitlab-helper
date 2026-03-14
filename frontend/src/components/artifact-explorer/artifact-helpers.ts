@@ -3,9 +3,15 @@ import type { GitLabJob, ArtifactFilters, PreviewStats } from './artifact-types'
 
 /**
  * Returns the total bytes of all artifact files for a job.
+ *
+ * Uses the larger of artifacts_file.size (archive total) and the sum of
+ * individual artifacts[].size entries — GitLab may populate one or both
+ * depending on version and artifact type.
  */
 export function getJobTotalSize(job: GitLabJob): number {
-  return job.artifacts.reduce((sum, a) => sum + a.size, 0)
+  const fileSize = job.artifacts_file?.size ?? 0
+  const sumSize = job.artifacts.reduce((sum, a) => sum + a.size, 0)
+  return Math.max(fileSize, sumSize)
 }
 
 /**

@@ -62,6 +62,11 @@ export function HealthBar() {
             />
           </button>
         )}
+
+        {/* Version label */}
+        <span className="border-l border-border pl-4 text-xs text-muted-foreground select-none">
+          {import.meta.env.VITE_APP_VERSION ?? 'dev'}
+        </span>
       </div>
     </div>
   )

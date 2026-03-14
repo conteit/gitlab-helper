@@ -27,6 +27,7 @@ export function StorageGauge({ isAdmin }: StorageGaugeProps) {
   const storageError = useInstanceHealthStore((s) => s.storageError)
   const lastRefreshAttempt = useInstanceHealthStore((s) => s.lastRefreshAttempt)
   const refreshStorage = useInstanceHealthStore((s) => s.refreshStorage)
+  const storageLimitBytes = useInstanceHealthStore((s) => s.storageLimitBytes)
 
   const lastScannedRelative = useRelativeTime(
     storage?.lastScannedAt?.toISOString() ?? null
@@ -97,22 +98,40 @@ export function StorageGauge({ isAdmin }: StorageGaugeProps) {
 
   const barColor = STATUS_COLOR[storage.status] ?? 'bg-muted'
 
+  // When a disk quota is configured, show proportional fill and a percentage label.
+  // When no quota is set, fall back to full-width bar with absolute-threshold color.
+  const hasLimit = storageLimitBytes !== null && storageLimitBytes > 0
+  const fillPercent = hasLimit
+    ? Math.min((storage.totalBytes / storageLimitBytes!) * 100, 100)
+    : 100
+  const barWidthStyle = hasLimit
+    ? { width: `${fillPercent.toFixed(1)}%` }
+    : undefined
+
   const gaugeContent = (
     <div
-      aria-label={`Storage: ${formatBytes(storage.totalBytes)}`}
+      aria-label={
+        hasLimit
+          ? `Storage: ${formatBytes(storage.totalBytes)} of ${formatBytes(storageLimitBytes!)} (${fillPercent.toFixed(0)}%)`
+          : `Storage: ${formatBytes(storage.totalBytes)}`
+      }
       className="flex items-center gap-2"
     >
-      {/* Status bar — always full width, color encodes absolute usage tier */}
+      {/* Status bar — proportional fill when quota known; full-width otherwise */}
       <div className="relative h-2 w-28 rounded-full bg-muted overflow-hidden">
         <div
-          className={`h-full w-full rounded-full transition-colors duration-300 ${barColor}`}
+          className={`h-full rounded-full transition-all duration-300 ${barColor}`}
+          style={barWidthStyle}
         />
       </div>
 
-      {/* Size label — shows absolute bytes, no percentage (no quota available) */}
+      {/* Size label — shows bytes used; adds "/ limit (xx%)" when quota is configured */}
       <div className="flex flex-col">
-        <span className="text-xs font-medium leading-tight text-foreground">
-          {formatBytes(storage.totalBytes)}
+        <span className="text-xs leading-tight">
+          <span className="font-medium text-foreground">{formatBytes(storage.totalBytes)}</span>
+          {hasLimit && (
+            <span className="text-muted-foreground"> / {formatBytes(storageLimitBytes!)}</span>
+          )}
         </span>
         {lastScannedRelative && (
           <span className="text-xs text-muted-foreground leading-tight">

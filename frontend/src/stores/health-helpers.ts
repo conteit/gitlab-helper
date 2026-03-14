@@ -132,9 +132,13 @@ export function getSidekiqStatus(
  * - Sums storage_size for totalBytes
  * - Sorts top 10 by job_artifacts_size descending
  * - Sums each stat category into byType
- * - usedPercent is 0 (no disk quota available in this phase)
+ * - When storageLimitBytes is provided: computes usedPercent and uses percentage-based status
+ * - When storageLimitBytes is null: usedPercent is 0 and uses absolute byte thresholds
  */
-export function buildStorageSnapshot(projects: ProjectWithStats[]): StorageSnapshot {
+export function buildStorageSnapshot(
+  projects: ProjectWithStats[],
+  storageLimitBytes: number | null = null,
+): StorageSnapshot {
   let totalBytes = 0;
   const byType: Record<string, number> = {
     artifacts: 0,
@@ -171,12 +175,22 @@ export function buildStorageSnapshot(projects: ProjectWithStats[]): StorageSnaps
       artifactBytes: p.statistics.job_artifacts_size,
     }));
 
+  const usedPercent =
+    storageLimitBytes !== null && storageLimitBytes > 0
+      ? Math.min((totalBytes / storageLimitBytes) * 100, 100)
+      : 0;
+
+  const status =
+    storageLimitBytes !== null && storageLimitBytes > 0
+      ? getStorageStatus(usedPercent)
+      : getAbsoluteStorageStatus(totalBytes);
+
   return {
     totalBytes,
-    usedPercent: 0,
+    usedPercent,
     byType,
     topProjects,
-    status: getAbsoluteStorageStatus(totalBytes),
+    status,
     lastScannedAt: new Date(),
   };
 }
@@ -220,16 +234,29 @@ export function buildSidekiqSnapshot(data: SidekiqCompoundMetrics): SidekiqSnaps
  * Non-admins get total storage bytes but no per-project breakdown.
  * - byType is empty (no breakdown available)
  * - topProjects is empty
- * - usedPercent is 0 (no quota)
- * - status is green (no quota threshold to evaluate)
+ * - When storageLimitBytes is provided: computes usedPercent and uses percentage-based status
+ * - When storageLimitBytes is null: usedPercent is 0 and uses absolute byte thresholds
  */
-export function buildStorageSummarySnapshot(summary: StorageSummary): StorageSnapshot {
+export function buildStorageSummarySnapshot(
+  summary: StorageSummary,
+  storageLimitBytes: number | null = null,
+): StorageSnapshot {
+  const usedPercent =
+    storageLimitBytes !== null && storageLimitBytes > 0
+      ? Math.min((summary.totalBytes / storageLimitBytes) * 100, 100)
+      : 0;
+
+  const status =
+    storageLimitBytes !== null && storageLimitBytes > 0
+      ? getStorageStatus(usedPercent)
+      : getAbsoluteStorageStatus(summary.totalBytes);
+
   return {
     totalBytes: summary.totalBytes,
-    usedPercent: 0,
+    usedPercent,
     byType: {},
     topProjects: [],
-    status: getAbsoluteStorageStatus(summary.totalBytes),
+    status,
     lastScannedAt: new Date(summary.lastScannedAt),
   };
 }
