@@ -60,6 +60,7 @@ interface CleanupActions {
   cancelConfirmation(): void
   requestAbort(): Promise<void>
   reset(): void
+  triggerVerificationPoll(): void
 }
 
 // ─── Module-level refs (outside Zustand to prevent re-renders) ────────────────
@@ -250,6 +251,12 @@ export const useCleanupStore = create<CleanupState & CleanupActions>()(
       } catch {
         // Ignore network errors — backend will still abort eventually
       }
+    },
+
+    // ── triggerVerificationPoll ────────────────────────────────────────────
+    triggerVerificationPoll(): void {
+      clearVerificationTimer()
+      void pollVerification()
     },
 
     // ── reset ──────────────────────────────────────────────────────────────
