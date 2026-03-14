@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useSearchParams, Link } from 'react-router'
 import { RefreshCw, AlertCircle, ChevronRight } from 'lucide-react'
 import { useArtifactStore } from '../../stores/useArtifactStore'
@@ -26,7 +26,6 @@ export function ArtifactExplorerPage() {
   const activeProjectId = useArtifactStore((s) => s.activeProjectId)
   const isLoading = useArtifactStore((s) => s.isLoading)
   const loadedCount = useArtifactStore((s) => s.loadedCount)
-  const totalEstimate = useArtifactStore((s) => s.totalEstimate)
   const error = useArtifactStore((s) => s.error)
   const selectedJobIds = useArtifactStore((s) => s.selectedJobIds)
   const lockedJobIds = useArtifactStore((s) => s.lockedJobIds)
@@ -68,14 +67,6 @@ export function ArtifactExplorerPage() {
   const allFilteredSelected =
     filteredNonLockedCount > 0 && selectedInFiltered === filteredNonLockedCount
   const someFilteredSelected = selectedInFiltered > 0 && !allFilteredSelected
-
-  // Checkbox ref for indeterminate state
-  const selectAllCheckboxRef = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    if (selectAllCheckboxRef.current) {
-      selectAllCheckboxRef.current.indeterminate = someFilteredSelected
-    }
-  }, [someFilteredSelected])
 
   // Compute preview stats for the cleanup panel
   const previewStats = useMemo(
@@ -132,7 +123,6 @@ export function ArtifactExplorerPage() {
   const hasJobs = !error && activeProjectId !== null && allJobs.length > 0
 
   return (
-    // pb-28 accounts for filter bar + preview panel at bottom (preview panel is ~56px above health bar)
     <div className="space-y-4 pb-28">
       {/* Breadcrumb */}
       <nav className="flex items-center gap-1 text-sm text-muted-foreground">
@@ -162,19 +152,6 @@ export function ArtifactExplorerPage() {
       {/* Project selector */}
       <ProjectCombobox activeProjectId={activeProjectId} onSelect={handleProjectSelect} />
 
-      {/* Loading state */}
-      {isLoading && (
-        <div className="space-y-2">
-          <div className="h-2 rounded-full bg-muted overflow-hidden">
-            <div className="h-full w-1/3 bg-primary/60 rounded-full animate-[slide_1.5s_ease-in-out_infinite]" />
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Scanning artifacts... {loadedCount}
-            {totalEstimate !== null ? `/${totalEstimate}` : ''} jobs loaded
-          </p>
-        </div>
-      )}
-
       {/* Error state */}
       {error && (
         <div className="flex items-center gap-2 rounded-md border border-destructive/50 bg-destructive/5 p-3 text-sm text-destructive">
@@ -190,7 +167,7 @@ export function ArtifactExplorerPage() {
         </div>
       )}
 
-      {/* Summary + Filters + Select-all toolbar + Table */}
+      {/* Summary + Filters + Table */}
       {hasJobs && (
         <>
           {/* Summary line */}
@@ -214,49 +191,34 @@ export function ArtifactExplorerPage() {
             uniqueFileTypes={uniqueFileTypes}
           />
 
-          {/* Select-all toolbar */}
-          <div className="flex items-center gap-3 rounded-md border border-border bg-muted/20 px-3 py-2">
-            <label className="flex items-center gap-2 cursor-pointer select-none">
-              <input
-                ref={selectAllCheckboxRef}
-                type="checkbox"
-                checked={allFilteredSelected}
-                onChange={handleSelectAll}
-                className="h-4 w-4 rounded border-border accent-primary"
-                aria-label={`Select all matching jobs (${filteredNonLockedCount})`}
-              />
-              <span className="text-sm text-muted-foreground">
-                Select all matching ({filteredNonLockedCount})
-              </span>
-            </label>
-
-            {selectedJobIds.size > 0 && (
-              <span className="ml-auto text-sm text-foreground font-medium">
-                {selectedJobIds.size} selected &middot; {formatBytes(previewStats.selectedBytes)}
-              </span>
-            )}
-          </div>
-
           <ArtifactTable
             jobs={filteredJobs}
             lockedJobIds={lockedJobIds}
             selectedJobIds={selectedJobIds}
             onToggleSelect={useArtifactStore.getState().toggleJobSelection}
+            isLoading={isLoading}
+            loadedCount={loadedCount}
+            allSelected={allFilteredSelected}
+            someSelected={someFilteredSelected}
+            onSelectAll={handleSelectAll}
           />
         </>
       )}
 
       {/* Empty state - loaded but no artifacts */}
-      {!isLoading && !error && activeProjectId !== null && allJobs.length === 0 && loadedCount === 0 && totalEstimate !== null && (
+      {!isLoading && !error && activeProjectId !== null && allJobs.length === 0 && (
         <ArtifactTable
           jobs={EMPTY_JOBS}
           lockedJobIds={EMPTY_SET}
           selectedJobIds={EMPTY_SET}
           onToggleSelect={noop}
+          allSelected={false}
+          someSelected={false}
+          onSelectAll={noop}
         />
       )}
 
-      {/* Cleanup preview panel — always mounted for slide animation */}
+      {/* Cleanup preview panel */}
       <CleanupPreviewPanel
         previewStats={previewStats}
         projectName={projectName}

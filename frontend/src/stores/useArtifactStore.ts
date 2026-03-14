@@ -113,9 +113,13 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
 
             if (msg.type === 'batch') {
               streamingJobs.push(...msg.jobs)
-              // Show jobs progressively — table renders as data arrives
-              // Skip expensive lockedJobIds + cache until stream completes
-              set({ activeJobs: [...streamingJobs], loadedCount: streamingJobs.length })
+              // Show jobs progressively + compute locked IDs incrementally
+              const currentJobs = [...streamingJobs]
+              set({
+                activeJobs: currentJobs,
+                lockedJobIds: computeLockedJobIds(currentJobs),
+                loadedCount: currentJobs.length,
+              })
             } else if (msg.type === 'done') {
               // Streaming complete — materialize jobs into state once
               const finalJobs = [...streamingJobs]
@@ -141,7 +145,12 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
           const msg: NdjsonMessage = JSON.parse(buffer.trim())
           if (msg.type === 'batch') {
             streamingJobs.push(...msg.jobs)
-            set({ activeJobs: [...streamingJobs], loadedCount: streamingJobs.length })
+            const currentJobs = [...streamingJobs]
+            set({
+              activeJobs: currentJobs,
+              lockedJobIds: computeLockedJobIds(currentJobs),
+              loadedCount: currentJobs.length,
+            })
           } else if (msg.type === 'done') {
             const finalJobs = [...streamingJobs]
             const cache = new Map(get().projectCache)

@@ -12,6 +12,7 @@ interface ArtifactFiltersProps {
 
 const AGE_OPTIONS: { label: string; value: number | null }[] = [
   { label: 'All ages', value: null },
+  { label: '> 1 day', value: 1 },
   { label: '> 7 days', value: 7 },
   { label: '> 30 days', value: 30 },
   { label: '> 90 days', value: 90 },

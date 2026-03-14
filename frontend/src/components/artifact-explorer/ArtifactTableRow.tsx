@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Lock, ChevronRight, ChevronDown } from 'lucide-react'
+import { ChevronRight, ChevronDown } from 'lucide-react'
 import { formatBytes } from '../../lib/format-bytes'
 import { getJobTotalSize } from './artifact-helpers'
 import type { GitLabJob } from './artifact-types'
@@ -25,16 +25,17 @@ function formatAge(dateString: string): string {
   return `${years} years ago`
 }
 
-export function ArtifactTableRow({ job, isLocked, isSelected, onToggleSelect }: ArtifactTableRowProps) {
+export function ArtifactTableRow({ job, isSelected, onToggleSelect }: ArtifactTableRowProps) {
   const [expanded, setExpanded] = useState(false)
   const totalSize = getJobTotalSize(job)
 
   return (
-    <>
+    <div>
+      {/* Main row */}
       <div
-        className={`flex items-center border-b border-border text-sm h-12 ${
-          isLocked ? 'opacity-50 bg-muted/30' : 'hover:bg-accent/50'
-        } ${isSelected ? 'bg-primary/5' : ''}`}
+        className={`flex items-center border-b border-border text-sm h-12 hover:bg-accent/50 transition-colors ${
+          isSelected ? 'bg-primary/5' : ''
+        }`}
         role="row"
       >
         {/* Checkbox */}
@@ -42,16 +43,14 @@ export function ArtifactTableRow({ job, isLocked, isSelected, onToggleSelect }: 
           <input
             type="checkbox"
             checked={isSelected}
-            disabled={isLocked}
             onChange={() => onToggleSelect(job.id)}
             className="h-4 w-4 rounded border-input"
-            title={isLocked ? 'Protected — most recent successful artifact for this ref' : undefined}
           />
         </div>
 
-        {/* Job Name */}
+        {/* Job Name — click to expand */}
         <div
-          className="flex-1 min-w-0 flex items-center gap-1.5 px-2 cursor-pointer"
+          className="flex-1 min-w-0 flex items-center gap-1.5 px-2 cursor-pointer select-none"
           role="cell"
           onClick={() => setExpanded(!expanded)}
         >
@@ -61,7 +60,6 @@ export function ArtifactTableRow({ job, isLocked, isSelected, onToggleSelect }: 
             <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
           )}
           <span className="truncate">{job.name}</span>
-          {isLocked && <Lock className="h-3 w-3 text-muted-foreground shrink-0" />}
         </div>
 
         {/* Ref */}
@@ -85,9 +83,9 @@ export function ArtifactTableRow({ job, isLocked, isSelected, onToggleSelect }: 
         </div>
       </div>
 
-      {/* Expanded detail */}
+      {/* Expanded detail — pushes rows down via normal flow, measured by virtualizer */}
       {expanded && (
-        <div className="border-b border-border bg-muted/20 px-12 py-2 text-xs" role="row">
+        <div className="border-b border-border bg-muted/40 px-12 py-3 text-xs">
           <div className="grid grid-cols-2 gap-x-8 gap-y-1 mb-2">
             <div>
               <span className="text-muted-foreground">Pipeline:</span>{' '}
@@ -121,6 +119,6 @@ export function ArtifactTableRow({ job, isLocked, isSelected, onToggleSelect }: 
           )}
         </div>
       )}
-    </>
+    </div>
   )
 }
