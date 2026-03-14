@@ -129,7 +129,7 @@ export function ArtifactExplorerPage() {
     }
   }
 
-  const hasJobs = !isLoading && !error && activeProjectId !== null && allJobs.length > 0
+  const hasJobs = !error && activeProjectId !== null && allJobs.length > 0
 
   return (
     // pb-28 accounts for filter bar + preview panel at bottom (preview panel is ~56px above health bar)
