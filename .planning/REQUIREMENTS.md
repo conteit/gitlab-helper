@@ -27,10 +27,10 @@ Requirements for GitLab Instance Monitoring & Artifact Cleanup milestone.
 ### Artifact Explorer
 
 - [ ] **ARTF-01**: Admin can select a project and view all its artifacts with total count and size
-- [ ] **ARTF-02**: Admin can filter artifacts by age, size, type, branch/ref, and status with a reset button
-- [ ] **ARTF-03**: Admin can select individual artifacts or "select all matching filter" for bulk operations, with locked artifacts visually distinguished and non-selectable
-- [ ] **ARTF-04**: Admin can see a cleanup preview panel showing current size, selected for removal, and predicted size after cleanup
-- [ ] **ARTF-05**: Admin can export selected artifact list as CSV before deletion (job ID, artifact name, size, created date, pipeline ref)
+- [x] **ARTF-02**: Admin can filter artifacts by age, size, type, branch/ref, and status with a reset button
+- [x] **ARTF-03**: Admin can select individual artifacts or "select all matching filter" for bulk operations, with locked artifacts visually distinguished and non-selectable
+- [x] **ARTF-04**: Admin can see a cleanup preview panel showing current size, selected for removal, and predicted size after cleanup
+- [x] **ARTF-05**: Admin can export selected artifact list as CSV before deletion (job ID, artifact name, size, created date, pipeline ref)
 - [ ] **ARTF-06**: Artifact list uses virtual scrolling for projects with thousands of jobs
 
 ### Cleanup Execution
@@ -106,10 +106,10 @@ Requirements for GitLab Instance Monitoring & Artifact Cleanup milestone.
 | STOR-04 | Phase 12 | Complete |
 | STOR-05 | Phase 12 | Complete |
 | ARTF-01 | Phase 13 | Pending |
-| ARTF-02 | Phase 13 | Pending |
-| ARTF-03 | Phase 13 | Pending |
-| ARTF-04 | Phase 13 | Pending |
-| ARTF-05 | Phase 13 | Pending |
+| ARTF-02 | Phase 13 | Complete |
+| ARTF-03 | Phase 13 | Complete |
+| ARTF-04 | Phase 13 | Complete |
+| ARTF-05 | Phase 13 | Complete |
 | ARTF-06 | Phase 13 | Pending |
 | CLEN-01 | Phase 14 | Pending |
 | CLEN-02 | Phase 14 | Pending |
