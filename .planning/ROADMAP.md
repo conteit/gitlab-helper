@@ -97,13 +97,18 @@ Plans:
 **Depends on**: Phase 10, Phase 11
 **Requirements**: ARTF-01, ARTF-02, ARTF-03, ARTF-04, ARTF-05, ARTF-06
 **Success Criteria** (what must be TRUE):
-  1. Selecting a project loads all its artifacts via GraphQL pagination; total count and total size are displayed above the table
+  1. Selecting a project loads all its artifacts via REST pagination; total count and total size are displayed above the table
   2. Filtering by age, size, type, branch/ref, or status updates the visible list instantly; a reset button restores the unfiltered view
   3. Locked artifacts (most recent successful job per ref/job-name) are visually greyed out, show a lock indicator, and cannot be selected; all other artifacts are individually selectable or bulk-selectable via "select all matching filter"
   4. The cleanup preview panel updates live as selections change, showing current size, size of selection, and predicted size after deletion
   5. Clicking "Export CSV" downloads a file containing job ID, artifact name, size, created date, and pipeline ref for every selected artifact
   6. A project with thousands of jobs scrolls smoothly without frame drops (virtual scrolling active)
-**Plans**: TBD
+**Plans:** 4 plans
+Plans:
+- [ ] 13-01-PLAN.md — Types + pure helpers (lock detection, filters, CSV, preview) with TDD
+- [ ] 13-02-PLAN.md — Backend ArtifactLoader service + NDJSON streaming endpoint
+- [ ] 13-03-PLAN.md — Zustand store + ArtifactExplorerPage + virtual-scrolled table + route wiring
+- [ ] 13-04-PLAN.md — Filter bar + cleanup preview panel + CSV export + stub cleanup modal
 
 ### Phase 14: Cleanup Execution & Verification
 **Goal**: Admins can execute a bulk cleanup with a pre-flight confirmation, watch real-time batch progress via SSE, abort mid-run, and then see an honest post-deletion verification view that distinguishes confirmed deletions from the slow-converging GitLab storage statistics
@@ -143,7 +148,7 @@ Plans:
 | 9. v1.1 Polish | v1.1 | 1/1 | Complete | 2026-03-02 |
 | 10. Backend Proxy & API Foundation | v1.4 | 3/3 | Complete | 2026-03-13 |
 | 11. State Stores & Health Bar | v1.4 | 4/4 | Complete | 2026-03-13 |
-| 12. Storage Overview Dashboard | 4/4 | Complete    | 2026-03-14 | 2026-03-14 |
-| 13. Artifact Explorer | v1.4 | 0/TBD | Not started | - |
+| 12. Storage Overview Dashboard | v1.4 | 4/4 | Complete | 2026-03-14 |
+| 13. Artifact Explorer | v1.4 | 0/4 | Planned | - |
 | 14. Cleanup Execution & Verification | v1.4 | 0/TBD | Not started | - |
 | 15. Cleanup History | v1.4 | 0/TBD | Not started | - |
