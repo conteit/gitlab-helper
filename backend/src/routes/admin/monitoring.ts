@@ -3,11 +3,13 @@ import { GitLabApiError } from '../../gitlab/client.js';
 import type { StorageScanner } from '../../services/storage-scanner.js';
 import type { SidekiqMonitor } from '../../services/sidekiq-monitor.js';
 import type { CleanupExecutor, CleanupSseClient } from '../../services/cleanup-executor.js';
+import type { ArtifactLoader } from '../../services/artifact-loader.js';
 
 interface MonitoringRouteOpts {
   storageScanner: StorageScanner;
   sidekiqMonitor: SidekiqMonitor;
   cleanupExecutor: CleanupExecutor;
+  artifactLoader?: ArtifactLoader;
 }
 
 interface CleanupStartBody {
@@ -207,5 +209,41 @@ export async function monitoringRoutes(
     raw.on('close', () => {
       doCleanup();
     });
+  });
+
+  // GET /monitoring/artifacts/:projectId — streams job artifact data as NDJSON
+  // Emits: { type: 'batch', jobs: GitLabJob[] }, { type: 'done', totalFetched: number },
+  //        { type: 'error', message: string }
+  fastify.get<{ Params: { projectId: string } }>('/artifacts/:projectId', async (request, reply) => {
+    const projectId = parseInt(request.params.projectId, 10);
+    if (isNaN(projectId) || projectId <= 0) {
+      return reply.status(400).send({ success: false, error: 'Invalid projectId: must be a positive integer' });
+    }
+
+    if (!opts.artifactLoader) {
+      return reply.status(501).send({ success: false, error: 'GitLab is not configured' });
+    }
+
+    const raw = reply.raw;
+    reply.hijack();
+
+    raw.writeHead(200, {
+      'Content-Type': 'application/x-ndjson',
+      'Transfer-Encoding': 'chunked',
+      'Cache-Control': 'no-cache',
+    });
+
+    let totalFetched = 0;
+    try {
+      for await (const batch of opts.artifactLoader.getProjectJobs(projectId)) {
+        totalFetched += batch.length;
+        raw.write(JSON.stringify({ type: 'batch', jobs: batch }) + '\n');
+      }
+      raw.write(JSON.stringify({ type: 'done', totalFetched }) + '\n');
+    } catch (err) {
+      raw.write(JSON.stringify({ type: 'error', message: String(err) }) + '\n');
+    } finally {
+      raw.end();
+    }
   });
 }

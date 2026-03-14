@@ -16,6 +16,7 @@ import { startPipelinePoller } from './services/pipeline-poller.js';
 import { StorageScanner } from './services/storage-scanner.js';
 import { SidekiqMonitor } from './services/sidekiq-monitor.js';
 import { CleanupExecutor } from './services/cleanup-executor.js';
+import { ArtifactLoader } from './services/artifact-loader.js';
 
 // Extend Fastify session type (active once @fastify/session is registered below)
 declare module 'fastify' {
@@ -84,11 +85,13 @@ export async function buildServer(
   let storageScanner: StorageScanner | undefined;
   let sidekiqMonitor: SidekiqMonitor | undefined;
   let cleanupExecutor: CleanupExecutor | undefined;
+  let artifactLoader: ArtifactLoader | undefined;
 
   if (gitLabClient) {
     storageScanner = new StorageScanner(gitLabClient);
     sidekiqMonitor = new SidekiqMonitor(gitLabClient);
     cleanupExecutor = new CleanupExecutor(gitLabClient);
+    artifactLoader = new ArtifactLoader(gitLabClient);
   }
 
   // --- Routes ---
@@ -120,6 +123,7 @@ export async function buildServer(
     storageScanner,
     sidekiqMonitor,
     cleanupExecutor,
+    artifactLoader,
   });
 
   // Register user-facing monitoring summary (any authenticated user)

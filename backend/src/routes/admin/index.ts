@@ -5,6 +5,7 @@ import type { SqliteSessionStore } from '../../auth/session-store.js';
 import type { StorageScanner } from '../../services/storage-scanner.js';
 import type { SidekiqMonitor } from '../../services/sidekiq-monitor.js';
 import type { CleanupExecutor } from '../../services/cleanup-executor.js';
+import type { ArtifactLoader } from '../../services/artifact-loader.js';
 import { actionAdminRoutes } from './actions.js';
 import { gitlabProxyRoutes } from './gitlab-proxy.js';
 import { userAdminRoutes } from './users.js';
@@ -21,6 +22,7 @@ export async function adminRoutes(
     storageScanner?: StorageScanner;
     sidekiqMonitor?: SidekiqMonitor;
     cleanupExecutor?: CleanupExecutor;
+    artifactLoader?: ArtifactLoader;
   }
 ): Promise<void> {
   // All sub-routes automatically require admin via plugin-level hook
@@ -60,6 +62,7 @@ export async function adminRoutes(
       storageScanner: opts.storageScanner,
       sidekiqMonitor: opts.sidekiqMonitor,
       cleanupExecutor: opts.cleanupExecutor,
+      artifactLoader: opts.artifactLoader,
     });
   }
 }
