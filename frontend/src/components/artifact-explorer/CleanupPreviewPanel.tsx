@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { formatBytes } from '../../lib/format-bytes'
 import { exportArtifactsCSV } from './artifact-helpers'
+import { ConfirmationModal } from '../cleanup/ConfirmationModal'
+import { useCleanupStore } from '../../stores/useCleanupStore'
+import { useArtifactStore } from '../../stores/useArtifactStore'
 import type { PreviewStats, GitLabJob } from './artifact-types'
 
 interface CleanupPreviewPanelProps {
   previewStats: PreviewStats
   projectName: string
   selectedJobs: GitLabJob[]
-  isLoading?: boolean
 }
 
 /**
@@ -15,23 +17,50 @@ interface CleanupPreviewPanelProps {
  *
  * Positioned above the HealthBar (bottom-14 = 56px, matching AppLayout pb-14).
  * Always mounted so the slide-out animation plays cleanly.
+ *
+ * When cleanup is running/complete/aborted, the bar is hidden — those phases
+ * show a different view in ArtifactExplorerPage.
  */
 export function CleanupPreviewPanel({
   previewStats,
   projectName,
   selectedJobs,
-  isLoading = false,
 }: CleanupPreviewPanelProps) {
-  const [showStubModal, setShowStubModal] = useState(false)
   const [exportCsv, setExportCsv] = useState(true)
 
-  const isVisible = previewStats.selectedCount > 0
+  const cleanupPhase = useCleanupStore((s) => s.phase)
+  const cleanupArtifactCount = useCleanupStore((s) => s.artifactCount)
+  const cleanupTotalBytes = useCleanupStore((s) => s.totalBytes)
+
+  // Hide bar when cleanup is in progress or complete — those states own the UI
+  const isCleanupActive = cleanupPhase === 'running' || cleanupPhase === 'complete' || cleanupPhase === 'aborted'
+  const isVisible = previewStats.selectedCount > 0 && !isCleanupActive
 
   function handleStartCleanup() {
+    const projectId = useArtifactStore.getState().activeProjectId
+    if (projectId === null) return
+
+    const artifactCount = selectedJobs.flatMap((j) => j.artifacts).length
+
+    useCleanupStore.getState().startConfirming({
+      projectId,
+      projectName,
+      artifactCount,
+      totalBytes: previewStats.selectedBytes,
+      beforeBytes: previewStats.currentTotalBytes,
+    })
+  }
+
+  function handleConfirm() {
+    // CSV export fires on confirm (not on "Start Cleanup") to avoid double-export on cancel+retry
     if (exportCsv && selectedJobs.length > 0) {
       exportArtifactsCSV(selectedJobs, projectName)
     }
-    setShowStubModal(true)
+    void useCleanupStore.getState().confirmCleanup()
+  }
+
+  function handleCancel() {
+    useCleanupStore.getState().cancelConfirmation()
   }
 
   return (
@@ -42,7 +71,7 @@ export function CleanupPreviewPanel({
           'fixed bottom-14 left-0 right-0 z-30',
           'border-t border-border bg-background shadow-lg',
           'transition-transform duration-200 ease-out',
-          isVisible ? 'translate-y-0' : 'translate-y-full',
+          isVisible ? 'translate-y-0' : 'translate-y-full invisible',
         ].join(' ')}
         aria-hidden={!isVisible}
       >
@@ -62,7 +91,7 @@ export function CleanupPreviewPanel({
 
             {/* Right: export checkbox + cleanup button */}
             <div className="ml-auto flex items-center gap-3">
-              <label className="flex items-center gap-1.5 cursor-pointer select-none">
+              <label className="flex cursor-pointer select-none items-center gap-1.5">
                 <input
                   type="checkbox"
                   checked={exportCsv}
@@ -73,9 +102,9 @@ export function CleanupPreviewPanel({
               </label>
               <button
                 type="button"
-                disabled={isLoading || selectedJobs.length === 0}
+                disabled={selectedJobs.length === 0}
                 onClick={handleStartCleanup}
-                className="rounded-md bg-destructive px-3 py-1.5 text-sm font-medium text-destructive-foreground hover:bg-destructive/90 transition-colors disabled:opacity-50"
+                className="rounded-md bg-destructive px-3 py-1.5 text-sm font-medium text-destructive-foreground transition-colors hover:bg-destructive/90 disabled:opacity-50"
               >
                 Start Cleanup
               </button>
@@ -84,32 +113,16 @@ export function CleanupPreviewPanel({
         </div>
       </div>
 
-      {/* Stub cleanup modal */}
-      {showStubModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="cleanup-stub-title"
-        >
-          <div className="w-full max-w-sm rounded-lg border border-border bg-background p-6 shadow-xl">
-            <h2 id="cleanup-stub-title" className="mb-3 text-lg font-semibold text-foreground">
-              Cleanup Not Yet Available
-            </h2>
-            <p className="mb-5 text-sm text-muted-foreground">
-              {exportCsv
-                ? 'CSV exported. Cleanup execution will be available in a future update.'
-                : 'Cleanup execution will be available in a future update.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowStubModal(false)}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-medium hover:bg-accent transition-colors"
-            >
-              Close
-            </button>
-          </div>
-        </div>
+      {/* Confirmation modal — shown when cleanup phase is 'confirming' */}
+      {cleanupPhase === 'confirming' && (
+        <ConfirmationModal
+          projectName={projectName}
+          artifactCount={cleanupArtifactCount}
+          totalBytes={cleanupTotalBytes}
+          onConfirm={handleConfirm}
+          onCancel={handleCancel}
+          exportCsv={exportCsv}
+        />
       )}
     </>
   )
