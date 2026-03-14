@@ -23,8 +23,16 @@ export function CleanupPreviewPanel({
   isLoading = false,
 }: CleanupPreviewPanelProps) {
   const [showStubModal, setShowStubModal] = useState(false)
+  const [exportCsv, setExportCsv] = useState(true)
 
   const isVisible = previewStats.selectedCount > 0
+
+  function handleStartCleanup() {
+    if (exportCsv && selectedJobs.length > 0) {
+      exportArtifactsCSV(selectedJobs, projectName)
+    }
+    setShowStubModal(true)
+  }
 
   return (
     <>
@@ -52,20 +60,22 @@ export function CleanupPreviewPanel({
               {formatBytes(previewStats.predictedBytes)}
             </span>
 
-            {/* Right: action buttons */}
-            <div className="ml-auto flex items-center gap-2">
+            {/* Right: export checkbox + cleanup button */}
+            <div className="ml-auto flex items-center gap-3">
+              <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={exportCsv}
+                  onChange={(e) => setExportCsv(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-input"
+                />
+                <span className="text-xs text-muted-foreground">Export CSV</span>
+              </label>
               <button
                 type="button"
                 disabled={isLoading || selectedJobs.length === 0}
-                onClick={() => exportArtifactsCSV(selectedJobs, projectName)}
-                className="rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium hover:bg-accent transition-colors disabled:opacity-50"
-              >
-                Export CSV
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowStubModal(true)}
-                className="rounded-md bg-destructive px-3 py-1.5 text-sm font-medium text-destructive-foreground hover:bg-destructive/90 transition-colors"
+                onClick={handleStartCleanup}
+                className="rounded-md bg-destructive px-3 py-1.5 text-sm font-medium text-destructive-foreground hover:bg-destructive/90 transition-colors disabled:opacity-50"
               >
                 Start Cleanup
               </button>
@@ -87,7 +97,9 @@ export function CleanupPreviewPanel({
               Cleanup Not Yet Available
             </h2>
             <p className="mb-5 text-sm text-muted-foreground">
-              Cleanup execution will be available in a future update.
+              {exportCsv
+                ? 'CSV exported. Cleanup execution will be available in a future update.'
+                : 'Cleanup execution will be available in a future update.'}
             </p>
             <button
               type="button"
