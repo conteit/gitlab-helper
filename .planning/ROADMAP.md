@@ -85,7 +85,11 @@ Plans:
   3. When a storage limit is configured on the GitLab instance, the page shows a budget utilization indicator (used vs configured limit)
   4. The Sidekiq status panel shows worker count, queue backlog, and latency pulled from the same polling store as the Health Bar
   5. Recent cleanup operations are summarised with links to full history
-**Plans**: TBD
+**Plans:** 3 plans
+Plans:
+- [ ] 12-01-PLAN.md — Backend config endpoint + helper expansion + shared constants
+- [ ] 12-02-PLAN.md — StorageDonut component + AdminMonitoringPage + route/nav wiring
+- [ ] 12-03-PLAN.md — TopProjectsBar + SidekiqPanel + CleanupSummary
 
 ### Phase 13: Artifact Explorer
 **Goal**: Admins can select any project, browse its full artifact list with filtering and virtual scrolling, select artifacts for removal with locked ones excluded, preview the space impact, and export the selection as CSV
@@ -137,8 +141,8 @@ Plans:
 | 8. Production Deployment ZIP | v1.1 | 1/1 | Complete | 2026-03-02 |
 | 9. v1.1 Polish | v1.1 | 1/1 | Complete | 2026-03-02 |
 | 10. Backend Proxy & API Foundation | v1.4 | 3/3 | Complete | 2026-03-13 |
-| 11. State Stores & Health Bar | 4/4 | Complete   | 2026-03-13 | - |
-| 12. Storage Overview Dashboard | v1.4 | 0/TBD | Not started | - |
+| 11. State Stores & Health Bar | v1.4 | 4/4 | Complete | 2026-03-13 |
+| 12. Storage Overview Dashboard | v1.4 | 0/3 | Not started | - |
 | 13. Artifact Explorer | v1.4 | 0/TBD | Not started | - |
 | 14. Cleanup Execution & Verification | v1.4 | 0/TBD | Not started | - |
 | 15. Cleanup History | v1.4 | 0/TBD | Not started | - |
