@@ -143,7 +143,7 @@ Plans:
 | 9. v1.1 Polish | v1.1 | 1/1 | Complete | 2026-03-02 |
 | 10. Backend Proxy & API Foundation | v1.4 | 3/3 | Complete | 2026-03-13 |
 | 11. State Stores & Health Bar | v1.4 | 4/4 | Complete | 2026-03-13 |
-| 12. Storage Overview Dashboard | 4/4 | Complete   | 2026-03-14 | 2026-03-14 |
+| 12. Storage Overview Dashboard | 4/4 | Complete    | 2026-03-14 | 2026-03-14 |
 | 13. Artifact Explorer | v1.4 | 0/TBD | Not started | - |
 | 14. Cleanup Execution & Verification | v1.4 | 0/TBD | Not started | - |
 | 15. Cleanup History | v1.4 | 0/TBD | Not started | - |
