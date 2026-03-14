@@ -38,7 +38,7 @@
 - [x] **Phase 12: Storage Overview Dashboard** — Storage breakdown charts, top-projects ranking, and Sidekiq status panel (completed 2026-03-14)
 - [x] **Phase 13: Artifact Explorer** — Per-project virtual-scrolled artifact table with filtering, selection, preview, and CSV export (completed 2026-03-14)
 - [x] **Phase 14: Cleanup Execution & Verification** — Batched GraphQL deletion with SSE progress, abort, and post-deletion verification (completed 2026-03-14)
-- [ ] **Phase 15: Cleanup History** — IndexedDB-backed audit log with status badges and Safari private-mode fallback
+- [x] **Phase 15: Cleanup History** — IndexedDB-backed audit log with status badges and Safari private-mode fallback (completed 2026-03-14)
 
 ## Phase Details
 
@@ -135,7 +135,7 @@ Plans:
   2. Each entry displays timestamp, project, artifact counts (requested/confirmed/skipped/failed), storage sizes (before/expected/actual), duration, and verification status
   3. History entries persist across browser sessions and page reloads (IndexedDB); opening the app in a new tab still shows previous cleanups
   4. In Safari private mode the history section shows a graceful notice explaining persistence is unavailable rather than crashing or silently losing data
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 Plans:
 - [ ] 15-01-PLAN.md — Types + IndexedDB module + pure helpers with TDD tests
 - [ ] 15-02-PLAN.md — History tab UI: cards, badges, tab navigation, empty state, export, clear
@@ -159,4 +159,4 @@ Plans:
 | 12. Storage Overview Dashboard | v1.4 | 4/4 | Complete | 2026-03-14 |
 | 13. Artifact Explorer | v1.4 | 4/4 | Complete | 2026-03-14 |
 | 14. Cleanup Execution & Verification | v1.4 | 3/3 | Complete | 2026-03-14 |
-| 15. Cleanup History | 2/3 | In Progress|  | - |
+| 15. Cleanup History | 3/3 | Complete   | 2026-03-14 | - |

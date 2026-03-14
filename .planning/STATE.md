@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.4
 milestone_name: GitLab Instance Monitoring & Artifact Cleanup
 status: executing
-stopped_at: "Phase 15 Plan 02 complete: CleanupHistoryBadge, CleanupHistoryCard, CleanupHistoryTab, AdminMonitoringPage two-tab layout"
-last_updated: "2026-03-14T19:35:31.397Z"
+stopped_at: "Phase 15 Plan 03 complete: full cleanup history integration, write-through, entry points, CleanupSummary deleted"
+last_updated: "2026-03-14T21:04:35.145Z"
 last_activity: "2026-03-13 — Phase 11 Plan 01 complete: Zustand health store, helper functions, storage summary endpoint"
 progress:
   total_phases: 6
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 21
-  completed_plans: 20
+  completed_plans: 21
   percent: 40
 ---
 
@@ -81,6 +81,8 @@ Recent decisions affecting v1.4:
 - [Phase 15]: formatDuration inlined in CleanupHistoryCard — avoids cross-component coupling with CleanupSummary.tsx ahead of Plan 03 deletion
 - [Phase 15]: Tab switching uses replace:true in setSearchParams — avoids polluting browser history stack with every tab click
 - [Phase 15]: idbBannerDismissed is local state (not persisted) — Safari private-mode banner reappears on next page load, appropriate for transient session state
+- [Phase 15-cleanup-history]: Fire-and-forget pattern (void ...catch(() => {})) used for all IndexedDB writes in useCleanupStore — writes must never block cleanup execution
+- [Phase 15-cleanup-history]: CleanupProgressDialog moved to AppLayout — ensures SSE stream dialog renders regardless of active route
 
 ### Pending Todos
 
@@ -99,6 +101,6 @@ Recent decisions affecting v1.4:
 
 ## Session Continuity
 
-Last session: 2026-03-14T19:35:31.395Z
-Stopped at: Phase 15 Plan 02 complete: CleanupHistoryBadge, CleanupHistoryCard, CleanupHistoryTab, AdminMonitoringPage two-tab layout
+Last session: 2026-03-14T21:04:35.143Z
+Stopped at: Phase 15 Plan 03 complete: full cleanup history integration, write-through, entry points, CleanupSummary deleted
 Resume file: None
