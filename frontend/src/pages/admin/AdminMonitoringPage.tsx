@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useInstanceHealthStore } from '../../stores/useInstanceHealthStore';
 import { StorageDonut } from '../../components/monitoring/StorageDonut';
+import { TopProjectsBar } from '../../components/monitoring/TopProjectsBar';
+import { SidekiqPanel } from '../../components/monitoring/SidekiqPanel';
+import { CleanupSummary } from '../../components/monitoring/CleanupSummary';
 
 export function AdminMonitoringPage() {
   const [storageLimitBytes, setStorageLimitBytes] = useState<number | null>(null);
@@ -39,78 +42,83 @@ export function AdminMonitoringPage() {
         </p>
       </div>
 
-      {/* Storage Donut card */}
-      <section
-        aria-labelledby="storage-overview-heading"
-        className="rounded-lg border border-border bg-card p-6 shadow-sm"
-      >
-        <h2
-          id="storage-overview-heading"
-          className="mb-4 text-base font-medium text-foreground"
-        >
-          Storage Overview
-        </h2>
+      {/*
+        Main grid:
+        - Mobile (default): single column, all sections stacked
+        - Large screens (lg+): 2-column grid
+          - Row 1: Storage Donut (left) | Top Projects (right)
+          - Row 2: Sidekiq Status (left) | Artifact Cleanup (right)
+      */}
+      <div className="grid gap-6 lg:grid-cols-2">
 
-        {storage && Object.keys(storage.byType).length > 0 ? (
-          <StorageDonut
-            byType={storage.byType}
-            totalBytes={storage.totalBytes}
-            storageLimitBytes={storageLimitBytes}
-          />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {storage === null ? 'Loading storage data…' : 'No per-type storage data available.'}
-          </p>
-        )}
-      </section>
-
-      {/* Top Projects placeholder */}
-      <section
-        aria-labelledby="top-projects-heading"
-        className="rounded-lg border border-border bg-card p-6 shadow-sm"
-      >
-        <h2
-          id="top-projects-heading"
-          className="mb-2 text-base font-medium text-foreground"
+        {/* ── Storage Overview (donut chart) ───────────────────────────────── */}
+        <section
+          aria-labelledby="storage-overview-heading"
+          className="rounded-lg border border-border bg-card p-6 shadow-sm"
         >
-          Top Projects by Artifact Size
-        </h2>
-        <p className="text-sm text-muted-foreground">Coming soon</p>
-      </section>
+          <h2
+            id="storage-overview-heading"
+            className="mb-4 text-base font-medium text-foreground"
+          >
+            Storage Overview
+          </h2>
 
-      {/* Sidekiq placeholder */}
-      <section
-        aria-labelledby="sidekiq-heading"
-        className="rounded-lg border border-border bg-card p-6 shadow-sm"
-      >
-        <h2
-          id="sidekiq-heading"
-          className="mb-2 text-base font-medium text-foreground"
-        >
-          Sidekiq Workers
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {sidekiq !== null ? `${sidekiq.busyWorkers} / ${sidekiq.totalConcurrency} workers busy` : 'Coming soon'}
-        </p>
-      </section>
+          {storage && Object.keys(storage.byType).length > 0 ? (
+            <StorageDonut
+              byType={storage.byType}
+              totalBytes={storage.totalBytes}
+              storageLimitBytes={storageLimitBytes}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {storage === null ? 'Loading storage data…' : 'No per-type storage data available.'}
+            </p>
+          )}
+        </section>
 
-      {/* Cleanup Summary placeholder */}
-      <section
-        aria-labelledby="cleanup-heading"
-        className="rounded-lg border border-border bg-card p-6 shadow-sm"
-      >
-        <h2
-          id="cleanup-heading"
-          className="mb-2 text-base font-medium text-foreground"
+        {/* ── Top Projects by Artifact Size ───────────────────────────────── */}
+        <section
+          aria-labelledby="top-projects-heading"
+          className="rounded-lg border border-border bg-card p-6 shadow-sm"
         >
-          Artifact Cleanup
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {activeCleanup !== null
-            ? `Cleanup in progress for project ${activeCleanup.projectName}`
-            : 'Coming soon'}
-        </p>
-      </section>
+          <h2
+            id="top-projects-heading"
+            className="mb-4 text-base font-medium text-foreground"
+          >
+            Top Projects by Artifact Size
+          </h2>
+          <TopProjectsBar topProjects={storage?.topProjects ?? []} />
+        </section>
+
+        {/* ── Sidekiq Workers ─────────────────────────────────────────────── */}
+        <section
+          aria-labelledby="sidekiq-heading"
+          className="rounded-lg border border-border bg-card p-6 shadow-sm"
+        >
+          <h2
+            id="sidekiq-heading"
+            className="mb-4 text-base font-medium text-foreground"
+          >
+            Sidekiq Workers
+          </h2>
+          <SidekiqPanel sidekiq={sidekiq} />
+        </section>
+
+        {/* ── Artifact Cleanup ─────────────────────────────────────────────── */}
+        <section
+          aria-labelledby="cleanup-heading"
+          className="rounded-lg border border-border bg-card p-6 shadow-sm"
+        >
+          <h2
+            id="cleanup-heading"
+            className="mb-4 text-base font-medium text-foreground"
+          >
+            Artifact Cleanup
+          </h2>
+          <CleanupSummary activeCleanup={activeCleanup} />
+        </section>
+
+      </div>
     </div>
   );
 }
