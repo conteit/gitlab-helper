@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.4
 milestone_name: GitLab Instance Monitoring & Artifact Cleanup
 status: executing
-stopped_at: "Phase 15 Plan 01 complete: idb module, CleanupHistoryRecord type, pure helpers"
-last_updated: "2026-03-14T19:31:47.302Z"
+stopped_at: "Phase 15 Plan 02 complete: CleanupHistoryBadge, CleanupHistoryCard, CleanupHistoryTab, AdminMonitoringPage two-tab layout"
+last_updated: "2026-03-14T19:35:31.397Z"
 last_activity: "2026-03-13 — Phase 11 Plan 01 complete: Zustand health store, helper functions, storage summary endpoint"
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 21
-  completed_plans: 19
+  completed_plans: 20
   percent: 40
 ---
 
@@ -78,6 +78,9 @@ Recent decisions affecting v1.4:
 - [Phase 14]: triggerVerificationPoll() added to useCleanupStore actions — store action pattern keeps internal poll function private
 - [Phase 14]: CleanupButton priority: cleanupPhase === 'running' before activeCleanup check — Zustand store state is more precise than health store flag
 - [Phase 15-cleanup-history]: idb singleton module with stale-record recovery and Safari availability probe; pure helpers separate from DOM side-effects for testability
+- [Phase 15]: formatDuration inlined in CleanupHistoryCard — avoids cross-component coupling with CleanupSummary.tsx ahead of Plan 03 deletion
+- [Phase 15]: Tab switching uses replace:true in setSearchParams — avoids polluting browser history stack with every tab click
+- [Phase 15]: idbBannerDismissed is local state (not persisted) — Safari private-mode banner reappears on next page load, appropriate for transient session state
 
 ### Pending Todos
 
@@ -96,6 +99,6 @@ Recent decisions affecting v1.4:
 
 ## Session Continuity
 
-Last session: 2026-03-14T19:31:47.300Z
-Stopped at: Phase 15 Plan 01 complete: idb module, CleanupHistoryRecord type, pure helpers
+Last session: 2026-03-14T19:35:31.395Z
+Stopped at: Phase 15 Plan 02 complete: CleanupHistoryBadge, CleanupHistoryCard, CleanupHistoryTab, AdminMonitoringPage two-tab layout
 Resume file: None
