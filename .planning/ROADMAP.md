@@ -35,7 +35,7 @@
 
 - [x] **Phase 10: Backend Proxy & API Foundation** — Fastify monitoring routes, GraphQL client, and SSE/concurrency contracts (completed 2026-03-13)
 - [x] **Phase 11: State Stores & Health Bar** — Zustand stores with centralised polling lifecycle and persistent ambient Health Bar (completed 2026-03-13)
-- [ ] **Phase 12: Storage Overview Dashboard** — Storage breakdown charts, top-projects ranking, and Sidekiq status panel
+- [x] **Phase 12: Storage Overview Dashboard** — Storage breakdown charts, top-projects ranking, and Sidekiq status panel (completed 2026-03-14)
 - [ ] **Phase 13: Artifact Explorer** — Per-project virtual-scrolled artifact table with filtering, selection, preview, and CSV export
 - [ ] **Phase 14: Cleanup Execution & Verification** — Batched GraphQL deletion with SSE progress, abort, and post-deletion verification
 - [ ] **Phase 15: Cleanup History** — IndexedDB-backed audit log with status badges and Safari private-mode fallback
@@ -85,7 +85,7 @@ Plans:
   3. When a storage limit is configured on the GitLab instance, the page shows a budget utilization indicator (used vs configured limit)
   4. The Sidekiq status panel shows worker count, queue backlog, and latency pulled from the same polling store as the Health Bar
   5. Recent cleanup operations are summarised with links to full history
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 Plans:
 - [ ] 12-01-PLAN.md — Backend config endpoint + helper expansion + shared constants
 - [ ] 12-02-PLAN.md — StorageDonut component + AdminMonitoringPage + route/nav wiring
@@ -142,7 +142,7 @@ Plans:
 | 9. v1.1 Polish | v1.1 | 1/1 | Complete | 2026-03-02 |
 | 10. Backend Proxy & API Foundation | v1.4 | 3/3 | Complete | 2026-03-13 |
 | 11. State Stores & Health Bar | v1.4 | 4/4 | Complete | 2026-03-13 |
-| 12. Storage Overview Dashboard | 2/3 | In Progress|  | - |
+| 12. Storage Overview Dashboard | 3/3 | Complete   | 2026-03-14 | - |
 | 13. Artifact Explorer | v1.4 | 0/TBD | Not started | - |
 | 14. Cleanup Execution & Verification | v1.4 | 0/TBD | Not started | - |
 | 15. Cleanup History | v1.4 | 0/TBD | Not started | - |
