@@ -11,18 +11,18 @@ function makeMockGitLabClient(): GitLabClient {
   } as unknown as GitLabClient;
 }
 
-function makeJob(id: number) {
+function makeJob(id: number, hasArtifacts = true) {
   return {
     id,
     name: `job-${id}`,
     status: 'success',
     created_at: '2024-01-01T00:00:00.000Z',
-    artifacts: [{ file_type: 'archive', size: 1000, filename: 'artifacts.zip' }],
-    artifacts_file: { filename: 'artifacts.zip', size: 1000 },
+    artifacts: hasArtifacts ? [{ file_type: 'archive', size: 1000, filename: 'artifacts.zip' }] : [],
+    artifacts_file: hasArtifacts ? { filename: 'artifacts.zip', size: 1000 } : null,
   };
 }
 
-const BASE_PATH = '/projects/42/jobs?per_page=100&pagination=keyset&order_by=id&sort=desc&scope=artifacts';
+const BASE_PATH = '/projects/42/jobs?per_page=100&pagination=keyset&order_by=id&sort=desc&scope[]=success&scope[]=failed';
 
 describe('ArtifactLoader.getProjectJobs', () => {
   let client: GitLabClient;
@@ -80,7 +80,46 @@ describe('ArtifactLoader.getProjectJobs', () => {
       batches.push(batch);
     }
 
-    expect(getMock).toHaveBeenCalledWith(expect.stringContaining('scope=artifacts'));
+    expect(getMock).toHaveBeenCalledWith(expect.stringContaining('scope[]=success&scope[]=failed'));
+  });
+
+  test('jobs with no artifacts are filtered out of yielded batches', async () => {
+    const getMock = client.get as ReturnType<typeof vi.fn>;
+    const jobs = [
+      makeJob(10, true),
+      makeJob(9, false),
+      makeJob(8, true),
+      makeJob(7, false),
+    ];
+    getMock.mockResolvedValueOnce(jobs);
+
+    const batches: unknown[][] = [];
+    for await (const batch of loader.getProjectJobs(42)) {
+      batches.push(batch);
+    }
+
+    expect(batches).toHaveLength(1);
+    expect(batches[0]).toHaveLength(2);
+    const batchIds = (batches[0] as Array<{ id: number }>).map((j) => j.id);
+    expect(batchIds).toEqual([10, 8]);
+  });
+
+  test('stops after MAX_PAGES (50) to prevent unbounded iteration', async () => {
+    const getMock = client.get as ReturnType<typeof vi.fn>;
+    // Return full pages indefinitely
+    for (let i = 0; i < 55; i++) {
+      const page = Array.from({ length: 100 }, (_, j) => makeJob(10000 - i * 100 - j));
+      getMock.mockResolvedValueOnce(page);
+    }
+
+    const batches: unknown[][] = [];
+    for await (const batch of loader.getProjectJobs(42)) {
+      batches.push(batch);
+    }
+
+    // Should stop at 50 pages, not continue to 55
+    expect(getMock).toHaveBeenCalledTimes(50);
+    expect(batches).toHaveLength(50);
   });
 
   test('GitLabApiError from client propagates to caller', async () => {
