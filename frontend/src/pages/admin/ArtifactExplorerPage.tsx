@@ -166,7 +166,7 @@ export function ArtifactExplorerPage() {
       {isLoading && (
         <div className="space-y-2">
           <div className="h-2 rounded-full bg-muted overflow-hidden">
-            <div className="h-full bg-primary/60 rounded-full animate-pulse" style={{ width: '60%' }} />
+            <div className="h-full w-1/3 bg-primary/60 rounded-full animate-[slide_1.5s_ease-in-out_infinite]" />
           </div>
           <p className="text-sm text-muted-foreground">
             Scanning artifacts... {loadedCount}
