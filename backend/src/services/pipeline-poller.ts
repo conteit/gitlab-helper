@@ -192,6 +192,28 @@ async function pollOnce(gitLabClient: GitLabClient): Promise<void> {
   }
 }
 
+// How often to log process memory and SSE client metrics to stdout.
+// These appear in Docker json-file logs so they are available post-mortem
+// even when the machine becomes inaccessible (logs can be retrieved from host).
+const METRICS_LOG_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+
+/**
+ * Log current process memory usage and SSE client count to stdout.
+ * Called periodically by the poller so metrics are always visible in Docker logs
+ * even if the health endpoint is unreachable (e.g. after the machine becomes unresponsive).
+ */
+export function logResourceMetrics(): void {
+  const mem = process.memoryUsage();
+  const toMB = (b: number) => (b / 1024 / 1024).toFixed(1);
+  const clients = countSseClients();
+
+  console.log(
+    `[metrics] heapUsed=${toMB(mem.heapUsed)}MB heapTotal=${toMB(mem.heapTotal)}MB` +
+    ` rss=${toMB(mem.rss)}MB external=${toMB(mem.external)}MB` +
+    ` sseClients=${clients}`
+  );
+}
+
 /**
  * Start the pipeline polling loop.
  * Returns a stop function so the caller can cleanly shut everything down.
@@ -202,6 +224,9 @@ async function pollOnce(gitLabClient: GitLabClient): Promise<void> {
  *
  * Also starts the SSE sweep timer (runs every sweepIntervalMs, default 60s)
  * to proactively evict dead connections even during quiet periods.
+ *
+ * Also starts a metrics logging timer (every 5 min) so memory and SSE client
+ * count are always visible in Docker logs for post-mortem analysis.
  */
 export function startPipelinePoller(
   gitLabClient: GitLabClient,
@@ -230,9 +255,16 @@ export function startPipelinePoller(
     sweepDeadSseClients();
   }, sweepIntervalMs);
 
+  // Log initial metrics immediately, then every 5 minutes
+  logResourceMetrics();
+  const metricsTimer = setInterval(() => {
+    logResourceMetrics();
+  }, METRICS_LOG_INTERVAL_MS);
+
   return function stop(): void {
     clearInterval(pollTimer);
     clearInterval(sweepTimer);
+    clearInterval(metricsTimer);
     console.log('[pipeline-poller] Stopped');
   };
 }

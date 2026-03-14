@@ -109,3 +109,69 @@ describe('SqliteSessionStore.destroyByUserId', () => {
     expect(r3).not.toBeNull(); // user 99 sessions not affected
   });
 });
+
+describe('SqliteSessionStore.pruneExpired', () => {
+  it('removes expired sessions and leaves active ones intact', async () => {
+    const future = new Date(Date.now() + 60 * 60 * 1000);
+    const past = new Date(Date.now() - 1000);
+    const activeSession = { user_id: 1, cookie: { _expires: future } };
+    const expiredSession = { user_id: 2, cookie: { _expires: past } };
+
+    await new Promise<void>((resolve, reject) =>
+      store.set('sid-active', activeSession as Record<string, unknown>, (err) => err ? reject(err) : resolve())
+    );
+    await new Promise<void>((resolve, reject) =>
+      store.set('sid-expired', expiredSession as Record<string, unknown>, (err) => err ? reject(err) : resolve())
+    );
+
+    const pruned = store.pruneExpired();
+    expect(pruned).toBe(1);
+
+    // Active session still retrievable
+    const active = await new Promise<Record<string, unknown> | null>((resolve, reject) =>
+      store.get('sid-active', (err, s) => err ? reject(err) : resolve(s))
+    );
+    expect(active).not.toBeNull();
+
+    // Expired session gone from DB (not just from get() which does a runtime check)
+    const row = db.prepare('SELECT sid FROM sessions WHERE sid = ?').get('sid-expired');
+    expect(row).toBeUndefined();
+  });
+
+  it('returns 0 when no expired sessions exist', async () => {
+    const future = new Date(Date.now() + 60 * 60 * 1000);
+    const activeSession = { user_id: 1, cookie: { _expires: future } };
+    await new Promise<void>((resolve, reject) =>
+      store.set('sid-only', activeSession as Record<string, unknown>, (err) => err ? reject(err) : resolve())
+    );
+
+    const pruned = store.pruneExpired();
+    expect(pruned).toBe(0);
+  });
+});
+
+describe('SqliteSessionStore.count', () => {
+  it('returns 0 for an empty store', () => {
+    expect(store.count()).toBe(0);
+  });
+
+  it('counts all sessions including expired ones', async () => {
+    const future = new Date(Date.now() + 60 * 60 * 1000);
+    const past = new Date(Date.now() - 1000);
+    const s1 = { user_id: 1, cookie: { _expires: future } };
+    const s2 = { user_id: 2, cookie: { _expires: past } };
+
+    await new Promise<void>((resolve, reject) =>
+      store.set('count-sid-1', s1 as Record<string, unknown>, (err) => err ? reject(err) : resolve())
+    );
+    await new Promise<void>((resolve, reject) =>
+      store.set('count-sid-2', s2 as Record<string, unknown>, (err) => err ? reject(err) : resolve())
+    );
+
+    // count() reports raw DB rows including expired (gives true picture of table growth)
+    expect(store.count()).toBe(2);
+
+    store.pruneExpired();
+    expect(store.count()).toBe(1);
+  });
+});

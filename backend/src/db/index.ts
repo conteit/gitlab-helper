@@ -11,4 +11,15 @@ sqlite.pragma('journal_mode = WAL');
 sqlite.pragma('foreign_keys = ON');
 sqlite.pragma('busy_timeout = 5000');
 
+// Cap WAL auto-checkpoint at 500 pages (~2MB) instead of the SQLite default of 1000.
+// This keeps the WAL file small and ensures checkpoints happen frequently.
+// Under disk pressure, the WAL can grow unboundedly if checkpoints are deferred;
+// a lower threshold reduces the risk window.
+sqlite.pragma('wal_autocheckpoint = 500');
+
 export const db = drizzle({ client: sqlite, schema });
+
+/** Return the DB file path for health/monitoring use. */
+export function getDbPath(): string {
+  return dbPath;
+}
