@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.4
 milestone_name: GitLab Instance Monitoring & Artifact Cleanup
 status: executing
-stopped_at: Phase 15 context gathered
-last_updated: "2026-03-14T19:04:44.061Z"
+stopped_at: "Phase 15 Plan 01 complete: idb module, CleanupHistoryRecord type, pure helpers"
+last_updated: "2026-03-14T19:31:47.302Z"
 last_activity: "2026-03-13 — Phase 11 Plan 01 complete: Zustand health store, helper functions, storage summary endpoint"
 progress:
   total_phases: 6
   completed_phases: 5
-  total_plans: 18
-  completed_plans: 18
+  total_plans: 21
+  completed_plans: 19
   percent: 40
 ---
 
@@ -77,6 +77,7 @@ Recent decisions affecting v1.4:
 - [Phase 14-cleanup-execution-verification]: Errored counter uses button element for accessibility; disabled when errors.length === 0
 - [Phase 14]: triggerVerificationPoll() added to useCleanupStore actions — store action pattern keeps internal poll function private
 - [Phase 14]: CleanupButton priority: cleanupPhase === 'running' before activeCleanup check — Zustand store state is more precise than health store flag
+- [Phase 15-cleanup-history]: idb singleton module with stale-record recovery and Safari availability probe; pure helpers separate from DOM side-effects for testability
 
 ### Pending Todos
 
@@ -95,6 +96,6 @@ Recent decisions affecting v1.4:
 
 ## Session Continuity
 
-Last session: 2026-03-14T19:04:44.057Z
-Stopped at: Phase 15 context gathered
-Resume file: .planning/phases/15-cleanup-history/15-CONTEXT.md
+Last session: 2026-03-14T19:31:47.300Z
+Stopped at: Phase 15 Plan 01 complete: idb module, CleanupHistoryRecord type, pure helpers
+Resume file: None
