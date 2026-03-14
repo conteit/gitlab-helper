@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router'
 import { X } from 'lucide-react'
 import { useInstanceHealthStore } from '../../stores/useInstanceHealthStore'
 import { formatBytes } from '../../lib/format-bytes'
@@ -24,6 +25,7 @@ const STATUS_COLOR: Record<string, string> = {
  */
 export function HealthBarExpanded({ onClose, toggleRef }: HealthBarExpandedProps) {
   const panelRef = useRef<HTMLDivElement>(null)
+  const navigate = useNavigate()
 
   const storage = useInstanceHealthStore((s) => s.storage)
   const sidekiq = useInstanceHealthStore((s) => s.sidekiq)
@@ -133,7 +135,12 @@ export function HealthBarExpanded({ onClose, toggleRef }: HealthBarExpandedProps
             ) : (
               <ol className="space-y-1.5">
                 {storage.topProjects.map((proj, idx) => (
-                  <li key={proj.id} className="flex items-center gap-2">
+                  <li
+                    key={proj.id}
+                    className="flex items-center gap-2 cursor-pointer hover:bg-accent rounded-md px-1 -mx-1 transition-colors"
+                    role="link"
+                    onClick={() => navigate(`/admin/artifacts?projectId=${proj.id}`)}
+                  >
                     <span className="text-xs text-muted-foreground w-4 shrink-0">
                       {idx + 1}.
                     </span>
