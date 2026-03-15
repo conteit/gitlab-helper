@@ -343,6 +343,13 @@ chmod +x "${ARCHIVE_DIR}/deploy.sh"
 echo "deploy.sh: generated"
 
 # ---------------------------------------------------------------------------
+# 10d. Copy update.sh
+# ---------------------------------------------------------------------------
+cp "${PROJECT_ROOT}/scripts/update.sh" "${ARCHIVE_DIR}/update.sh"
+chmod +x "${ARCHIVE_DIR}/update.sh"
+echo "update.sh: copied"
+
+# ---------------------------------------------------------------------------
 # 11. Generate .env
 # ---------------------------------------------------------------------------
 cat > "${ARCHIVE_DIR}/.env" << ENVEOF
@@ -646,10 +653,18 @@ docker compose ps
 
 ## Upgrading
 
-1. Update the `TAG` in `.env` to the new version
-2. Pull and restart: `./deploy.sh down && ./deploy.sh up`
+Check your current version and update:
 
-The SQLite database in `sqlite_data` volume persists across upgrades.
+\`\`\`bash
+./update.sh check              # Show current version and verify images
+./update.sh update v1.5.0      # Update to a specific version
+./update.sh rollback           # Rollback to previous version if needed
+./update.sh history            # View update history
+\`\`\`
+
+For manual upgrades: update \`TAG\` in \`.env\`, then \`./deploy.sh down && ./deploy.sh up\`.
+
+The SQLite database in \`sqlite_data\` volume persists across upgrades.
 
 ---
 
@@ -709,3 +724,6 @@ echo "  2. Extract: unzip ${ARCHIVE_NAME}.zip && cd ${ARCHIVE_NAME}"
 echo "  3. Edit config.yaml (set base_url, gitlab.base_url)"
 echo "  4. Set your GitLab token: echo 'glpat-...' > secrets/gitlab_token"
 echo "  5. Start: ./deploy.sh up (auto-detects Docker version, generates SESSION_SECRET on first run)"
+echo ""
+echo "Included in archive:"
+echo "  update.sh — check/update/rollback/history commands (./update.sh --help)"
