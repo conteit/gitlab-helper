@@ -64,7 +64,7 @@ export interface StorageSnapshot {
   totalBytes: number;
   usedPercent: number;
   byType: Record<string, number>;
-  topProjects: Array<{ id: number; name: string; artifactBytes: number }>;
+  topProjects: Array<{ id: number; name: string; group: string; artifactBytes: number }>;
   status: HealthStatus;
   lastScannedAt: Date | null;
 }
@@ -169,11 +169,17 @@ export function buildStorageSnapshot(
   const topProjects = [...projects]
     .sort((a, b) => b.statistics.job_artifacts_size - a.statistics.job_artifacts_size)
     .slice(0, 10)
-    .map((p) => ({
-      id: p.id,
-      name: p.name,
-      artifactBytes: p.statistics.job_artifacts_size,
-    }));
+    .map((p) => {
+      // Extract group path: "group/subgroup/project" → "group/subgroup"
+      const lastSlash = p.path_with_namespace.lastIndexOf('/');
+      const group = lastSlash > 0 ? p.path_with_namespace.substring(0, lastSlash) : '';
+      return {
+        id: p.id,
+        name: p.name,
+        group,
+        artifactBytes: p.statistics.job_artifacts_size,
+      };
+    });
 
   const usedPercent =
     storageLimitBytes !== null && storageLimitBytes > 0

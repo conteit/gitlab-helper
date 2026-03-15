@@ -3,7 +3,7 @@ import { Search, ChevronDown } from 'lucide-react'
 import { useInstanceHealthStore } from '../../stores/useInstanceHealthStore'
 import { formatBytes } from '../../lib/format-bytes'
 
-const EMPTY_PROJECTS: { id: number; name: string; artifactBytes: number }[] = []
+const EMPTY_PROJECTS: { id: number; name: string; group: string; artifactBytes: number }[] = []
 
 interface ProjectComboboxProps {
   activeProjectId: number | null
@@ -36,8 +36,10 @@ export function ProjectCombobox({ activeProjectId, onSelect }: ProjectComboboxPr
     }
   }, [isOpen])
 
+  const searchLower = search.toLowerCase()
   const filtered = topProjects.filter((p) =>
-    p.name.toLowerCase().includes(search.toLowerCase())
+    p.name.toLowerCase().includes(searchLower) ||
+    p.group.toLowerCase().includes(searchLower)
   )
 
   const activeProject = topProjects.find((p) => p.id === activeProjectId)
@@ -59,7 +61,14 @@ export function ProjectCombobox({ activeProjectId, onSelect }: ProjectComboboxPr
         className="flex w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm hover:bg-accent transition-colors"
       >
         <span className={activeProject ? 'text-foreground' : 'text-muted-foreground'}>
-          {activeProject ? activeProject.name : 'Select a project...'}
+          {activeProject ? (
+            <>
+              {activeProject.group && (
+                <span className="text-muted-foreground">{activeProject.group} / </span>
+              )}
+              {activeProject.name}
+            </>
+          ) : 'Select a project...'}
         </span>
         <ChevronDown className="h-4 w-4 text-muted-foreground" />
       </button>
@@ -97,7 +106,12 @@ export function ProjectCombobox({ activeProjectId, onSelect }: ProjectComboboxPr
                       proj.id === activeProjectId ? 'bg-accent' : ''
                     }`}
                   >
-                    <span className="truncate">{proj.name}</span>
+                    <span className="truncate">
+                      {proj.group && (
+                        <span className="text-muted-foreground text-xs">{proj.group} / </span>
+                      )}
+                      <span className="font-medium">{proj.name}</span>
+                    </span>
                     <span className="text-xs text-muted-foreground shrink-0 ml-2">
                       {formatBytes(proj.artifactBytes)}
                     </span>
