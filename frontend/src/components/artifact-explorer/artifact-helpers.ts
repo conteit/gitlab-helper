@@ -2,16 +2,36 @@ import { formatBytes } from '../../lib/format-bytes'
 import type { GitLabJob, ArtifactFilters, PreviewStats } from './artifact-types'
 
 /**
- * Returns the total bytes of all artifact files for a job.
+ * Returns the artifact size in bytes for a job.
  *
- * Uses the larger of artifacts_file.size (archive total) and the sum of
- * individual artifacts[].size entries — GitLab may populate one or both
- * depending on version and artifact type.
+ * Prefers `artifacts_file.size` — this is the downloadable archive and
+ * matches what GitLab tracks for disk usage / what cleanup actually frees.
+ * Falls back to `sum(artifacts[].size)` only when `artifacts_file` is null
+ * (some artifact types like trace don't produce an archive).
  */
 export function getJobTotalSize(job: GitLabJob): number {
-  const fileSize = job.artifacts_file?.size ?? 0
-  const sumSize = job.artifacts.reduce((sum, a) => sum + a.size, 0)
-  return Math.max(fileSize, sumSize)
+  if (job.artifacts_file && job.artifacts_file.size > 0) {
+    return job.artifacts_file.size
+  }
+  return job.artifacts.reduce((sum, a) => sum + a.size, 0)
+}
+
+/**
+ * Deduplicate jobs by ID, keeping the last occurrence (most recent data).
+ * Logs a warning when duplicates are found to aid debugging.
+ */
+export function deduplicateJobs(jobs: GitLabJob[]): GitLabJob[] {
+  const seen = new Map<number, number>() // id → index
+  let dupeCount = 0
+  for (let i = 0; i < jobs.length; i++) {
+    if (seen.has(jobs[i].id)) dupeCount++
+    seen.set(jobs[i].id, i)
+  }
+  if (dupeCount > 0) {
+    console.warn(`[artifact-helpers] Deduplicated ${dupeCount} duplicate job(s) from ${jobs.length} entries`)
+  }
+  if (dupeCount === 0) return jobs
+  return Array.from(seen.values()).map((idx) => jobs[idx])
 }
 
 /**

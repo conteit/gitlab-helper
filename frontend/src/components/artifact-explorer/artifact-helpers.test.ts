@@ -5,6 +5,7 @@ import {
   buildArtifactsCsvString,
   computePreviewStats,
   getJobTotalSize,
+  deduplicateJobs,
 } from './artifact-helpers'
 import type { GitLabJob, ArtifactFilters } from './artifact-types'
 
@@ -48,16 +49,17 @@ describe('getJobTotalSize', () => {
     expect(getJobTotalSize(job)).toBe(0)
   })
 
-  it('uses artifacts_file.size when larger than sum of artifacts[].size', () => {
+  it('prefers artifacts_file.size when present (canonical disk usage)', () => {
     const job = makeJob({
       id: 2,
-      artifacts: [makeArtifact(0), makeArtifact(0)],
+      artifacts: [makeArtifact(3000), makeArtifact(2000)],
       artifacts_file: { filename: 'artifacts.zip', size: 5000 },
     })
+    // artifacts_file is what GitLab tracks — always preferred
     expect(getJobTotalSize(job)).toBe(5000)
   })
 
-  it('uses sum of artifacts[].size when artifacts_file is null', () => {
+  it('falls back to sum of artifacts[].size when artifacts_file is null', () => {
     const job = makeJob({
       id: 3,
       artifacts: [makeArtifact(500), makeArtifact(300), makeArtifact(200)],
@@ -65,14 +67,47 @@ describe('getJobTotalSize', () => {
     expect(getJobTotalSize(job)).toBe(1000)
   })
 
-  it('uses the larger value when both sources are populated', () => {
+  it('uses artifacts_file.size even when sum of artifacts is larger', () => {
     const job = makeJob({
       id: 4,
       artifacts: [makeArtifact(1000), makeArtifact(500), makeArtifact(200)],
       artifacts_file: { filename: 'artifacts.zip', size: 1000 },
     })
-    // sum = 1700 > artifacts_file 1000
-    expect(getJobTotalSize(job)).toBe(1700)
+    // artifacts_file is the canonical metric — don't use sum which may double-count
+    expect(getJobTotalSize(job)).toBe(1000)
+  })
+
+  it('falls back to sum when artifacts_file.size is 0', () => {
+    const job = makeJob({
+      id: 5,
+      artifacts: [makeArtifact(800)],
+      artifacts_file: { filename: 'artifacts.zip', size: 0 },
+    })
+    expect(getJobTotalSize(job)).toBe(800)
+  })
+})
+
+describe('deduplicateJobs', () => {
+  it('returns same array when no duplicates', () => {
+    const jobs = [makeJob({ id: 1 }), makeJob({ id: 2 }), makeJob({ id: 3 })]
+    const result = deduplicateJobs(jobs)
+    expect(result).toBe(jobs) // same reference — no copy needed
+  })
+
+  it('removes duplicate IDs keeping the last occurrence', () => {
+    const jobs = [
+      makeJob({ id: 1, name: 'first' }),
+      makeJob({ id: 2 }),
+      makeJob({ id: 1, name: 'second' }),
+    ]
+    const result = deduplicateJobs(jobs)
+    expect(result).toHaveLength(2)
+    expect(result.find((j) => j.id === 1)!.name).toBe('second')
+    expect(result.find((j) => j.id === 2)).toBeDefined()
+  })
+
+  it('handles empty array', () => {
+    expect(deduplicateJobs([])).toEqual([])
   })
 })
 

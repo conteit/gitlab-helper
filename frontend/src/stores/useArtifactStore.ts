@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { GitLabJob, ArtifactFilters, NdjsonMessage } from '../components/artifact-explorer/artifact-types'
 import { DEFAULT_FILTERS } from '../components/artifact-explorer/artifact-types'
-import { computeLockedJobIds } from '../components/artifact-explorer/artifact-helpers'
+import { computeLockedJobIds, deduplicateJobs } from '../components/artifact-explorer/artifact-helpers'
 
 // Module-level refs — outside Zustand state to avoid re-renders
 let activeAbortController: AbortController | null = null
@@ -122,8 +122,8 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
                 loadedCount: currentJobs.length,
               })
             } else if (msg.type === 'done') {
-              // Streaming complete — materialize jobs into state once
-              const finalJobs = [...streamingJobs]
+              // Streaming complete — deduplicate and materialize into state
+              const finalJobs = deduplicateJobs(streamingJobs)
               const cache = new Map(get().projectCache)
               cache.set(projectId, finalJobs)
               set({
@@ -146,14 +146,14 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
           const msg: NdjsonMessage = JSON.parse(buffer.trim())
           if (msg.type === 'batch') {
             streamingJobs.push(...msg.jobs)
-            const currentJobs = [...streamingJobs]
+            const currentJobs = deduplicateJobs(streamingJobs)
             set({
               activeJobs: currentJobs,
               lockedJobIds: computeLockedJobIds(currentJobs),
               loadedCount: currentJobs.length,
             })
           } else if (msg.type === 'done') {
-            const finalJobs = [...streamingJobs]
+            const finalJobs = deduplicateJobs(streamingJobs)
             const cache = new Map(get().projectCache)
             cache.set(projectId, finalJobs)
             set({
@@ -172,7 +172,7 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
 
         // If stream ended without a 'done' message, finalize from accumulated jobs
         if (streamingJobs.length > 0) {
-          const finalJobs = [...streamingJobs]
+          const finalJobs = deduplicateJobs(streamingJobs)
           const cache = new Map(get().projectCache)
           cache.set(projectId, finalJobs)
           set({
@@ -211,7 +211,7 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
       }
       // Finalize whatever has been accumulated so far
       if (streamingJobs.length > 0) {
-        const finalJobs = [...streamingJobs]
+        const finalJobs = deduplicateJobs(streamingJobs)
         const projectId = get().activeProjectId
         const cache = new Map(get().projectCache)
         if (projectId !== null) cache.set(projectId, finalJobs)

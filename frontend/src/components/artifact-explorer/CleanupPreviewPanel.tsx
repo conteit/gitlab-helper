@@ -83,10 +83,13 @@ export function CleanupPreviewPanel({
               &middot; {formatBytes(previewStats.selectedBytes)}
             </span>
 
-            {/* Center: size impact */}
+            {/* Center: reclaim impact */}
             <span className="text-sm text-muted-foreground">
-              Current: {formatBytes(previewStats.currentTotalBytes)} &rarr; After:{' '}
-              {formatBytes(previewStats.predictedBytes)}
+              Reclaim {formatBytes(previewStats.selectedBytes)} of{' '}
+              {formatBytes(previewStats.currentTotalBytes)} project artifacts
+              {previewStats.currentTotalBytes > 0 && (
+                <span> ({((previewStats.selectedBytes / previewStats.currentTotalBytes) * 100).toFixed(1)}%)</span>
+              )}
             </span>
 
             {/* Right: export checkbox + cleanup button */}
