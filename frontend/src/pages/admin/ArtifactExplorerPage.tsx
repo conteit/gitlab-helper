@@ -6,7 +6,6 @@ import { useInstanceHealthStore } from '../../stores/useInstanceHealthStore'
 import { useCleanupStore } from '../../stores/useCleanupStore'
 import {
   applyArtifactFilters,
-  computePreviewStats,
   getJobTotalSize,
 } from '../../components/artifact-explorer/artifact-helpers'
 import { formatBytes } from '../../lib/format-bytes'
@@ -15,7 +14,7 @@ import { ArtifactTable } from '../../components/artifact-explorer/ArtifactTable'
 import { ArtifactFilters } from '../../components/artifact-explorer/ArtifactFilters'
 import { CleanupPreviewPanel } from '../../components/artifact-explorer/CleanupPreviewPanel'
 
-const EMPTY_PROJECTS: { id: number; name: string; artifactBytes: number }[] = []
+const EMPTY_PROJECTS: { id: number; name: string; group: string; artifactBytes: number }[] = []
 const EMPTY_JOBS: never[] = []
 const EMPTY_SET = new Set<number>()
 function noop() {}
@@ -72,35 +71,24 @@ export function ArtifactExplorerPage() {
     filteredNonLockedCount > 0 && selectedInFiltered === filteredNonLockedCount
   const someFilteredSelected = selectedInFiltered > 0 && !allFilteredSelected
 
-  // Compute preview stats for the cleanup panel
-  const previewStats = useMemo(
-    () => computePreviewStats(allJobs, selectedJobIds),
-    [allJobs, selectedJobIds],
-  )
-
-  // Jobs for CSV export — those in selectedJobIds
+  // Selected jobs — only from the selectable pool (non-locked, non-cleaned)
   const selectedJobs = useMemo(
-    () => allJobs.filter((j) => selectedJobIds.has(j.id)),
-    [allJobs, selectedJobIds],
+    () => filteredJobs.filter((j) =>
+      selectedJobIds.has(j.id) && !lockedJobIds.has(j.id) && !cleanedJobIds.has(j.id)
+    ),
+    [filteredJobs, selectedJobIds, lockedJobIds, cleanedJobIds],
   )
 
-  // Resolve project name from instance health store's top projects list
+  // Resolve project name from health store, and instance total bytes for percentage
   const topProjects = useInstanceHealthStore((s) => s.storage?.topProjects ?? EMPTY_PROJECTS)
-  const projectName = useMemo(() => {
-    if (activeProjectId === null) return 'project'
-    return topProjects.find((p) => p.id === activeProjectId)?.name ?? `project-${activeProjectId}`
+  const instanceTotalBytes = useInstanceHealthStore((s) => s.storage?.totalBytes ?? 0)
+  const activeProject = useMemo(() => {
+    if (activeProjectId === null) return null
+    return topProjects.find((p) => p.id === activeProjectId) ?? null
   }, [activeProjectId, topProjects])
+  const projectName = activeProject?.name ?? (activeProjectId !== null ? `project-${activeProjectId}` : 'project')
 
-  const totalSize = useMemo(
-    () => allJobs.reduce((sum, j) => sum + getJobTotalSize(j), 0),
-    [allJobs],
-  )
-
-  // Filtered counts for the summary line (what user sees in current view)
-  const filteredLockedCount = useMemo(
-    () => filteredJobs.filter((j) => lockedJobIds.has(j.id)).length,
-    [filteredJobs, lockedJobIds],
-  )
+  // Cleaned jobs in current filtered view — for pending reclaim summary
   const filteredCleanedJobs = useMemo(
     () => filteredJobs.filter((j) => cleanedJobIds.has(j.id)),
     [filteredJobs, cleanedJobIds],
@@ -210,24 +198,20 @@ export function ArtifactExplorerPage() {
       {/* Table + filters — always visible */}
       {hasJobs && (
         <>
-          {/* Summary line */}
-          <p className="text-sm text-muted-foreground">
-            Total: {allJobs.length} jobs &middot; {formatBytes(totalSize)}
-            {filteredJobs.length !== allJobs.length && (
-              <span> &middot; Showing {filteredJobs.length} after filters</span>
-            )}
-            {filteredLockedCount > 0 && (
-              <span> &middot; {filteredLockedCount} protected</span>
-            )}
-            {selectedJobIds.size > 0 && (
-              <span> &middot; {selectedJobIds.size} selected</span>
-            )}
-            {filteredCleanedJobs.length > 0 && (
-              <span className="text-green-600 dark:text-green-400">
-                {' '}&middot; {formatBytes(filteredCleanedBytes)} pending reclaim ({filteredCleanedJobs.length} job{filteredCleanedJobs.length !== 1 ? 's' : ''} deleted)
-              </span>
-            )}
-          </p>
+          {/* Summary line — only shown when there's useful context */}
+          {(filteredJobs.length !== allJobs.length || filteredCleanedJobs.length > 0) && (
+            <p className="text-sm text-muted-foreground">
+              {filteredJobs.length !== allJobs.length && (
+                <span>Showing {filteredJobs.length} of {allJobs.length}</span>
+              )}
+              {filteredCleanedJobs.length > 0 && (
+                <span className="text-green-600 dark:text-green-400">
+                  {filteredJobs.length !== allJobs.length ? ' \u00b7 ' : ''}
+                  {formatBytes(filteredCleanedBytes)} pending reclaim ({filteredCleanedJobs.length} job{filteredCleanedJobs.length !== 1 ? 's' : ''} deleted)
+                </span>
+              )}
+            </p>
+          )}
 
           {/* Filter bar */}
           <ArtifactFilters
@@ -333,8 +317,8 @@ export function ArtifactExplorerPage() {
       {/* Cleanup preview panel — only during idle/confirming */}
       {(cleanupPhase === 'idle' || cleanupPhase === 'confirming') && (
         <CleanupPreviewPanel
-          previewStats={previewStats}
           projectName={projectName}
+          instanceTotalBytes={instanceTotalBytes}
           selectedJobs={selectedJobs}
         />
       )}

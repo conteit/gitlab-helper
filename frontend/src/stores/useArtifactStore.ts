@@ -1,11 +1,14 @@
 import { create } from 'zustand'
 import type { GitLabJob, ArtifactFilters, NdjsonMessage } from '../components/artifact-explorer/artifact-types'
 import { DEFAULT_FILTERS } from '../components/artifact-explorer/artifact-types'
-import { computeLockedJobIds, deduplicateJobs } from '../components/artifact-explorer/artifact-helpers'
+import { computeLockedJobIds } from '../components/artifact-explorer/artifact-helpers'
 
 // Module-level refs — outside Zustand state to avoid re-renders
 let activeAbortController: AbortController | null = null
-let streamingJobs: GitLabJob[] = []
+let streamingJobMap = new Map<number, GitLabJob>()
+/** Count of consecutive batches that added zero new unique jobs */
+let stableBatchCount = 0
+const STABLE_BATCH_ABORT_THRESHOLD = 3
 
 interface ArtifactState {
   projectCache: Map<number, GitLabJob[]>
@@ -70,7 +73,8 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
 
       const controller = new AbortController()
       activeAbortController = controller
-      streamingJobs = []
+      streamingJobMap = new Map()
+      stableBatchCount = 0
 
       set({
         activeProjectId: projectId,
@@ -113,17 +117,46 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
             const msg: NdjsonMessage = JSON.parse(trimmed)
 
             if (msg.type === 'batch') {
-              streamingJobs.push(...msg.jobs)
+              const prevSize = streamingJobMap.size
+              for (const job of msg.jobs) {
+                streamingJobMap.set(job.id, job)
+              }
+              const newSize = streamingJobMap.size
+
+              // Track consecutive batches with no new unique jobs
+              if (newSize === prevSize) {
+                stableBatchCount++
+              } else {
+                stableBatchCount = 0
+              }
+
+              const currentJobs = Array.from(streamingJobMap.values())
+
+              // Auto-stop when row count hasn't changed for N consecutive batches
+              if (stableBatchCount >= STABLE_BATCH_ABORT_THRESHOLD) {
+                controller.abort()
+                const cache = new Map(get().projectCache)
+                cache.set(projectId, currentJobs)
+                set({
+                  projectCache: cache,
+                  activeJobs: currentJobs,
+                  lockedJobIds: computeLockedJobIds(currentJobs),
+                  isLoading: false,
+                  loadedCount: currentJobs.length,
+                })
+                streamingJobMap = new Map()
+                return
+              }
+
               // Show jobs progressively + compute locked IDs incrementally
-              const currentJobs = [...streamingJobs]
               set({
                 activeJobs: currentJobs,
                 lockedJobIds: computeLockedJobIds(currentJobs),
                 loadedCount: currentJobs.length,
               })
             } else if (msg.type === 'done') {
-              // Streaming complete — deduplicate and materialize into state
-              const finalJobs = deduplicateJobs(streamingJobs)
+              // Streaming complete — materialize into state
+              const finalJobs = Array.from(streamingJobMap.values())
               const cache = new Map(get().projectCache)
               cache.set(projectId, finalJobs)
               set({
@@ -134,7 +167,7 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
                 totalEstimate: msg.totalFetched,
                 loadedCount: finalJobs.length,
               })
-              streamingJobs = []
+              streamingJobMap = new Map()
             } else if (msg.type === 'error') {
               set({ error: msg.message, isLoading: false })
             }
@@ -145,15 +178,17 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
         if (buffer.trim()) {
           const msg: NdjsonMessage = JSON.parse(buffer.trim())
           if (msg.type === 'batch') {
-            streamingJobs.push(...msg.jobs)
-            const currentJobs = deduplicateJobs(streamingJobs)
+            for (const job of msg.jobs) {
+              streamingJobMap.set(job.id, job)
+            }
+            const currentJobs = Array.from(streamingJobMap.values())
             set({
               activeJobs: currentJobs,
               lockedJobIds: computeLockedJobIds(currentJobs),
               loadedCount: currentJobs.length,
             })
           } else if (msg.type === 'done') {
-            const finalJobs = deduplicateJobs(streamingJobs)
+            const finalJobs = Array.from(streamingJobMap.values())
             const cache = new Map(get().projectCache)
             cache.set(projectId, finalJobs)
             set({
@@ -164,15 +199,15 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
               totalEstimate: msg.totalFetched,
               loadedCount: finalJobs.length,
             })
-            streamingJobs = []
+            streamingJobMap = new Map()
           } else if (msg.type === 'error') {
             set({ error: msg.message, isLoading: false })
           }
         }
 
         // If stream ended without a 'done' message, finalize from accumulated jobs
-        if (streamingJobs.length > 0) {
-          const finalJobs = deduplicateJobs(streamingJobs)
+        if (streamingJobMap.size > 0) {
+          const finalJobs = Array.from(streamingJobMap.values())
           const cache = new Map(get().projectCache)
           cache.set(projectId, finalJobs)
           set({
@@ -182,7 +217,7 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
             isLoading: false,
             loadedCount: finalJobs.length,
           })
-          streamingJobs = []
+          streamingJobMap = new Map()
         }
       } catch (err: unknown) {
         if (err instanceof DOMException && err.name === 'AbortError') return
@@ -210,8 +245,8 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
         activeAbortController = null
       }
       // Finalize whatever has been accumulated so far
-      if (streamingJobs.length > 0) {
-        const finalJobs = deduplicateJobs(streamingJobs)
+      if (streamingJobMap.size > 0) {
+        const finalJobs = Array.from(streamingJobMap.values())
         const projectId = get().activeProjectId
         const cache = new Map(get().projectCache)
         if (projectId !== null) cache.set(projectId, finalJobs)
@@ -222,7 +257,7 @@ export const useArtifactStore = create<ArtifactState & ArtifactActions>()(
           isLoading: false,
           loadedCount: finalJobs.length,
         })
-        streamingJobs = []
+        streamingJobMap = new Map()
       } else {
         set({ isLoading: false })
       }

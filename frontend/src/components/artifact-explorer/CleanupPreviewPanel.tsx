@@ -1,14 +1,15 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { formatBytes } from '../../lib/format-bytes'
-import { exportArtifactsCSV } from './artifact-helpers'
+import { exportArtifactsCSV, getJobTotalSize } from './artifact-helpers'
 import { ConfirmationModal } from '../cleanup/ConfirmationModal'
 import { useCleanupStore } from '../../stores/useCleanupStore'
 import { useArtifactStore } from '../../stores/useArtifactStore'
-import type { PreviewStats, GitLabJob } from './artifact-types'
+import type { GitLabJob } from './artifact-types'
 
 interface CleanupPreviewPanelProps {
-  previewStats: PreviewStats
   projectName: string
+  /** Instance-wide total storage bytes from the health store — used for percentage calculation */
+  instanceTotalBytes: number
   selectedJobs: GitLabJob[]
 }
 
@@ -22,8 +23,8 @@ interface CleanupPreviewPanelProps {
  * show a different view in ArtifactExplorerPage.
  */
 export function CleanupPreviewPanel({
-  previewStats,
   projectName,
+  instanceTotalBytes,
   selectedJobs,
 }: CleanupPreviewPanelProps) {
   const [exportCsv, setExportCsv] = useState(true)
@@ -32,9 +33,15 @@ export function CleanupPreviewPanel({
   const cleanupArtifactCount = useCleanupStore((s) => s.artifactCount)
   const cleanupTotalBytes = useCleanupStore((s) => s.totalBytes)
 
+  // Compute selected bytes directly from the selected jobs — no recomputation over allJobs
+  const selectedBytes = useMemo(
+    () => selectedJobs.reduce((sum, j) => sum + getJobTotalSize(j), 0),
+    [selectedJobs],
+  )
+
   // Hide bar when cleanup is confirming, in progress, or complete — those states own the UI
   const isBarHidden = cleanupPhase !== 'idle'
-  const isVisible = previewStats.selectedCount > 0 && !isBarHidden
+  const isVisible = selectedJobs.length > 0 && !isBarHidden
 
   function handleStartCleanup() {
     const projectId = useArtifactStore.getState().activeProjectId
@@ -46,8 +53,8 @@ export function CleanupPreviewPanel({
       projectId,
       projectName,
       artifactCount,
-      totalBytes: previewStats.selectedBytes,
-      beforeBytes: previewStats.currentTotalBytes,
+      totalBytes: selectedBytes,
+      beforeBytes: instanceTotalBytes,
     })
   }
 
@@ -79,16 +86,16 @@ export function CleanupPreviewPanel({
           <div className="flex flex-wrap items-center gap-4 py-3">
             {/* Left: selection summary */}
             <span className="text-sm font-medium text-foreground">
-              Selected: {previewStats.selectedCount} job{previewStats.selectedCount !== 1 ? 's' : ''}{' '}
-              &middot; {formatBytes(previewStats.selectedBytes)}
+              Selected: {selectedJobs.length} job{selectedJobs.length !== 1 ? 's' : ''}{' '}
+              &middot; {formatBytes(selectedBytes)}
             </span>
 
             {/* Center: reclaim impact */}
             <span className="text-sm text-muted-foreground">
-              Reclaim {formatBytes(previewStats.selectedBytes)} of{' '}
-              {formatBytes(previewStats.currentTotalBytes)} project artifacts
-              {previewStats.currentTotalBytes > 0 && (
-                <span> ({((previewStats.selectedBytes / previewStats.currentTotalBytes) * 100).toFixed(1)}%)</span>
+              Reclaim {formatBytes(selectedBytes)} of{' '}
+              {formatBytes(instanceTotalBytes)} total storage
+              {instanceTotalBytes > 0 && (
+                <span> ({((selectedBytes / instanceTotalBytes) * 100).toFixed(1)}%)</span>
               )}
             </span>
 
