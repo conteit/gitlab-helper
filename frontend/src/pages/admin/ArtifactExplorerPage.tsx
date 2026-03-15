@@ -79,9 +79,8 @@ export function ArtifactExplorerPage() {
     [filteredJobs, selectedJobIds, lockedJobIds, cleanedJobIds],
   )
 
-  // Resolve project name from health store, and instance total bytes for percentage
+  // Resolve project name from health store
   const topProjects = useInstanceHealthStore((s) => s.storage?.topProjects ?? EMPTY_PROJECTS)
-  const instanceTotalBytes = useInstanceHealthStore((s) => s.storage?.totalBytes ?? 0)
   const activeProject = useMemo(() => {
     if (activeProjectId === null) return null
     return topProjects.find((p) => p.id === activeProjectId) ?? null
@@ -318,7 +317,6 @@ export function ArtifactExplorerPage() {
       {(cleanupPhase === 'idle' || cleanupPhase === 'confirming') && (
         <CleanupPreviewPanel
           projectName={projectName}
-          instanceTotalBytes={instanceTotalBytes}
           selectedJobs={selectedJobs}
         />
       )}

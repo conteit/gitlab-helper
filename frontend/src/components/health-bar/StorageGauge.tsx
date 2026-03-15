@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { useInstanceHealthStore } from '../../stores/useInstanceHealthStore'
 import { useCleanupStore } from '../../stores/useCleanupStore'
+import { useArtifactStore } from '../../stores/useArtifactStore'
+import { getJobTotalSize } from '../artifact-explorer/artifact-helpers'
 import { useRelativeTime } from '../../hooks/useRelativeTime'
 import { formatBytes } from '../../lib/format-bytes'
 import { HealthBarSkeleton } from './HealthBarSkeleton'
@@ -30,10 +32,29 @@ export function StorageGauge({ isAdmin }: StorageGaugeProps) {
   const refreshStorage = useInstanceHealthStore((s) => s.refreshStorage)
   const storageLimitBytes = useInstanceHealthStore((s) => s.storageLimitBytes)
 
-  // Pending reclaim from cleanup — totalBytes of the cleanup when cleaned jobs exist
-  const cleanedJobCount = useCleanupStore((s) => s.cleanedJobIds.size)
-  const cleanupTotalBytes = useCleanupStore((s) => s.totalBytes)
-  const pendingReclaimBytes = cleanedJobCount > 0 ? cleanupTotalBytes : 0
+  // Artifact store state — used for both cleaned and selected computations
+  const activeJobs = useArtifactStore((s) => s.activeJobs)
+  const selectedJobIds = useArtifactStore((s) => s.selectedJobIds)
+  const lockedJobIds = useArtifactStore((s) => s.lockedJobIds)
+  const cleanedJobIds = useCleanupStore((s) => s.cleanedJobIds)
+
+  // Compute pending reclaim from actual job data (not cleanup store's totalBytes which resets)
+  const { cleanedReclaimBytes, selectedReclaimBytes } = useMemo(() => {
+    let cleaned = 0
+    let selected = 0
+    for (const job of activeJobs) {
+      const size = getJobTotalSize(job)
+      if (cleanedJobIds.has(job.id)) {
+        cleaned += size
+      } else if (selectedJobIds.has(job.id) && !lockedJobIds.has(job.id)) {
+        selected += size
+      }
+    }
+    return { cleanedReclaimBytes: cleaned, selectedReclaimBytes: selected }
+  }, [activeJobs, cleanedJobIds, selectedJobIds, lockedJobIds])
+
+  // Post-cleanup reclaim takes priority (selection is cleared during cleanup)
+  const pendingReclaimBytes = cleanedReclaimBytes || selectedReclaimBytes
 
   const lastScannedRelative = useRelativeTime(
     storage?.lastScannedAt?.toISOString() ?? null
@@ -111,9 +132,13 @@ export function StorageGauge({ isAdmin }: StorageGaugeProps) {
     ? Math.min((storage.totalBytes / storageLimitBytes!) * 100, 100)
     : 100
 
-  // Pending reclaim segment — shown as a striped portion at the end of the bar
-  const reclaimPercent = hasLimit && pendingReclaimBytes > 0
-    ? Math.min((pendingReclaimBytes / storageLimitBytes!) * 100, fillPercent)
+  // Pending reclaim segment — green portion at the end of the used bar
+  // For limit mode: percentage of the limit bar
+  // For no-limit mode: percentage of the full-width bar (relative to totalBytes)
+  const reclaimPercent = pendingReclaimBytes > 0
+    ? hasLimit
+      ? Math.min((pendingReclaimBytes / storageLimitBytes!) * 100, fillPercent)
+      : Math.min((pendingReclaimBytes / storage.totalBytes) * 100, 100)
     : 0
   const solidPercent = fillPercent - reclaimPercent
 
@@ -128,37 +153,29 @@ export function StorageGauge({ isAdmin }: StorageGaugeProps) {
     >
       {/* Status bar */}
       <div className="relative h-2 w-28 rounded-full bg-muted overflow-hidden">
-        {hasLimit ? (
-          <>
-            {/* Solid fill — current usage minus pending reclaim */}
-            <div
-              className={`absolute inset-y-0 left-0 rounded-full transition-all duration-300 ${barColor}`}
-              style={{ width: `${solidPercent.toFixed(1)}%` }}
-            />
-            {/* Striped reclaim segment */}
-            {reclaimPercent > 0 && (
-              <div
-                className="absolute inset-y-0 rounded-r-full overflow-hidden"
-                style={{ left: `${solidPercent.toFixed(1)}%`, width: `${reclaimPercent.toFixed(1)}%` }}
-                title={`${formatBytes(pendingReclaimBytes)} pending reclaim`}
-              >
-                <div
-                  className={`h-full w-full ${barColor} opacity-40`}
-                  style={{
-                    backgroundImage: 'repeating-linear-gradient(135deg, transparent, transparent 2px, rgba(255,255,255,0.4) 2px, rgba(255,255,255,0.4) 4px)',
-                  }}
-                />
-              </div>
-            )}
-          </>
-        ) : (
-          /* No limit — full-width bar with diagonal stripe overlay to signal unknown quota */
+        {/* Solid fill — current usage minus pending reclaim */}
+        <div
+          className={`absolute inset-y-0 left-0 transition-all duration-300 ${barColor} ${reclaimPercent > 0 ? '' : 'rounded-full'}`}
+          style={{
+            width: `${solidPercent.toFixed(1)}%`,
+            // No-limit subtle stripe on the solid portion only
+            ...(!hasLimit ? { backgroundImage: 'repeating-linear-gradient(135deg, transparent, transparent 3px, rgba(255,255,255,0.15) 3px, rgba(255,255,255,0.15) 6px)' } : {}),
+          }}
+        />
+        {/* Green reclaim segment — matches "pending reclaim" green used throughout the app */}
+        {reclaimPercent > 0 && (
           <div
-            className={`h-full rounded-full ${barColor}`}
-            style={{
-              backgroundImage: 'repeating-linear-gradient(135deg, transparent, transparent 3px, rgba(255,255,255,0.15) 3px, rgba(255,255,255,0.15) 6px)',
-            }}
-          />
+            className="absolute inset-y-0 rounded-r-full overflow-hidden"
+            style={{ left: `${solidPercent.toFixed(1)}%`, width: `${reclaimPercent.toFixed(1)}%` }}
+            title={`${formatBytes(pendingReclaimBytes)} pending reclaim`}
+          >
+            <div
+              className="h-full w-full bg-green-500"
+              style={{
+                backgroundImage: 'repeating-linear-gradient(135deg, transparent, transparent 2px, rgba(255,255,255,0.35) 2px, rgba(255,255,255,0.35) 4px)',
+              }}
+            />
+          </div>
         )}
       </div>
 
@@ -172,11 +189,15 @@ export function StorageGauge({ isAdmin }: StorageGaugeProps) {
             <span className="text-muted-foreground"> (no limit)</span>
           )}
         </span>
-        {lastScannedRelative && (
+        {pendingReclaimBytes > 0 ? (
+          <span className="text-xs text-green-600 dark:text-green-400 leading-tight">
+            &minus;{formatBytes(pendingReclaimBytes)} pending
+          </span>
+        ) : lastScannedRelative ? (
           <span className="text-xs text-muted-foreground leading-tight">
             {lastScannedRelative}
           </span>
-        )}
+        ) : null}
       </div>
     </div>
   )

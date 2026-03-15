@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { TYPE_LABELS, SEGMENT_COLORS } from '../../lib/storage-labels';
 import { formatBytes } from '../../lib/format-bytes';
+import { useCleanupStore } from '../../stores/useCleanupStore';
+import { useArtifactStore } from '../../stores/useArtifactStore';
+import { getJobTotalSize } from '../artifact-explorer/artifact-helpers';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -113,6 +116,28 @@ export function StorageDonut({ byType, totalBytes, storageLimitBytes }: StorageD
   const legendEntries = Object.entries(byType)
     .filter(([, bytes]) => bytes > 0)
     .sort(([, a], [, b]) => b - a);
+
+  // Pending reclaim: computed from actual job data (not cleanup store's totalBytes which resets)
+  const cleanedJobIds = useCleanupStore((s) => s.cleanedJobIds);
+  const selectedJobIds = useArtifactStore((s) => s.selectedJobIds);
+  const activeJobs = useArtifactStore((s) => s.activeJobs);
+  const lockedJobIds = useArtifactStore((s) => s.lockedJobIds);
+
+  const { cleanedReclaimBytes, selectedReclaimBytes } = useMemo(() => {
+    let cleaned = 0;
+    let selected = 0;
+    for (const job of activeJobs) {
+      const size = getJobTotalSize(job);
+      if (cleanedJobIds.has(job.id)) {
+        cleaned += size;
+      } else if (selectedJobIds.has(job.id) && !lockedJobIds.has(job.id)) {
+        selected += size;
+      }
+    }
+    return { cleanedReclaimBytes: cleaned, selectedReclaimBytes: selected };
+  }, [activeJobs, cleanedJobIds, selectedJobIds, lockedJobIds]);
+
+  const pendingReclaimBytes = cleanedReclaimBytes || selectedReclaimBytes;
 
   return (
     <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
@@ -242,6 +267,23 @@ export function StorageDonut({ byType, totalBytes, storageLimitBytes }: StorageD
             </div>
           );
         })}
+        {pendingReclaimBytes > 0 && (
+          <div className="flex items-center gap-2 mt-1 border-t border-border pt-1.5">
+            <span
+              className="inline-block h-3 w-3 shrink-0 rounded-full bg-green-500"
+              style={{
+                backgroundImage: 'repeating-linear-gradient(135deg, transparent, transparent 2px, rgba(255,255,255,0.4) 2px, rgba(255,255,255,0.4) 4px)',
+              }}
+              aria-hidden="true"
+            />
+            <span className="min-w-0 flex-1 truncate text-sm text-green-600 dark:text-green-400">
+              Pending reclaim
+            </span>
+            <span className="shrink-0 text-sm tabular-nums text-green-600 dark:text-green-400">
+              &minus;{formatBytes(pendingReclaimBytes)}
+            </span>
+          </div>
+        )}
         {hasLimit && (() => {
           const isDimmedFree = highlightedKey !== null && highlightedKey !== 'free';
           return (

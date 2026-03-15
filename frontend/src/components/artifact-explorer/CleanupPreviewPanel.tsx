@@ -4,12 +4,11 @@ import { exportArtifactsCSV, getJobTotalSize } from './artifact-helpers'
 import { ConfirmationModal } from '../cleanup/ConfirmationModal'
 import { useCleanupStore } from '../../stores/useCleanupStore'
 import { useArtifactStore } from '../../stores/useArtifactStore'
+import { useInstanceHealthStore } from '../../stores/useInstanceHealthStore'
 import type { GitLabJob } from './artifact-types'
 
 interface CleanupPreviewPanelProps {
   projectName: string
-  /** Instance-wide total storage bytes from the health store — used for percentage calculation */
-  instanceTotalBytes: number
   selectedJobs: GitLabJob[]
 }
 
@@ -24,7 +23,6 @@ interface CleanupPreviewPanelProps {
  */
 export function CleanupPreviewPanel({
   projectName,
-  instanceTotalBytes,
   selectedJobs,
 }: CleanupPreviewPanelProps) {
   const [exportCsv, setExportCsv] = useState(true)
@@ -54,7 +52,7 @@ export function CleanupPreviewPanel({
       projectName,
       artifactCount,
       totalBytes: selectedBytes,
-      beforeBytes: instanceTotalBytes,
+      beforeBytes: useInstanceHealthStore.getState().storage?.totalBytes ?? 0,
     })
   }
 
@@ -88,15 +86,6 @@ export function CleanupPreviewPanel({
             <span className="text-sm font-medium text-foreground">
               Selected: {selectedJobs.length} job{selectedJobs.length !== 1 ? 's' : ''}{' '}
               &middot; {formatBytes(selectedBytes)}
-            </span>
-
-            {/* Center: reclaim impact */}
-            <span className="text-sm text-muted-foreground">
-              Reclaim {formatBytes(selectedBytes)} of{' '}
-              {formatBytes(instanceTotalBytes)} total storage
-              {instanceTotalBytes > 0 && (
-                <span> ({((selectedBytes / instanceTotalBytes) * 100).toFixed(1)}%)</span>
-              )}
             </span>
 
             {/* Right: export checkbox + cleanup button */}
