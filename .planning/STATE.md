@@ -5,7 +5,7 @@ milestone_name: GitLab Instance Monitoring & Artifact Cleanup
 status: completed
 stopped_at: "Milestone v1.4 archived"
 last_updated: "2026-03-14"
-last_activity: "2026-03-14 — Milestone v1.4 completed and archived"
+last_activity: "2026-03-15 — Completed quick task 2: Show project group in Artifact Explorer dropdown"
 progress:
   total_phases: 6
   completed_phases: 6
@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-03-14)
 
 Phase: All v1.4 phases complete (10-15)
 Status: Milestone v1.4 shipped and archived
-Last activity: 2026-03-14 — Milestone v1.4 completed
+Last activity: 2026-03-15 — Completed quick task 2
 
 Progress: [██████████] 100% (v1.4 complete — 6 phases, 21 plans)
 
@@ -39,8 +39,8 @@ Decisions are logged in PROJECT.md Key Decisions table.
 
 ### Pending Todos
 
-- Swap locked/cleaned counts between summary line and table rows (2026-03-14)
-- Show pending reclaim on storage bar and distinguish no-limit mode (2026-03-14)
+- Rework expanded health panel as storage dashboard (2026-03-14)
+- Rework artifact explorer data fetching and loading UX (2026-03-14)
 
 ### Blockers/Concerns
 
@@ -51,6 +51,7 @@ Decisions are logged in PROJECT.md Key Decisions table.
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 1 | Add branch/ref search to action form | 2026-03-03 | 28a1c8d | [1-add-branch-ref-search-to-action-form](./quick/1-add-branch-ref-search-to-action-form/) |
+| 2 | Show project group in Artifact Explorer dropdown | 2026-03-15 | 8dd7e09 | [2-review-dropdown-for-selecting-project-in](./quick/2-review-dropdown-for-selecting-project-in/) |
 
 ## Session Continuity
 
