@@ -36,10 +36,10 @@ Requirements for Renovate Rate Limiting & MR Monitoring milestone. Each maps to 
 
 ### Configuration
 
-- [ ] **CONF-01**: Admin can configure Renovate bot username(s) for MR classification
-- [ ] **CONF-02**: Admin can configure JIRA base URL for ticket linking
-- [ ] **CONF-03**: Admin can configure which projects to monitor for MRs (or default to all action-referenced projects)
-- [ ] **CONF-04**: Admin can configure the Renovate trigger action to display on the MR view
+- [x] **CONF-01**: Admin can configure Renovate bot username(s) for MR classification
+- [x] **CONF-02**: Admin can configure JIRA base URL for ticket linking
+- [x] **CONF-03**: Admin can configure which projects to monitor for MRs (or default to all action-referenced projects)
+- [x] **CONF-04**: Admin can configure the Renovate trigger action to display on the MR view
 
 ## Future Requirements
 
@@ -86,10 +86,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | RENOV-05 | Phase 19 | Pending |
 | JIRA-01 | Phase 18 | Pending |
 | ACCS-01 | Phase 16 | Pending |
-| CONF-01 | Phase 16 | Pending |
-| CONF-02 | Phase 16 | Pending |
-| CONF-03 | Phase 16 | Pending |
-| CONF-04 | Phase 16 | Pending |
+| CONF-01 | Phase 16 | Complete |
+| CONF-02 | Phase 16 | Complete |
+| CONF-03 | Phase 16 | Complete |
+| CONF-04 | Phase 16 | Complete |
 
 **Coverage:**
 - v1.5 requirements: 19 total

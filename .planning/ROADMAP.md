@@ -62,7 +62,7 @@
   2. Non-admin users can access the MR monitoring view when the configurable setting is enabled; admin always has access
   3. Backend responds to GET /api/mr/summary and GET /api/mr/projects/:id/mrs with correct MR data aggregated across configured projects
   4. Backend responds to PUT /api/mr/dependency-dashboard by reading the issue body immediately before writing, enforcing the size limit guard, and writing an audit log entry
-**Plans:** 3 plans
+**Plans:** 1/3 plans executed
 Plans:
 - [ ] 16-01-PLAN.md — SQL migration, Drizzle schema, and GitLabClient.put() method
 - [ ] 16-02-PLAN.md — requireMrMonitoring middleware and admin MR settings CRUD routes
@@ -119,7 +119,7 @@ Plans:
 | 13. Artifact Explorer | v1.4 | 4/4 | Complete | 2026-03-14 |
 | 14. Cleanup Execution & Verification | v1.4 | 3/3 | Complete | 2026-03-14 |
 | 15. Cleanup History | v1.4 | 3/3 | Complete | 2026-03-14 |
-| 16. Configuration & Backend Foundation | v1.5 | 0/3 | Not started | - |
+| 16. Configuration & Backend Foundation | 1/3 | In Progress|  | - |
 | 17. MR Monitoring View | v1.5 | 0/? | Not started | - |
 | 18. MR Enrichment & Renovate Dashboard | v1.5 | 0/? | Not started | - |
 | 19. Ambient Signals | v1.5 | 0/? | Not started | - |
