@@ -71,3 +71,29 @@ export const sessions = sqliteTable('sessions', {
   expires: text('expires').notNull(),
   data: text('data').notNull(),
 });
+
+export const mrMonitoringSettings = sqliteTable('mr_monitoring_settings', {
+  id: integer('id').primaryKey(),
+  enabled: integer('enabled').notNull().default(0),
+  renovate_bot_usernames: text('renovate_bot_usernames').notNull().default('[]'),
+  jira_base_url: text('jira_base_url'),
+  default_trigger_action_id: integer('default_trigger_action_id').references(
+    () => actions.id
+  ),
+  trigger_disabled: integer('trigger_disabled').notNull().default(0),
+  updated_at: text('updated_at')
+    .notNull()
+    .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
+});
+
+export const mrMonitoredProjects = sqliteTable('mr_monitored_projects', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  gitlab_project_id: integer('gitlab_project_id').notNull().unique(),
+  gitlab_project_name: text('gitlab_project_name'),
+  dependency_dashboard_iid: integer('dependency_dashboard_iid'),
+  trigger_action_id: integer('trigger_action_id').references(() => actions.id),
+  trigger_disabled: integer('trigger_disabled').notNull().default(0),
+  added_at: text('added_at')
+    .notNull()
+    .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
+});
