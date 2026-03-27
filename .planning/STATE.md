@@ -1,35 +1,34 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.4
-milestone_name: GitLab Instance Monitoring & Artifact Cleanup
-status: completed
-stopped_at: "Milestone v1.4 archived"
-last_updated: "2026-03-14"
-last_activity: "2026-03-15 — Completed quick task 3: Add version-check and update script to dist zip"
+milestone: v1.5
+milestone_name: Renovate Rate Limiting & MR Monitoring
+status: active
+stopped_at: ""
+last_updated: "2026-03-27"
+last_activity: "2026-03-27 — Milestone v1.5 started"
 progress:
-  total_phases: 6
-  completed_phases: 6
-  total_plans: 21
-  completed_plans: 21
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-03-14)
+See: .planning/PROJECT.md (updated 2026-03-27)
 
 **Core value:** Developers can safely trigger specific GitLab pipeline actions without needing elevated GitLab permissions, with full audit trail and access control.
-**Current focus:** Planning next milestone
+**Current focus:** Defining requirements for v1.5
 
 ## Current Position
 
-Phase: All v1.4 phases complete (10-15)
-Status: Milestone v1.4 shipped and archived
-Last activity: 2026-03-15 — Completed quick task 3
-
-Progress: [██████████] 100% (v1.4 complete — 6 phases, 21 plans)
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-03-27 — Milestone v1.5 started
 
 ## Accumulated Context
 
@@ -56,6 +55,6 @@ Decisions are logged in PROJECT.md Key Decisions table.
 
 ## Session Continuity
 
-Last session: 2026-03-15
-Stopped at: Completed quick task 3 — update.sh and build-release.sh updates
+Last session: 2026-03-27
+Stopped at: Starting milestone v1.5
 Resume file: None

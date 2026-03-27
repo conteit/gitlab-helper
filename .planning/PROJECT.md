@@ -38,7 +38,16 @@ Developers can safely trigger specific GitLab pipeline actions without needing e
 
 ### Active
 
-(No active requirements — next milestone not yet planned)
+<!-- Current milestone: v1.5 Renovate Rate Limiting & MR Monitoring -->
+
+- [ ] Renovate Dependency Dashboard integration — monitor rate-limiting status, force-unlock blocked MRs via issue checkbox editing
+- [ ] MR Monitoring view — new top-navbar view listing pending MRs across monitored projects
+- [ ] Renovate/automated vs standard MR breakdown with counts
+- [ ] Draft status and merge readiness indicators (approvals, CI, blockers)
+- [ ] JIRA ticket references for non-Renovate MRs (parsed from description)
+- [ ] Navigation: action → MR status, MR summary → GitLab project MRs
+- [ ] Trigger Renovate cycle via configured action button on the MR view
+- [ ] Non-admin access to MR monitoring (configurable)
 
 ### Out of Scope
 
@@ -104,5 +113,16 @@ Developers can safely trigger specific GitLab pipeline actions without needing e
 | NDJSON streaming for artifact loading | Natural backpressure control with async generators | ✓ Good |
 | Absolute byte thresholds for storage gauge | No disk quota API on self-managed GitLab | ✓ Good |
 
+## Current Milestone: v1.5 Renovate Rate Limiting & MR Monitoring
+
+**Goal:** Enable users to monitor merge request status across projects, manage Renovate bot rate-limiting via Dependency Dashboard integration, and provide a unified MR overview with navigation to GitLab and JIRA context.
+
+**Target features:**
+- Renovate Dependency Dashboard integration (rate-limit monitoring, force-unlock via checkbox editing)
+- MR Monitoring view with Renovate/automated vs standard MR breakdown
+- MR detail: draft status, merge readiness, JIRA references, GitLab navigation
+- Trigger Renovate cycle action from the MR view
+- Non-admin access support (configurable)
+
 ---
-*Last updated: 2026-03-14 after v1.4 milestone completion*
+*Last updated: 2026-03-27 after v1.5 milestone start*
