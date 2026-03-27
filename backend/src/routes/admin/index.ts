@@ -12,6 +12,7 @@ import { userAdminRoutes } from './users.js';
 import { permissionRoutes } from './permissions.js';
 import { auditLogRoutes } from './audit-log.js';
 import { monitoringRoutes } from './monitoring.js';
+import { mrSettingsAdminRoutes } from './mr-settings.js';
 
 export async function adminRoutes(
   fastify: FastifyInstance,
@@ -54,6 +55,12 @@ export async function adminRoutes(
 
   // Audit log routes at /api/admin/audit-log
   await fastify.register(auditLogRoutes, { prefix: '/audit-log' });
+
+  // MR monitoring settings CRUD at /api/admin/mr-settings
+  await fastify.register(mrSettingsAdminRoutes, {
+    prefix: '/mr-settings',
+    gitLabClient: opts.gitLabClient,
+  });
 
   // Monitoring routes at /api/admin/monitoring (only if all services are available)
   if (opts.storageScanner && opts.sidekiqMonitor && opts.cleanupExecutor) {
