@@ -71,31 +71,31 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| MRMON-01 | — | Pending |
-| MRMON-02 | — | Pending |
-| MRMON-03 | — | Pending |
-| MRMON-04 | — | Pending |
-| MRMON-05 | — | Pending |
-| MRMON-06 | — | Pending |
-| MRMON-07 | — | Pending |
-| MRMON-08 | — | Pending |
-| RENOV-01 | — | Pending |
-| RENOV-02 | — | Pending |
-| RENOV-03 | — | Pending |
-| RENOV-04 | — | Pending |
-| RENOV-05 | — | Pending |
-| JIRA-01 | — | Pending |
-| ACCS-01 | — | Pending |
-| CONF-01 | — | Pending |
-| CONF-02 | — | Pending |
-| CONF-03 | — | Pending |
-| CONF-04 | — | Pending |
+| MRMON-01 | Phase 17 | Pending |
+| MRMON-02 | Phase 17 | Pending |
+| MRMON-03 | Phase 17 | Pending |
+| MRMON-04 | Phase 18 | Pending |
+| MRMON-05 | Phase 17 | Pending |
+| MRMON-06 | Phase 18 | Pending |
+| MRMON-07 | Phase 17 | Pending |
+| MRMON-08 | Phase 19 | Pending |
+| RENOV-01 | Phase 18 | Pending |
+| RENOV-02 | Phase 18 | Pending |
+| RENOV-03 | Phase 18 | Pending |
+| RENOV-04 | Phase 18 | Pending |
+| RENOV-05 | Phase 19 | Pending |
+| JIRA-01 | Phase 18 | Pending |
+| ACCS-01 | Phase 16 | Pending |
+| CONF-01 | Phase 16 | Pending |
+| CONF-02 | Phase 16 | Pending |
+| CONF-03 | Phase 16 | Pending |
+| CONF-04 | Phase 16 | Pending |
 
 **Coverage:**
 - v1.5 requirements: 19 total
-- Mapped to phases: 0
-- Unmapped: 19 ⚠️
+- Mapped to phases: 19
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-03-27*
-*Last updated: 2026-03-27 after initial definition*
+*Last updated: 2026-03-27 after roadmap creation (phases 16-19 assigned)*

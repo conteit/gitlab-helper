@@ -5,9 +5,9 @@ milestone_name: Renovate Rate Limiting & MR Monitoring
 status: active
 stopped_at: ""
 last_updated: "2026-03-27"
-last_activity: "2026-03-27 — Milestone v1.5 started"
+last_activity: "2026-03-27 — Roadmap created; phases 16-19 defined; ready to plan Phase 16"
 progress:
-  total_phases: 0
+  total_phases: 4
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -21,20 +21,28 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-27)
 
 **Core value:** Developers can safely trigger specific GitLab pipeline actions without needing elevated GitLab permissions, with full audit trail and access control.
-**Current focus:** Defining requirements for v1.5
+**Current focus:** Phase 16 — Configuration & Backend Foundation
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-03-27 — Milestone v1.5 started
+Phase: 16 of 19 in v1.5 (0/4 phases complete this milestone)
+Plan: 0 of ? in current phase
+Status: Ready to plan
+Last activity: 2026-03-27 — Roadmap created; phases 16-19 defined; ready to plan Phase 16
+
+Progress: [░░░░░░░░░░] 0% (v1.5 milestone)
 
 ## Accumulated Context
 
 ### Decisions
 
-Decisions are logged in PROJECT.md Key Decisions table.
+Decisions are logged in PROJECT.md Key Decisions tables.
+Key decisions for v1.5 work:
+
+- Non-admin access: `mr_monitoring.enabled` global config flag (mirrors `monitoringSummaryRoutes` pattern; not per-user grant)
+- Approval API: `detailed_merge_status` from MR list is primary signal; `/approvals` fetched lazily on drill-down only (5 concurrent max, 5-min cache, graceful 403/404 for CE)
+- Polling budget: 2-minute MR poll interval, offset from pipeline poller; suspend during artifact cleanup; document budget table in store file header before any poll code
+- Dependency Dashboard write: always re-read issue body immediately before PUT; never use frontend-supplied body as base; per-issue in-memory write lock; 900K char ceiling check
 
 ### Pending Todos
 
@@ -43,7 +51,8 @@ Decisions are logged in PROJECT.md Key Decisions table.
 
 ### Blockers/Concerns
 
-- [Phase 14]: Locked-artifact error string from GitLab GraphQL response needs validation against a real self-managed instance before the batch executor is finalised (MEDIUM confidence per research)
+- [Phase 18] Confirm GitLab tier (CE vs. Premium) against actual deployment before approvals badge is complete
+- [Phase 18] Capture real Renovate Dependency Dashboard body snapshot from target instance during Phase 16-17 — required for parser unit tests before DependencyDashboardPanel work
 
 ### Quick Tasks Completed
 
@@ -56,5 +65,5 @@ Decisions are logged in PROJECT.md Key Decisions table.
 ## Session Continuity
 
 Last session: 2026-03-27
-Stopped at: Starting milestone v1.5
+Stopped at: Roadmap created for v1.5; ready to plan Phase 16
 Resume file: None
