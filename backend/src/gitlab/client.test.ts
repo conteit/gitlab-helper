@@ -101,6 +101,60 @@ describe('GitLabClient.graphql', () => {
   });
 });
 
+describe('GitLabClient.put', () => {
+  let client: GitLabClient;
+  let fetchMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    client = new GitLabClient(BASE_URL, TOKEN);
+  });
+
+  test('sends PUT request with correct URL, PRIVATE-TOKEN header, and JSON body', async () => {
+    const responseBody = { id: 1, description: 'updated' };
+    fetchMock.mockResolvedValueOnce(makeJsonResponse(responseBody));
+
+    const body = { description: 'updated' };
+    await client.put('/issues/1', body);
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${BASE_URL}/api/v4/issues/1`);
+    expect(options.method).toBe('PUT');
+    expect((options.headers as Record<string, string>)['PRIVATE-TOKEN']).toBe(TOKEN);
+    expect((options.headers as Record<string, string>)['Content-Type']).toBe('application/json');
+    expect(JSON.parse(options.body as string)).toEqual(body);
+  });
+
+  test('throws GitLabApiError when response.ok is false', async () => {
+    fetchMock.mockResolvedValueOnce(makeErrorResponse(422, 'Unprocessable Entity'));
+
+    const err = await client.put('/issues/1', { description: 'bad' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GitLabApiError);
+    expect((err as GitLabApiError).status).toBe(422);
+  });
+
+  test('works with undefined body (no body key sent in fetch options)', async () => {
+    const responseBody = { id: 1 };
+    fetchMock.mockResolvedValueOnce(makeJsonResponse(responseBody));
+
+    await client.put('/issues/1');
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(options.body).toBeUndefined();
+  });
+
+  test('returns parsed JSON response on success', async () => {
+    const responseBody = { id: 42, title: 'Updated Issue' };
+    fetchMock.mockResolvedValueOnce(makeJsonResponse(responseBody));
+
+    const result = await client.put<typeof responseBody>('/issues/42', { title: 'Updated Issue' });
+    expect(result).toEqual(responseBody);
+  });
+});
+
 describe('GitLabGraphQLError', () => {
   test('message joins error messages with "; "', () => {
     const errors = [{ message: 'First error' }, { message: 'Second error' }];

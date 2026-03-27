@@ -59,6 +59,25 @@ export class GitLabClient {
     return response.json() as Promise<T>;
   }
 
+  async put<T>(path: string, body?: unknown): Promise<T> {
+    const url = `${this.baseUrl}/api/v4${path}`;
+    const response = await fetch(url, {
+      method: 'PUT',
+      headers: {
+        'PRIVATE-TOKEN': this.token,
+        'Content-Type': 'application/json',
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      throw new GitLabApiError(response.status, text);
+    }
+
+    return response.json() as Promise<T>;
+  }
+
   async delete(path: string): Promise<void> {
     const url = `${this.baseUrl}/api/v4${path}`;
     const response = await fetch(url, {
