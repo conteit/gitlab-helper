@@ -1,535 +1,494 @@
 # Architecture Research
 
-**Domain:** GitLab Instance Monitoring & Artifact Cleanup (v1.4)
-**Project:** GitLab Helper — additive milestone on existing Fastify + React + SQLite architecture
-**Researched:** 2026-03-13
-**Confidence:** HIGH — based on direct codebase inspection and spec analysis
+**Domain:** GitLab Helper v1.5 — Renovate Rate Limiting & MR Monitoring integration
+**Researched:** 2026-03-27
+**Confidence:** HIGH (codebase directly inspected; GitLab API docs verified)
 
 ---
 
 ## Scope Note
 
-This document focuses on v1.4 integration architecture only. The established v1.0–v1.3
-foundations (Fastify plugin system, Drizzle ORM, SSE pipeline poller, session auth, Docker
-Compose) are not changing structurally. Only integration delta and new component design are
-documented.
+This document covers v1.5 integration architecture only. The established foundations
+(Fastify v5 plugin system, Drizzle ORM, SSE pipeline poller, Zustand stores, session auth,
+Docker Compose) are not changing structurally. Only integration delta and new component design
+are documented here.
 
 ---
 
 ## System Overview
 
-### Current Architecture (baseline)
-
 ```
-Browser (React 19 PWA)
-  AppLayout
-    Header + AppFooter          -- layout shell, always rendered
-    <Outlet />                  -- route-matched page content
-
-  Routes:
-    /                           -- DashboardPage
-    /admin                      -- AdminLayout > AdminActionsPage
-    /admin/users                -- AdminUsersPage
-    /admin/audit-log            -- AdminAuditLogPage
-
-  State: React Context (AuthContext only — no Zustand today)
-  API: plain fetch() calls to /api/*
-
-Backend (Fastify v5)
-  Plugin: adminRoutes (/api/admin)  -- requireAdmin hook
-    actionAdminRoutes
-    gitlabProxyRoutes
-    userAdminRoutes
-    permissionRoutes
-    auditLogRoutes
-  Plugin: actionRoutes (/api/actions) -- requireAuth hook
-  Services: pipeline-poller (setInterval + SSE broadcast)
-
-GitLabClient
-  .get<T>(path)     -- REST GET via PRIVATE-TOKEN header
-  .post<T>(path)    -- REST POST via PRIVATE-TOKEN header
-  (no GraphQL support yet)
-
-Storage: SQLite (WAL mode) via Drizzle ORM
-```
-
-### Target Architecture (v1.4 delta)
-
-```
-Browser (React 19 PWA)
-  AppLayout                             -- MODIFIED: insert HealthBar between <main> and <footer>
-    Header
-    <main>
-      <Outlet />                        -- unchanged
-    </main>
-    HealthBar (NEW — portal or sibling) -- persistent monitoring strip
-    AppFooter                           -- unchanged
-
-  New routes (all admin-gated):
-    /admin/storage                      -- StorageOverview (new page)
-    /admin/storage/explorer             -- ArtifactExplorer (new page, query param: ?project=ID)
-    /admin/storage/history              -- CleanupHistory (new page)
-
-  New state (Zustand — NEW dependency):
-    instanceHealthStore  -- storage scan results, Sidekiq health, polling state
-    cleanupStore         -- cleanup state machine, operation progress, history list
-
-  New client-side storage:
-    IndexedDB (via idb library — NEW dependency)  -- cleanup history persistence
-
-Backend (Fastify v5)
-  Plugin: adminRoutes (/api/admin)     -- MODIFIED: register new sub-plugin
-    monitoringRoutes (NEW sub-plugin)  -- /api/admin/monitoring
-      GET /storage/projects            -- paginated project storage scan proxy
-      GET /storage/instance            -- instance statistics proxy
-      GET /sidekiq/metrics             -- Sidekiq compound metrics proxy
-      POST /graphql                    -- GraphQL proxy to GitLab (artifact queries + mutations)
-      GET /storage/projects/:id        -- single project statistics proxy
-
-GitLabClient                           -- MODIFIED: add graphql() method
-  .get<T>(path)
-  .post<T>(path)
-  .graphql<T>(query, variables)        -- NEW: proxies to /api/graphql with correct headers
-  .getWithPagination<T>(path, opts)    -- NEW (optional helper): cursor/page iterator
-
-Storage: SQLite (WAL mode)            -- NO CHANGE (cleanup history goes to IndexedDB, not SQLite)
+┌──────────────────────────────────────────────────────────────────────┐
+│  Browser (React 19 SPA)                                               │
+│                                                                       │
+│  ┌──────────────┐  ┌──────────────────────┐  ┌────────────────────┐  │
+│  │ Dashboard    │  │ MR Monitoring Page   │  │ Admin Area         │  │
+│  │ (existing)   │  │ (NEW)                │  │ (existing)         │  │
+│  └──────┬───────┘  └───────────┬──────────┘  └─────────┬──────────┘  │
+│         │                      │                        │            │
+│  ┌──────┴──────────────────────┴────────────────────────┴──────────┐  │
+│  │  Zustand Stores                                                  │  │
+│  │  useMrMonitoringStore (NEW)    useInstanceHealthStore (existing) │  │
+│  └──────────────────────────────────────────────────────────────────┘  │
+│                                                                       │
+│  AppLayout — nav bar gains "MR Status" link (MODIFIED)               │
+└───────────────────────────────┬──────────────────────────────────────┘
+                                │  fetch / polling
+┌───────────────────────────────▼──────────────────────────────────────┐
+│  Fastify v5 Backend                                                   │
+│                                                                       │
+│  /api/mr  (NEW Fastify plugin — requireAuth, non-admin)              │
+│  ├── GET  /summary              aggregate counts across projects      │
+│  ├── GET  /projects/:id/mrs     MR list + on-demand approval state   │
+│  └── PUT  /dependency-dashboard edit Renovate issue description      │
+│                                                                       │
+│  /api/actions  (EXISTING — unchanged)                                │
+│  └── POST /:id/trigger          used by Trigger Renovate button      │
+│                                                                       │
+│  /api/app-config  (EXISTING — extended to expose new config fields)  │
+│                                                                       │
+│  GitLabClient (EXISTING — add put() method only)                     │
+└───────────────────────────────┬──────────────────────────────────────┘
+                                │  PRIVATE-TOKEN header (server-side)
+┌───────────────────────────────▼──────────────────────────────────────┐
+│  GitLab REST API (self-managed instance)                              │
+│  GET  /projects/:id/merge_requests?state=opened                      │
+│  GET  /projects/:id/merge_requests/:iid/approvals                    │
+│  GET  /projects/:id/issues?title=Dependency+Dashboard                │
+│  PUT  /projects/:id/issues/:iid   { description: "..." }             │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
 ## Component Responsibilities
 
-### Backend Components
+### New Components
 
-| Component | Responsibility | Integration |
-|-----------|---------------|-------------|
-| `monitoringRoutes` (new Fastify plugin) | Proxy all GitLab admin/monitoring API calls to the client browser. Enforces `requireAdmin`. Translates GitLab errors to clean JSON. | Registered inside `adminRoutes` at prefix `/monitoring` |
-| `GitLabClient.graphql()` (new method) | POST to `${baseUrl}/api/graphql` with `PRIVATE-TOKEN` header and `Content-Type: application/json`. Returns parsed JSON. | Called by `monitoringRoutes` GraphQL proxy endpoint |
-| SSE pipeline-poller | Unchanged. No monitoring data flows through SSE. | Not modified |
+| Component | Responsibility | New or Modified |
+|-----------|---------------|-----------------|
+| `GitLabClient.put()` | HTTP PUT to GitLab REST API — needed for issue description edit | NEW method on existing class |
+| `MrService` | Fetch open MR lists per project; fetch approval state on demand; aggregate cross-project summary counts | NEW service class |
+| `DependencyDashboardService` | Find Renovate issue by title; parse checkbox markdown; apply patch; PUT updated description | NEW service class |
+| `/api/mr` Fastify plugin | Expose MR and Dependency Dashboard endpoints to frontend; enforce `requireAuth` | NEW plugin |
+| `useMrMonitoringStore` | Poll MR summary on interval; manage per-project drill-down state; hold Dependency Dashboard state; module-level timer guard | NEW Zustand store |
+| `MrMonitoringPage` | Top-level view: summary bar + project sections + Dependency Dashboard panel | NEW page |
+| `MrSummaryBar` | Count chips: total open, Renovate MRs, standard MRs, rate-limited count | NEW component |
+| `MrProjectSection` | Expandable per-project list with Renovate / standard MR split | NEW component |
+| `MrCard` | Single MR row: title, author, draft badge, CI pipeline status, approval state, JIRA ticket links | NEW component |
+| `DependencyDashboardPanel` | Render rate-limited / awaiting-schedule checkbox lists; submit checkbox patches via PUT | NEW component |
 
-### Frontend Components — New
-
-| Component | Responsibility | File Path |
-|-----------|---------------|-----------|
-| `HealthBar` | Persistent strip above footer: storage gauge, Sidekiq summary, cleanup progress ring, expand toggle. Subscribes to `instanceHealthStore`. | `features/instance-health/components/HealthBar.tsx` |
-| `HealthBarExpanded` | Expanded overlay (~200px): storage breakdown by type, top-3 projects, Sidekiq queue detail, active operation progress. | `features/instance-health/components/HealthBarExpanded.tsx` |
-| `instanceHealthStore` | Zustand store: storage breakdown, Sidekiq state, scan timestamps, polling intervals. | `features/instance-health/store/instanceHealthStore.ts` |
-| `useStorageScan` | Hook: paginate `/api/admin/monitoring/storage/projects`, aggregate totals, rank projects, cache result. | `features/instance-health/hooks/useStorageScan.ts` |
-| `useSidekiqPolling` | Hook: interval-based poll of `/api/admin/monitoring/sidekiq/metrics`, derive health status (green/amber/red). | `features/instance-health/hooks/useSidekiqPolling.ts` |
-| `StorageOverview` | Admin section overview: donut chart (storage by type), top-10 projects by artifact size, Sidekiq status card, recent cleanup history. | `features/storage-admin/components/StorageOverview.tsx` |
-| `ArtifactExplorer` | Project selector, filter panel, virtual-scrolled artifact table, cleanup preview panel. Drives `cleanupStore`. | `features/storage-admin/components/ArtifactExplorer.tsx` |
-| `ArtifactTable` | Virtualized table of jobs with artifact rows: checkboxes, lock indicators, size/age/ref columns. | `features/storage-admin/components/ArtifactTable.tsx` |
-| `CleanupPreview` | Bottom panel showing current total, selected size, predicted-after calculation. Live as selection changes. | `features/storage-admin/components/CleanupPreview.tsx` |
-| `CleanupConfirmModal` | Pre-flight modal with artifact count, space estimate, irreversibility warning, CSV export nudge checkbox. | `features/storage-admin/components/CleanupConfirmModal.tsx` |
-| `CleanupExecution` | Replaces ArtifactExplorer content during EXECUTING phase: progress bar, phase label, batch counter, live log, abort button. | `features/storage-admin/components/CleanupExecution.tsx` |
-| `CleanupVerification` | Verification phase view: before/expected/actual size comparison, polling countdown, final summary. | `features/storage-admin/components/CleanupVerification.tsx` |
-| `CleanupHistory` | Reverse-chronological list of IndexedDB cleanup records with status badges and expandable detail. | `features/storage-admin/components/CleanupHistory.tsx` |
-| `cleanupStore` | Zustand store: cleanup state machine (idle→selecting→confirming→executing→verifying→complete), operation progress, history list. | `features/storage-admin/store/cleanupStore.ts` |
-| `useArtifactExplorer` | Hook: GraphQL paginated job/artifact listing for a project, client-side filtering, locked-artifact heuristic, CSV export. | `features/storage-admin/hooks/useArtifactExplorer.ts` |
-| `useCleanupExecutor` | Hook: orchestrates batched `bulkDestroyJobArtifacts` mutations (20 IDs/batch), rate-limit backoff, abort signal, progress callbacks. | `features/storage-admin/hooks/useCleanupExecutor.ts` |
-| `useVerificationPoller` | Hook: polls project statistics every 60s post-cleanup, convergence detection (5% threshold, 2 stable polls, 15min timeout). | `features/storage-admin/hooks/useVerificationPoller.ts` |
-| `gitlabAdminApi` | Typed REST client functions wrapping `fetch('/api/admin/monitoring/...')`. Used by hooks. | `features/shared/api/gitlabAdminApi.ts` |
-| `gitlabGraphql` | GraphQL client: sends queries/mutations to `/api/admin/monitoring/graphql`, handles cursor pagination, typed responses. | `features/shared/api/gitlabGraphql.ts` |
-| `cleanupHistoryDb` | IndexedDB wrapper (via `idb`): open DB, write record, list records (reverse chronological), delete old records. | `features/shared/db/cleanupHistoryDb.ts` |
-
-### Frontend Components — Modified
+### Modified Components
 
 | Component | Change |
 |-----------|--------|
-| `AppLayout` | Insert `<HealthBar />` between `</main>` and `<AppFooter />`. HealthBar must be rendered outside `<Outlet />` so it persists across route changes. No portal needed if layout is flex-column. |
-| `AdminLayout` (navItems) | Add "Storage & Cleanup" nav item pointing to `/admin/storage` with an appropriate icon (e.g., `HardDrive` from lucide-react). |
-| `App.tsx` (router) | Add three new routes under the `<AdminRoute>` / `<AdminLayout>` children: `/admin/storage`, `/admin/storage/explorer`, `/admin/storage/history`. |
+| `AppLayout.tsx` | Add "MR Status" nav link — rendered conditionally when `mr_monitoring_enabled` is true from `/api/app-config` |
+| `App.tsx` | Register `/mr-status` route inside the `PrivateRoute` / `AppLayout` children |
+| `config/schema.ts` | Add `mr_monitoring` object (`enabled`, `project_ids`) and optional `jira_base_url` fields |
+| `server.ts` | Instantiate `MrService` and `DependencyDashboardService`; register `/api/mr` plugin |
+| `/api/app-config` inline route | Extend response to include `mr_monitoring_enabled` and `jira_base_url` |
 
 ---
 
-## Recommended Project Structure
+## Recommended Project Structure (additions only)
 
 ```
-frontend/src/
-├── features/                          # NEW top-level feature directory
-│   ├── instance-health/
-│   │   ├── components/
-│   │   │   ├── HealthBar.tsx
-│   │   │   ├── HealthBarExpanded.tsx
-│   │   │   ├── StoragePressureGauge.tsx
-│   │   │   ├── SidekiqStatus.tsx
-│   │   │   └── CleanupQuickAction.tsx
-│   │   ├── hooks/
-│   │   │   ├── useStorageScan.ts
-│   │   │   └── useSidekiqPolling.ts
-│   │   └── store/
-│   │       └── instanceHealthStore.ts
-│   │
-│   ├── storage-admin/
-│   │   ├── components/
-│   │   │   ├── StorageOverview.tsx
-│   │   │   ├── ArtifactExplorer.tsx
-│   │   │   ├── ArtifactTable.tsx
-│   │   │   ├── CleanupPreview.tsx
-│   │   │   ├── CleanupConfirmModal.tsx
-│   │   │   ├── CleanupExecution.tsx
-│   │   │   ├── CleanupVerification.tsx
-│   │   │   └── CleanupHistory.tsx
-│   │   ├── hooks/
-│   │   │   ├── useArtifactExplorer.ts
-│   │   │   ├── useCleanupExecutor.ts
-│   │   │   └── useVerificationPoller.ts
-│   │   └── store/
-│   │       └── cleanupStore.ts
-│   │
-│   └── shared/
-│       ├── api/
-│       │   ├── gitlabAdminApi.ts      # REST calls to /api/admin/monitoring/*
-│       │   └── gitlabGraphql.ts       # GraphQL calls to /api/admin/monitoring/graphql
-│       ├── utils/
-│       │   ├── formatBytes.ts
-│       │   └── rateLimiter.ts
-│       └── db/
-│           └── cleanupHistoryDb.ts    # IndexedDB via idb
-│
-├── pages/
-│   └── admin/
-│       ├── AdminLayout.tsx            # MODIFIED: add Storage nav item
-│       ├── AdminActionsPage.tsx       # unchanged
-│       ├── AdminUsersPage.tsx         # unchanged
-│       ├── AdminAuditLogPage.tsx      # unchanged
-│       ├── StorageOverviewPage.tsx    # NEW: thin wrapper around StorageOverview component
-│       ├── ArtifactExplorerPage.tsx   # NEW: thin wrapper, reads ?project query param
-│       └── CleanupHistoryPage.tsx     # NEW: thin wrapper around CleanupHistory component
-│
-└── components/
-    └── layout/
-        └── AppLayout.tsx              # MODIFIED: add <HealthBar /> below <main>
-
 backend/src/
 ├── gitlab/
-│   └── client.ts                     # MODIFIED: add graphql() method
-├── routes/
-│   └── admin/
-│       ├── index.ts                  # MODIFIED: register monitoringRoutes sub-plugin
-│       └── monitoring.ts             # NEW: proxy routes for storage/sidekiq/graphql
-└── services/
-    └── pipeline-poller.ts            # UNCHANGED
+│   └── client.ts                    # ADD put() method — 20 lines
+├── services/
+│   ├── mr-service.ts                # NEW — MR list fetch + approval aggregation
+│   └── dependency-dashboard.ts      # NEW — Renovate issue find + checkbox patch
+└── routes/
+    └── mr.ts                        # NEW — /api/mr Fastify plugin
+
+frontend/src/
+├── stores/
+│   └── useMrMonitoringStore.ts      # NEW — MR polling store with timer guard
+├── pages/
+│   └── MrMonitoringPage.tsx         # NEW — top-level page component
+└── components/
+    └── mr-monitoring/               # NEW — feature component folder
+        ├── MrSummaryBar.tsx
+        ├── MrProjectSection.tsx
+        ├── MrCard.tsx
+        └── DependencyDashboardPanel.tsx
 ```
 
 ### Structure Rationale
 
-- **`features/` directory:** Isolates the new feature modules from existing pages/components. Each feature owns its components, hooks, and store — easier to reason about boundaries and test in isolation.
-- **`features/shared/`:** API clients and utilities used by both `instance-health` and `storage-admin`. Avoids duplication without forcing premature abstraction.
-- **Page wrappers thin:** `StorageOverviewPage.tsx` etc. are thin shells that handle URL param extraction and pass to the real components. Keeps routing concerns separate from UI logic.
-- **`monitoring.ts` as a single backend file:** All new backend proxy routes are small (pass-through with error handling). One file is simpler than five; split only if it grows beyond ~300 lines.
+- **`mr-monitoring/` component folder:** Mirrors the existing `artifact-explorer/`, `cleanup/`, `health-bar/`, `monitoring/` folders — one folder per feature area.
+- **`mr.ts` as a single route file:** All MR routes are simple proxy handlers (~150 lines total). No need for a sub-folder until it grows.
+- **No new backend services folder:** `MrService` and `DependencyDashboardService` sit alongside the existing `StorageScanner`, `SidekiqMonitor` etc. — consistent placement.
 
 ---
 
 ## Architectural Patterns
 
-### Pattern 1: Backend Proxy for All GitLab Calls
+### Pattern 1: Non-Admin Fastify Plugin (requireAuth)
 
-**What:** All GitLab API calls (REST and GraphQL) originate from the Fastify backend, never from the browser. The frontend calls `/api/admin/monitoring/*` which the backend forwards using the stored `PRIVATE-TOKEN`.
+The MR monitoring view is accessible to non-admin users (configurable). The existing precedent is `monitoringSummaryRoutes` — registered at `/api/monitoring` with `requireAuth` (not `requireAdmin`), conditionally enabled based on service availability.
 
-**When to use:** Always, for every GitLab interaction. This is a hard constraint from the existing architecture (token security model).
+The new `/api/mr` plugin follows this exact pattern:
 
-**Trade-offs:** Adds one network hop (browser → Fastify → GitLab). Benefit: the GitLab token is never visible to the browser. Already established for pipeline triggering — consistent to apply here.
-
-**New method on GitLabClient:**
 ```typescript
-async graphql<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
-  const url = `${this.baseUrl}/api/graphql`;
+// backend/src/routes/mr.ts
+export async function mrRoutes(
+  fastify: FastifyInstance,
+  opts: { mrService: MrService; dependencyDashboardService: DependencyDashboardService }
+): Promise<void> {
+  fastify.addHook('preHandler', requireAuth);
+
+  fastify.get('/summary', async (_req, reply) => { /* aggregate counts */ });
+  fastify.get<{ Params: { id: string } }>('/projects/:id/mrs', async (req, reply) => { /* per-project list */ });
+  fastify.put('/dependency-dashboard', async (req, reply) => { /* issue edit */ });
+}
+```
+
+Registration in `server.ts` mirrors `monitoringSummaryRoutes`:
+
+```typescript
+// In buildServer(), alongside the existing monitoringSummaryRoutes block:
+if (gitLabClient && config?.mr_monitoring?.enabled) {
+  const mrService = new MrService(gitLabClient, config.mr_monitoring.project_ids);
+  const ddService = new DependencyDashboardService(gitLabClient);
+  await fastify.register(mrRoutes, {
+    prefix: '/api/mr',
+    mrService,
+    dependencyDashboardService: ddService,
+  });
+}
+```
+
+**Trade-off:** The plugin could also be always-registered and respond 404 when disabled, but conditional registration is cleaner and consistent with existing patterns (`monitoringRoutes` only registers when all three services are present).
+
+---
+
+### Pattern 2: GitLabClient.put() — Minimal Extension
+
+`GitLabClient` currently has `get()`, `post()`, `delete()`, and `graphql()`. Updating a GitLab issue description requires `PUT /projects/:id/issues/:iid`. The method follows the exact same shape as `post<T>()`:
+
+```typescript
+async put<T>(path: string, body?: unknown): Promise<T> {
+  const url = `${this.baseUrl}/api/v4${path}`;
   const response = await fetch(url, {
-    method: 'POST',
+    method: 'PUT',
     headers: {
       'PRIVATE-TOKEN': this.token,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ query, variables }),
+    body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (!response.ok) {
     const text = await response.text();
     throw new GitLabApiError(response.status, text);
   }
-  const json = await response.json() as { data?: T; errors?: unknown[] };
-  if (json.errors?.length) {
-    throw new GitLabApiError(422, JSON.stringify(json.errors));
-  }
-  return json.data as T;
+  return response.json() as Promise<T>;
 }
 ```
 
-### Pattern 2: Zustand for Feature-Scoped State
+**Confidence:** HIGH — same pattern proven by the existing `post()` method.
 
-**What:** Two Zustand stores (`instanceHealthStore`, `cleanupStore`) hold all monitoring and cleanup state. Neither store is wired into the existing `AuthContext`. They are initialized lazily when the components that use them first mount.
+---
 
-**When to use:** Any state that must persist across route changes (the cleanup state machine must survive navigating from `/admin/storage/explorer` to `/admin/storage/history` and back). React `useState` is insufficient for this.
+### Pattern 3: Zustand Store with Module-Level Timer Guards
 
-**Trade-offs:** Adds Zustand as a new dependency (not currently in the frontend). The existing codebase uses only React Context. Zustand is well-suited here because the cleanup operation is a long-running background process — it must not be tied to a single component's lifecycle.
+`useInstanceHealthStore` demonstrates the canonical v1.4 polling store pattern:
+- Module-level `let _timer: ReturnType<typeof setInterval> | null = null` lives outside Zustand state to prevent re-renders when set/cleared.
+- `startPolling()` / `stopPolling()` lifecycle with idempotency guard (`if (_timer !== null) return`).
+- The page component's `useEffect` calls `startPolling` on mount and `stopPolling` on unmount.
 
-**Store shape (cleanup state machine):**
+`useMrMonitoringStore` follows this pattern exactly. MR state changes on minutes-to-hours timescales, not seconds — a 2-minute polling interval is appropriate.
+
 ```typescript
-type CleanupPhase = 'idle' | 'selecting' | 'confirming' | 'executing' | 'verifying' | 'complete' | 'aborted';
+// frontend/src/stores/useMrMonitoringStore.ts
+let _pollTimer: ReturnType<typeof setInterval> | null = null;
+const MR_POLL_INTERVAL_MS = 2 * 60 * 1000; // 2 minutes
 
-interface CleanupStore {
-  phase: CleanupPhase;
-  projectId: string | null;
-  selected: ArtifactSelection[];
-  progress: { total: number; processed: number; confirmed: number; errors: number };
-  verification: { before: number; expected: number; actual: number | null; polls: number };
-  startedAt: Date | null;
-  completedAt: Date | null;
-  // Actions
-  startSelection: (projectId: string) => void;
-  confirmCleanup: () => void;
-  updateProgress: (delta: Partial<CleanupStore['progress']>) => void;
-  startVerification: (before: number, expected: number) => void;
-  updateVerification: (actual: number) => void;
-  complete: () => void;
-  abort: () => void;
-  reset: () => void;
+interface MrMonitoringState {
+  summary: MrSummary | null;
+  projectMrs: Map<number, MrDetail[]>;         // keyed by project_id — populated on drill-down
+  dependencyDashboard: DashboardState | null;  // null until loaded
+  isLoading: boolean;
+  error: string | null;
 }
 ```
 
-### Pattern 3: IndexedDB for Cleanup History (Client-Side Persistence)
+**Why not AppLayout-level:** Unlike `useInstanceHealthStore` (always-visible HealthBar), MR monitoring is only needed when the user visits the `/mr-status` page. Start polling in `MrMonitoringPage`'s `useEffect`, not in `AppLayout`.
 
-**What:** Cleanup history is stored in IndexedDB via the `idb` library, not in SQLite. This keeps the SQLite schema unchanged and avoids storing potentially large history in the server database.
+---
 
-**When to use:** For audit data that is: (a) generated client-side during the operation, (b) relevant to a specific browser/admin session, (c) potentially large over time. Cleanup history is admin-only and per-session — it does not need server-side storage.
+### Pattern 4: Dependency Dashboard Checkbox Patching
 
-**Trade-offs:** History is browser-local. If the admin clears browser data or uses a different browser, history is lost. For the target use case (single admin on one workstation), this is acceptable. The spec explicitly names IndexedDB as the storage choice.
+The Renovate Dependency Dashboard is a GitLab issue. Real instances show sections like "Awaiting Schedule" and "Rate-Limited" with GFM task-list checkboxes:
 
-**DB initialization:**
+```
+## Rate-Limited
+- [ ] <!-- unlock-all-rate-limited-prs -->🔐 **Create all rate-limited MRs at once**
+- [ ] <!-- rebase-branch=renovate/somelib-1.x -->update dependency somelib
+
+## Awaiting Schedule
+- [ ] chore(deps): update ghcr.io/containerbase/node docker digests
+```
+
+The patch workflow in `DependencyDashboardService`:
+
+1. `GET /projects/:id/issues?title=Dependency+Dashboard&per_page=1` — find issue IID
+2. Read `description` from the response
+3. Locate target line by HTML comment marker (e.g. `<!-- unlock-all-rate-limited-prs -->`) or by line index sent from the frontend
+4. Toggle `[ ]` → `[x]` (or back): `description.replace(targetLine, patchedLine)`
+5. `PUT /projects/:id/issues/:iid` with `{ description: patched }`
+
+The frontend sends the full original line text as the patch target to avoid fragile index-based addressing. The backend does a string replacement — no markdown parser needed.
+
+**Confidence:** MEDIUM — checkbox format observed in production GitLab instances. Section heading names vary between Renovate versions and configuration (some repos show "Rate-Limited", others "Pending Approval"). The parser must be resilient to unknown sections. Only parse what is needed: find lines matching `- [ ]` or `- [x]` patterns within the issue body.
+
+**Known race condition:** If Renovate runs while the user is editing, Renovate may reset checkboxes before the PUT completes. This is inherent to the Renovate workflow (documented in Renovate's own issue tracker). Mitigation: backend does read-modify-write in a single round-trip; UI warns that changes take effect on the next Renovate run.
+
+---
+
+### Pattern 5: JIRA Reference Parsing (Frontend Only — Pure Function)
+
+JIRA ticket IDs follow `[A-Z]{2,10}-\d{1,7}`. Parsing belongs on the frontend when rendering `MrCard` — no backend involvement, no API call:
+
 ```typescript
-import { openDB } from 'idb';
-
-const DB_NAME = 'gitlab-helper-cleanup';
-const STORE_NAME = 'history';
-
-export async function openCleanupDb() {
-  return openDB(DB_NAME, 1, {
-    upgrade(db) {
-      const store = db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
-      store.createIndex('startedAt', 'startedAt');
-    },
-  });
+// Pure utility — no side effects
+export function extractJiraRefs(text: string): string[] {
+  const pattern = /\b([A-Z]{2,10}-\d{1,7})\b/g;
+  return [...new Set(text.match(pattern) ?? [])];
 }
 ```
 
-### Pattern 4: Polling via setInterval in Hooks (not SSE)
+`MrCard` renders each ref as an `<a href="${jiraBaseUrl}/browse/${ref}" target="_blank">` link. The `jira_base_url` is exposed via `/api/app-config`. If absent, JIRA links are not rendered — no error state needed.
 
-**What:** Sidekiq metrics (30s interval) and storage verification (60s interval) use `setInterval` inside React hooks, not SSE. The interval is cleared on component unmount.
+---
 
-**When to use:** Monitoring data that does not require server push. The server has no persistent connection to GitLab for these metrics — it's always a synchronous REST call triggered by the frontend.
+### Pattern 6: Approval State Fetched On-Demand, Not in Summary
 
-**Trade-offs:** Simple to implement, no new SSE infrastructure. Slight inefficiency vs. SSE (always polls even if nothing changed). Acceptable for this use case (low-frequency, small payloads).
+GitLab approval state requires one extra request per MR (`GET /projects/:id/merge_requests/:iid/approvals`). With 5 projects × 20 open MRs = 100 requests per poll cycle if fetched eagerly — this would rapidly consume the shared 2000 req/10 min API budget.
 
-**Key discipline:** Every `useEffect` that creates an interval must clear it in the cleanup function. The existing `useActionStream` hook demonstrates the ref-based callback pattern to avoid stale closures — apply the same pattern here.
-
-### Pattern 5: Client-Side Filtering for Artifact List
-
-**What:** The full job list for a project is fetched once (paginated GraphQL), cached in memory (`useArtifactExplorer` hook state), and all filtering (age, size, type, ref, status) is applied client-side.
-
-**When to use:** When the filtering dimensions are known upfront and the full dataset fits in memory. A project with 5,000 jobs at ~200 bytes/job = ~1 MB in memory — acceptable.
-
-**Trade-offs:** Initial scan can be slow for large projects (needs all pages fetched). Tradeoff is necessary because GitLab's jobs API doesn't support server-side filtering by artifact properties. Virtual scrolling (`@tanstack/react-virtual` or `react-virtuoso`) handles rendering performance for large lists.
+**Correct approach:** The summary endpoint returns only MR list data (fast, one request per project). Approval state is fetched lazily when the user expands a project section, with a maximum of 5 concurrent approval requests (cap parallel calls). Cache the approval results in the store for the session, invalidated after 5 minutes.
 
 ---
 
 ## Data Flow
 
-### Storage Scan Flow
+### MR Summary Load (Background Poll)
 
 ```
-Admin opens /admin/storage
-  → StorageOverviewPage mounts
-  → calls useStorageScan() from instanceHealthStore
-    → GET /api/admin/monitoring/storage/instance  (instance totals)
-    → GET /api/admin/monitoring/storage/projects?page=1&statistics=true  (paginated)
-    → ... GET /api/admin/monitoring/storage/projects?page=N  (all pages)
-    → store.setStorageBreakdown(aggregated)
-  → HealthBar subscribes to instanceHealthStore → renders gauge immediately from cache
+MrMonitoringPage mounts → useMrMonitoringStore.startPolling()
+    ↓
+GET /api/mr/summary   (every 2 minutes)
+    ↓ (backend: MrService.getSummary)
+    → for each project_id in config:
+        GET /projects/:id/merge_requests?state=opened&per_page=1
+        read X-Total response header for count
+        if X-Total absent: fetch full list and count
+    → classify MRs as Renovate (author username contains "renovate") vs standard
+    → return: { byProject: [{ id, name, total, renovate, standard, draft }], rateLimitedCount }
+    ↓
+MrSummaryBar renders count chips
 ```
 
-### Sidekiq Polling Flow
+### Per-Project MR Drill-Down (On User Action)
 
 ```
-HealthBar mounts (at AppLayout level, always rendered)
-  → useSidekiqPolling() starts setInterval(30s)
-  → GET /api/admin/monitoring/sidekiq/metrics
-    → Backend: gitLabClient.get('/sidekiq/compound_metrics')
-    → Returns: { processes, jobs, queues }
-  → store.setSidekiqHealth(derived status)
-  → HealthBar re-renders with updated status dot
-  → interval cleared on AppLayout unmount (app logout/navigation away)
+User expands a project section in MrMonitoringPage
+    ↓
+GET /api/mr/projects/:id/mrs
+    ↓ (backend: MrService.getProjectMrs)
+    → GET /projects/:id/merge_requests?state=opened&per_page=100
+    → for each MR (≤5 concurrent):
+        GET /projects/:id/merge_requests/:iid/approvals
+    → attach: { approvals_required, approvals_left, approved_by }
+    → attach: JIRA refs parsed server-side from title + description (regex)
+    ↓
+store.projectMrs.set(projectId, mrs)
+    ↓
+MrProjectSection renders MrCard items with CI status, draft badge, approval badges, JIRA chips
 ```
 
-### Artifact Explorer + Cleanup Execution Flow
+**Note on JIRA parsing location:** Parsing on the backend avoids sending full MR description text to the frontend. The backend returns only extracted JIRA ticket IDs (string array), keeping the MR payload lean.
+
+### Dependency Dashboard Checkbox Edit
 
 ```
-Admin selects project in ArtifactExplorer
-  → useArtifactExplorer(projectId) starts GraphQL pagination
-  → POST /api/admin/monitoring/graphql  (ProjectJobArtifacts query, page by page)
-    → Backend: gitLabClient.graphql(query, { fullPath, after: cursor })
-    → Returns: jobs[] with artifacts[], pageInfo
-  → hook accumulates pages, applies locked-artifact heuristic
-  → ArtifactTable renders (virtual scrolling)
-
-Admin selects artifacts, clicks "Start Cleanup"
-  → cleanupStore.confirmCleanup()
-  → CleanupConfirmModal renders
-  → Admin confirms
-  → cleanupStore.phase = 'executing'
-  → useCleanupExecutor starts batch loop:
-    → for each batch of 20 artifact IDs:
-      → POST /api/admin/monitoring/graphql  (BulkDestroyArtifacts mutation)
-        → Backend: gitLabClient.graphql(mutation, { projectId, ids: batch })
-        → Returns: { destroyedCount, destroyedIds, errors }
-      → cleanupStore.updateProgress(...)
-      → wait 500ms (configurable)
-      → on 429: exponential backoff
-  → all batches done → cleanupStore.phase = 'verifying'
-  → useVerificationPoller starts setInterval(60s):
-    → GET /api/admin/monitoring/storage/projects/:id
-      → Backend: gitLabClient.get('/projects/:id?statistics=true')
-    → cleanupStore.updateVerification(actual)
-    → convergence check → if met: stop polling, cleanupStore.phase = 'complete'
-  → CleanupHistory record written to IndexedDB
+User checks a checkbox in DependencyDashboardPanel
+    ↓
+PUT /api/mr/dependency-dashboard
+    { project_id: 123, line_text: "- [ ] <!-- unlock-all-rate-limited-prs -->...", checked: true }
+    ↓ (backend: DependencyDashboardService.patchCheckbox)
+    → GET /projects/123/issues?title=Dependency+Dashboard&per_page=1
+    → find line matching line_text in description
+    → replace "[ ]" with "[x]" on that line
+    → PUT /projects/123/issues/:iid  { description: patched }
+    ↓
+200 OK → store marks checkbox as checked optimistically
+    ↓
+Panel shows tooltip: "Change takes effect on next Renovate run"
 ```
 
-### HealthBar ↔ CleanupStore Integration
+### Trigger Renovate (from MR View)
 
 ```
-HealthBar (always rendered in AppLayout)
-  → subscribes to cleanupStore.phase
-  → phase === 'executing': CleanupQuickAction renders progress ring (processed/total)
-  → phase === 'verifying': StoragePressureGauge shows "reclaiming..." animation
-  → phase === 'complete': brief flash of reclaimed space → auto-reset after 5s
-  → phase === 'idle': normal display
+User clicks "Trigger Renovate" button on MrMonitoringPage
+    ↓
+POST /api/actions/:renovate_action_id/trigger   (EXISTING route — zero changes)
+    ↓
+Audit log + SSE broadcast to all connected clients
+    ↓
+Button shows "triggered" via existing useActionStream SSE update
 ```
+
+The Renovate trigger reuses the existing action trigger flow entirely. No new backend code. The admin configures a Renovate action in the Admin area; the MR view references that action's ID from configuration or from the actions list.
 
 ---
 
-## Backend Route Map (New)
+## Configuration Schema Changes
 
+Two additions to `config.yaml` and `config/schema.ts`:
+
+```yaml
+# config.yaml — new optional section
+mr_monitoring:
+  enabled: true                    # Enables MR Status nav link for all authenticated users
+  project_ids: [123, 456, 789]     # GitLab numeric project IDs to monitor
+
+jira_base_url: "https://jira.example.com"   # Optional — enables JIRA ticket deep links
 ```
-/api/admin/monitoring/                            (requireAdmin via parent plugin)
-  GET  /storage/instance                          → GET /api/v4/application/statistics
-  GET  /storage/projects                          → GET /api/v4/projects?statistics=true&per_page=100&page=N
-  GET  /storage/projects/:id                      → GET /api/v4/projects/:id?statistics=true
-  GET  /sidekiq/metrics                           → GET /api/v4/sidekiq/compound_metrics
-  POST /graphql                                   → POST ${gitlabBaseUrl}/api/graphql
+
+```typescript
+// config/schema.ts — additive fields, both backward-compatible
+mr_monitoring: z.object({
+  enabled: z.boolean().default(false),
+  project_ids: z.array(z.number().int().positive()).default([]),
+}).default({ enabled: false, project_ids: [] }),
+
+jira_base_url: z.string().url().optional(),
 ```
 
-The GraphQL proxy endpoint is a thin passthrough: it accepts `{ query, variables }` from the frontend, forwards to GitLab with `PRIVATE-TOKEN`, and returns the response. The backend does not parse or validate the GraphQL payload — it trusts the admin-gated frontend to send valid queries.
+The `/api/app-config` response is extended:
 
-**Why a proxy instead of direct GitLab calls from browser:** Token security. The `PRIVATE-TOKEN` must never reach the browser. Consistent with the existing architecture's constraint.
+```typescript
+// Before: { gitlab_url: string | null }
+// After:  { gitlab_url, mr_monitoring_enabled: boolean, jira_base_url: string | null }
+```
 
----
-
-## Integration Points with Existing Architecture
-
-### Existing Components Not Modified
-
-| Component | Reason |
-|-----------|--------|
-| `pipeline-poller.ts` (SSE) | Monitoring data is REST/GraphQL poll, not SSE push. No new SSE channels needed. |
-| `db/schema.ts` (SQLite) | Cleanup history goes to IndexedDB. No new SQLite tables. |
-| `AuthContext.tsx` | Admin status check (`user.is_admin`) already surfaced — used by new routes' `<AdminRoute>` guard. |
-| `require-admin.ts` middleware | Reused unchanged by new `monitoringRoutes` plugin (it's applied at the `adminRoutes` plugin level). |
-| `GitLabClient.get()` / `.post()` | Used as-is for REST proxy routes. Only `.graphql()` is new. |
-| `docker-compose.yml` | No new services. Backend container already has GitLab token. No new volumes. |
-
-### Existing Components Modified
-
-| Component | Change | Risk |
-|-----------|--------|------|
-| `AppLayout.tsx` | Insert `<HealthBar />` below `</main>`, above `<AppFooter />` | Low — additive HTML, same flex-col layout |
-| `AdminLayout.tsx` (navItems) | Add "Storage & Cleanup" entry with `HardDrive` icon, href `/admin/storage` | Low — additive array entry |
-| `App.tsx` (router) | Three new routes under `AdminRoute`/`AdminLayout` children | Low — additive route objects |
-| `routes/admin/index.ts` | Register `monitoringRoutes` sub-plugin at prefix `/monitoring` | Low — same pattern as existing sub-plugins |
-| `gitlab/client.ts` | Add `graphql<T>()` method | Low — additive method, no existing interface changes |
+`mr_monitoring.enabled: false` is the default — opt-in. The nav link only appears when enabled. Existing deployments with no `mr_monitoring` section in `config.yaml` see no change.
 
 ---
 
-## Scaling Considerations
+## Integration Points
 
-| Concern | At current scale (single admin, ~50 projects) | At larger scale (1 admin, 1000+ projects) |
-|---------|----------------------------------------------|------------------------------------------|
-| Storage scan | One full scan in seconds, 5-min cache | Scan can take 10s+ (100+ API pages). Show incremental results as pages arrive. Consider group-scoped scan to reduce scope. |
-| Artifact list load | Fast for projects with <500 jobs | For 5000+ jobs, GraphQL pagination over 50 pages. Show progress bar. Cache in `useArtifactExplorer` state for the session. |
-| Cleanup batch throughput | 20 artifacts/batch × batches with 500ms delay = ~2-3 min for 1000 artifacts | Same — GitLab imposes the 20/batch limit. Parallelism not viable without rate limit risk. |
-| IndexedDB history size | Negligible for tens of records | After years of use, hundreds of records. Add a TTL eviction policy (keep last 90 days or last 500 records). |
+### New vs Existing: Explicit Boundary
 
----
+| Integration Point | Action | Notes |
+|-------------------|--------|-------|
+| `GitLabClient` | ADD `put()` method | No changes to existing methods; additive |
+| `server.ts` | ADD `MrService` + `DependencyDashboardService` instantiation; conditionally register `/api/mr` plugin | Mirrors the existing `monitoringSummaryRoutes` conditional block |
+| `config/schema.ts` | ADD `mr_monitoring` and `jira_base_url` fields | Backward-compatible — both default to disabled/null |
+| `/api/app-config` inline route | ADD `mr_monitoring_enabled` and `jira_base_url` to JSON response | Additive — no breaking change for existing frontend code |
+| `AppLayout.tsx` | ADD "MR Status" `<Link>` in nav — conditionally rendered when `mr_monitoring_enabled` is true | One element added to the existing nav flex row |
+| `App.tsx` | ADD `/mr-status` route inside `PrivateRoute` / `AppLayout` children | One route object added |
+| `useInstanceHealthStore` | NO CHANGE | MR polling is fully separate |
+| `actions.ts` trigger route | NO CHANGE | MR view calls existing `POST /api/actions/:id/trigger` |
+| Admin routes | NO CHANGE | MR monitoring is non-admin |
+| SSE / pipeline-poller | NO CHANGE | No new SSE channels needed |
+| SQLite schema | NO CHANGE | No new tables — MR data is not persisted |
 
-## Anti-Patterns to Avoid
+### External Service API Boundaries
 
-### Anti-Pattern 1: Direct GitLab API Calls from Browser
-
-**What people do:** Fetch `${gitlabUrl}/api/graphql` directly from the frontend to avoid a backend proxy hop.
-**Why it's wrong:** Exposes the `PRIVATE-TOKEN` in the browser. Violates the project's core security constraint. The token has admin-level GitLab access.
-**Do this instead:** All GitLab calls go through `/api/admin/monitoring/*`. The backend holds the token.
-
-### Anti-Pattern 2: Storing Cleanup History in SQLite
-
-**What people do:** Add a `cleanup_operations` table to the existing SQLite schema for history persistence.
-**Why it's wrong:** Requires a schema migration, increases server storage, and adds a network round-trip for every history write. The spec explicitly chose IndexedDB for local-first persistence consistent with the PWA model.
-**Do this instead:** Write to IndexedDB in `cleanupHistoryDb.ts` immediately after each operation completes. The data is admin-session-local, not shared across users.
-
-### Anti-Pattern 3: SSE for Cleanup Progress Updates
-
-**What people do:** Implement a new SSE stream that the backend pushes cleanup progress through.
-**Why it's wrong:** Cleanup batches are dispatched by the frontend — the backend has no independent knowledge of progress. Progress state lives in `cleanupStore` (Zustand). An SSE stream would require the backend to track cleanup sessions, adding complexity for zero benefit.
-**Do this instead:** `useCleanupExecutor` drives the batches and calls `cleanupStore.updateProgress()` directly after each batch response. No SSE involved.
-
-### Anti-Pattern 4: Polling Storage Statistics Too Frequently
-
-**What people do:** Poll project statistics every 5-10 seconds during verification to look "responsive."
-**Why it's wrong:** GitLab updates storage statistics asynchronously every ~90 minutes. More frequent polling returns the same stale value and wastes API quota. The spec correctly specifies 60s interval.
-**Do this instead:** 60s verification interval with clear UI messaging: "Storage statistics update every ~90 minutes. Current value may not yet reflect recent deletions." Show last-polled timestamp.
-
-### Anti-Pattern 5: Re-using the Existing SSE /api/actions/stream for Health Events
-
-**What people do:** Push storage/Sidekiq updates via the existing SSE pipeline poller stream by adding new event types.
-**Why it's wrong:** The existing SSE stream is for pipeline status updates, permission-filtered per user. Health metrics are admin-only and have different polling cadences. Mixing concerns would require the backend to poll GitLab independently (it currently doesn't know when to do so) and would break the clean separation.
-**Do this instead:** Health metrics are pulled by the frontend on a timer. Simple, testable, no new backend infrastructure.
-
-### Anti-Pattern 6: Virtual Scrolling as an Afterthought
-
-**What people do:** Render all 5000 artifact rows in the DOM and add virtual scrolling later when performance degrades.
-**Why it's wrong:** React renders 5000+ `<tr>` elements synchronously, freezing the browser. Once shipped, refactoring the table to virtual scrolling requires restructuring the component.
-**Do this instead:** Build `ArtifactTable` with `@tanstack/react-virtual` from the start. The component signature remains the same; virtual scrolling is an implementation detail of the table.
+| GitLab Endpoint | Trigger | Rate Limit Impact |
+|-----------------|---------|-------------------|
+| `GET /projects/:id/merge_requests` | Background poll every 2 min | 1 req/project/cycle. At 10 projects: 10 req per 2 min — negligible vs 2000 req/10 min budget |
+| `GET /projects/:id/merge_requests/:iid/approvals` | User drill-down, ≤5 concurrent | 1 req/MR on demand; not polled. Cache result 5 min |
+| `GET /projects/:id/issues` | User opens Dependency Dashboard panel | 1 req per open, on demand only |
+| `PUT /projects/:id/issues/:iid` | User checks a checkbox | 1 req per checkbox edit, on demand only |
 
 ---
 
-## New Dependencies Required
+## Anti-Patterns
 
-| Dependency | Where | Purpose | Version Guidance |
-|------------|-------|---------|-----------------|
-| `zustand` | frontend | State for instanceHealthStore and cleanupStore | ^5.x (current stable) |
-| `idb` | frontend | IndexedDB wrapper for cleanup history | ^8.x |
-| `@tanstack/react-virtual` | frontend | Virtual scrolling in ArtifactTable | ^3.x |
-| Chart library (TBD) | frontend | Donut chart in StorageOverview, bar chart for top projects | See STACK.md |
+### Anti-Pattern 1: Polling MR Approvals on Every Background Cycle
 
-No new backend dependencies are required. The `graphql()` method on `GitLabClient` uses the native `fetch` API already used by `.get()` and `.post()`.
+**What people do:** Fetch approval state for every open MR on every 2-minute poll.
+
+**Why it's wrong:** With 5 projects × 20 open MRs = 100 approval requests per cycle. Combined with storage scanner and Sidekiq monitor calls, this exhausts the shared 2000 req/10 min GitLab API rate-limit budget.
+
+**Do this instead:** Fetch approval state lazily, only when the user expands a project section. Cache results in the store for 5 minutes. The summary endpoint uses only `X-Total` header data — one request per project.
+
+---
+
+### Anti-Pattern 2: Storing Dependency Dashboard Issue ID in SQLite
+
+**What people do:** Cache the Renovate issue IID in the database to avoid a lookup on each edit.
+
+**Why it's wrong:** The issue IID changes if the issue is deleted and recreated (Renovate recreates it on the next run). SQLite storage adds a schema migration for a single integer value. The lookup (`GET /issues?title=...`) is fast and happens only on user-initiated actions, not on every poll cycle.
+
+**Do this instead:** Look up the issue by title on every `PUT /dependency-dashboard` call. No SQLite involvement for Dependency Dashboard operations.
+
+---
+
+### Anti-Pattern 3: New SSE Channel for MR Status Updates
+
+**What people do:** Add a new SSE stream at `/api/mr/stream` to push real-time MR state changes.
+
+**Why it's wrong:** MR status changes on minutes-to-hours timescales. SSE complexity (connection management, heartbeats, per-user client eviction) is justified only for the sub-minute pipeline status use case. For MR monitoring, a 2-minute polling interval is indistinguishable from real-time from the user's perspective.
+
+**Do this instead:** Use the established Zustand polling store pattern. No new SSE infrastructure needed.
+
+---
+
+### Anti-Pattern 4: Sending Full MR Description to the Frontend
+
+**What people do:** Return complete MR objects including `description` field to the frontend, then parse JIRA refs client-side.
+
+**Why it's wrong:** MR descriptions can be large (thousands of characters). Multiplied by 20+ MRs per project, this is significant payload. The description is not displayed in the MR card — only the extracted JIRA ticket IDs are.
+
+**Do this instead:** Parse JIRA refs on the backend in `MrService` using the regex `\b([A-Z]{2,10}-\d{1,7})\b`. Return `jira_refs: string[]` in each MR object. Frontend never sees the raw description.
+
+---
+
+### Anti-Pattern 5: Inline GitLab API Calls in Route Handlers
+
+**What people do:** Put `gitLabClient.get(...)` calls directly in route handler functions rather than in service classes.
+
+**Why it's wrong:** The existing `monitoringRoutes` code does use inline client calls, but `MrService` and `DependencyDashboardService` warrant service classes because they involve multi-step logic (find issue → read → patch → write) that benefits from encapsulation and unit testability.
+
+**Do this instead:** Route handlers call service methods. Service classes own the multi-step GitLab interaction logic. Route handlers handle request validation, error mapping to HTTP status codes, and response shaping only.
+
+---
+
+## Build Order (Phase Dependencies)
+
+Features have a clear dependency chain that should guide implementation order:
+
+1. **`config/schema.ts` + `/api/app-config` extension** — enables all conditional logic downstream; no dependencies; do first
+2. **`GitLabClient.put()` + `MrService` + `DependencyDashboardService` + `/api/mr` plugin** — backend foundation; all other features depend on being able to fetch MR data and edit issues
+3. **`useMrMonitoringStore` + `MrMonitoringPage` + `MrSummaryBar` + basic `MrCard`** — unblocks visual work; renders MR list without approvals or JIRA links; do early to surface layout feedback
+4. **Approval state in `MrService` + `MrCard` approval badges** — enriches MrCard; isolated backend addition; can be built after step 3
+5. **JIRA ref extraction in `MrService` + JIRA chips in `MrCard`** — pure backend regex; no new dependencies; can proceed in parallel with step 4
+6. **`DependencyDashboardService` backend + `DependencyDashboardPanel` component** — independent of MR list; can be built after step 2
+7. **Nav link in `AppLayout` + `/mr-status` route in `App.tsx`** — trivial wiring; last step, after the page is built
+
+Steps 4 and 5 can proceed in parallel. Steps 4/5 and step 6 can proceed in parallel.
 
 ---
 
 ## Sources
 
-All findings are HIGH confidence — based on direct inspection of the v1.1 codebase and the
-`gitlab-monitoring-spec.md` spec.
-
-- `backend/src/server.ts` — plugin registration pattern, `adminRoutes` at `/api/admin`
-- `backend/src/routes/admin/index.ts` — sub-plugin pattern with `requireAdmin` hook
-- `backend/src/gitlab/client.ts` — existing `get()` / `post()` methods, fetch usage
-- `frontend/src/App.tsx` — router structure, AdminRoute/AdminLayout nesting
-- `frontend/src/components/layout/AppLayout.tsx` — flex-col layout, header/main/footer structure
-- `frontend/src/pages/admin/AdminLayout.tsx` — navItems array, sidebar pattern
-- `frontend/src/context/AuthContext.tsx` — `is_admin` surfaced in user object
-- `frontend/src/hooks/useActionStream.ts` — ref-based callback pattern for hooks with intervals
-- `gitlab-monitoring-spec.md` — section 3.4 (service architecture), section 7 (file structure)
-- idb library: https://github.com/jakearchibald/idb (lightweight IndexedDB wrapper)
-- @tanstack/react-virtual: https://tanstack.com/virtual/latest (virtual scrolling)
-- Zustand: https://zustand.docs.pmnd.rs (state management)
+- `backend/src/server.ts` — plugin registration pattern; `monitoringSummaryRoutes` conditional block (HIGH confidence)
+- `backend/src/routes/admin/index.ts` — sub-plugin pattern with `requireAdmin` hook (HIGH confidence)
+- `backend/src/gitlab/client.ts` — existing `get()` / `post()` methods; `put()` follows same shape (HIGH confidence)
+- `backend/src/routes/monitoring-summary.ts` — non-admin `requireAuth` plugin pattern (HIGH confidence)
+- `frontend/src/stores/useInstanceHealthStore.ts` — module-level timer guard pattern; `startPolling`/`stopPolling` lifecycle (HIGH confidence)
+- `frontend/src/App.tsx` — router structure; `PrivateRoute` / `AppLayout` nesting for new `/mr-status` route (HIGH confidence)
+- `frontend/src/components/layout/AppLayout.tsx` — nav bar structure for "MR Status" link placement (HIGH confidence)
+- GitLab Issues API: https://docs.gitlab.com/api/issues/ — `GET /projects/:id/issues`, `PUT /projects/:id/issues/:iid` with `description` param (HIGH confidence, verified 2026-03-27)
+- GitLab MR API: https://docs.gitlab.com/api/merge_requests/ — `draft`, `head_pipeline.status`, `web_url`, `state=opened` filter (HIGH confidence, verified 2026-03-27)
+- GitLab MR Approvals API: https://docs.gitlab.com/api/merge_request_approvals/ — `approvals_required`, `approvals_left`, `approved_by` (HIGH confidence, verified 2026-03-27)
+- Renovate Dependency Dashboard real-world format: https://gitlab.com/renovate-bot/renovate-runner/-/issues/2 — `- [ ]` checkbox format with section headings confirmed in production (MEDIUM confidence — format varies by Renovate version)
 
 ---
-*Architecture research for: GitLab Instance Monitoring & Artifact Cleanup (v1.4)*
-*Researched: 2026-03-13*
+*Architecture research for: GitLab Helper v1.5 Renovate Rate Limiting & MR Monitoring*
+*Researched: 2026-03-27*

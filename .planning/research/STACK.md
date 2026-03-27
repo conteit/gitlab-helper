@@ -1,7 +1,451 @@
 # Technology Stack
 
 **Project:** GitLab Helper
-**Researched:** 2026-03-01 (v1.0) / 2026-03-02 (v1.1 addendum) / 2026-03-13 (v1.4 addendum)
+**Researched:** 2026-03-01 (v1.0) / 2026-03-02 (v1.1 addendum) / 2026-03-13 (v1.4 addendum) / 2026-03-27 (v1.5 addendum)
+
+---
+
+## v1.5 Addendum — Renovate Rate Limiting & MR Monitoring
+
+This addendum covers only **new capabilities** for the v1.5 milestone. The full prior stack (Fastify v5, React 19, SQLite/WAL, Drizzle ORM, Tailwind CSS v4, shadcn/ui, SSE, GraphQL integration, session-based auth, Docker Compose, recharts, @tanstack/react-virtual, zustand, idb, graphql-request) is validated and unchanged.
+
+### New Capabilities and Stack Changes
+
+| Capability | Stack Change | New Dependencies |
+|---|---|---|
+| GitLab Issues API (read/edit Dependency Dashboard) | Add `put` method to `GitLabClient`; no new package | None |
+| MR listing with CI/pipeline status | Extend `GitLabClient.get()` with typed responses; no new package | None |
+| MR approval status | Use `detailed_merge_status` from MR list response (free-tier safe); separate approval call for Premium only | None |
+| Renovate Dashboard parsing (section detection, checkbox state) | Inline regex + string parsing utility on backend | None |
+| JIRA ticket reference extraction | Inline regex utility on frontend and/or backend | None |
+| MR monitoring view (new nav section) | New React page + Zustand store + SSE or polling | None |
+
+**Summary: Zero new npm packages required for v1.5.**
+
+All new capabilities are implemented using existing tools: Node.js built-in `fetch` for GitLab REST calls, TypeScript for type-safe response modeling, and inline parsing utilities for both the Renovate dashboard format and JIRA ticket references.
+
+---
+
+## Capability 1: GitLab Issues API — Read and Edit Dependency Dashboard
+
+### What Is Needed
+
+The Renovate Dependency Dashboard lives as a GitLab issue in the project's issue tracker. To:
+- **Read** the current rate-limiting state: `GET /projects/:id/issues/:issue_iid`
+- **Force-unlock** a rate-limited MR (check the relevant checkbox): `PUT /projects/:id/issues/:issue_iid` with updated `description`
+
+### GitLab REST API Endpoints
+
+**Read issue:**
+```
+GET /api/v4/projects/:id/issues/:issue_iid
+```
+Returns `{ description: string, title: string, task_completion_status: { count, completed_count }, ... }`.
+The `description` field contains the full Markdown source — checkboxes appear as `- [ ] ...` or `- [x] ...`.
+
+**Edit issue:**
+```
+PUT /api/v4/projects/:id/issues/:issue_iid
+Body: { "description": "<updated markdown string>" }
+```
+The `description` field accepts up to 1,048,576 characters. At least one parameter must be provided for the call to succeed.
+
+### The Force-Unlock Mechanic
+
+Renovate reads its Dependency Dashboard issue on each cycle. The checkbox format is:
+
+```
+- [ ] <!-- unlimit-branch=renovate/react-monorepo -->chore(deps): update react
+```
+
+When `[x]` is present (checked), Renovate processes that directive (unlimit the branch, create the MR, etc.). The app's job is:
+1. Fetch the issue description
+2. Find the relevant checkbox line matching `unlimit-branch=<branch-name>`
+3. Toggle `[ ]` to `[x]` in the string
+4. PUT the modified description back
+
+This is pure string manipulation — no markdown parser is needed.
+
+### Implementation: Extend GitLabClient
+
+The existing `GitLabClient` has `get`, `post`, `delete`, and `graphql` methods but **no `put` method**. Add:
+
+```typescript
+async put<T>(path: string, body?: unknown): Promise<T> {
+  const url = `${this.baseUrl}/api/v4${path}`;
+  const response = await fetch(url, {
+    method: 'PUT',
+    headers: {
+      'PRIVATE-TOKEN': this.token,
+      'Content-Type': 'application/json',
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    throw new GitLabApiError(response.status, text);
+  }
+  return response.json() as Promise<T>;
+}
+```
+
+This is the only code change required in the GitLab client layer. No new package.
+
+### Renovate Dependency Dashboard — Section Structure
+
+The Renovate bot generates issue bodies with consistent section headings (verified from Renovate source code `lib/workers/repository/dependency-dashboard.ts`):
+
+| Section Heading | Meaning | Checkbox Directive |
+|---|---|---|
+| `## Rate-Limited` | Updates held by `prHourlyLimit`/`prConcurrentLimit` | `unlimit-branch=<name>` |
+| `## Awaiting Schedule` | Updates blocked by schedule config | `unschedule-branch=<name>` |
+| `## Pending Approval` | Require explicit approval before MR creation | `approve-branch=<name>` |
+| `## Errored` | Failed update attempts | `retry-branch=<name>` |
+| `## PR Edited (Blocked)` | Manually edited MRs Renovate won't rebase | `rebase-branch=<name>` |
+| `## Open` | MRs already created | `rebase-branch=<name>` (optional rebase) |
+| `## Open` (rate-limit all) | Creates all rate-limited PRs at once | `create-all-rate-limited-prs` |
+
+The checkbox format is:
+```
+- [ ] <!-- unlimit-branch=renovate/some-package-1.2.3 -->chore(deps): update package to 1.2.3
+```
+
+Parsing approach: scan section lines between `## Rate-Limited` heading and the next `## ` heading. Extract branch names from the HTML comment inside each checkbox line.
+
+### No Markdown Parser Needed
+
+The description is raw Markdown. Parsing is done with string operations:
+- Split on `\n`
+- Find section boundaries by `line.startsWith('## ')`
+- Extract checkbox state: `line.startsWith('- [x]')` vs `- [ ]`
+- Extract directive: `line.match(/<!-- (.+?)-->/)`
+
+This is approximately 40 lines of TypeScript. A dedicated Markdown parser (remark, marked) would add a ~50kB dependency for what is a structured format with fixed section patterns.
+
+**Why not a Markdown parser:**
+
+| Option | Why Not |
+|---|---|
+| `remark` + `remark-gfm` | ~50kB, adds AST traversal complexity; the Renovate format is a fixed template, not arbitrary Markdown |
+| `marked` | Converts Markdown to HTML, not the right tool for extracting metadata from the source |
+| `@textlint/markdown-to-ast` | AST-based; same over-engineering concern for a fixed-format scrape |
+
+**Confidence: HIGH** — section headings verified from Renovate source code. Checkbox HTML comment format confirmed from community examples and bug reports.
+
+---
+
+## Capability 2: MR Listing with Status, CI, and Draft Info
+
+### What Is Needed
+
+A backend route proxies `GET /projects/:id/merge_requests` for each monitored project, collecting:
+- MR title, author, created/updated timestamps, URL
+- `draft` (boolean) — whether the MR is a draft
+- `detailed_merge_status` — comprehensive merge readiness enum
+- `head_pipeline` — CI pipeline status on the source branch
+- `description` — raw text for JIRA reference extraction
+
+### GitLab MR List API
+
+```
+GET /api/v4/projects/:id/merge_requests
+  ?state=opened
+  &scope=all
+  &per_page=100
+  &page=1
+```
+
+**Key response fields per MR:**
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | integer | Global MR ID |
+| `iid` | integer | Project-scoped IID (use for URLs and API calls) |
+| `title` | string | MR title |
+| `draft` | boolean | True if MR is a draft |
+| `author.username` | string | Author's GitLab username |
+| `description` | string | Full Markdown description |
+| `detailed_merge_status` | string | Comprehensive merge readiness (see enum below) |
+| `head_pipeline` | object or null | Latest pipeline on source branch; includes `status`, `id` |
+| `web_url` | string | GitLab URL to the MR |
+| `created_at` | ISO timestamp | MR creation time |
+| `updated_at` | ISO timestamp | Last update time |
+
+**`detailed_merge_status` enum values (verified from GitLab docs):**
+
+| Value | Meaning |
+|---|---|
+| `mergeable` | Ready to merge |
+| `checking` | GitLab is async-computing mergeability |
+| `ci_must_pass` | CI pipeline has not passed |
+| `ci_still_running` | CI pipeline is in progress |
+| `draft_status` | MR is a draft |
+| `conflict` | Branch has merge conflicts |
+| `discussions_not_resolved` | Unresolved discussion threads |
+| `approvals_syncing` | Approval state is being computed (Premium+) |
+| `merge_request_blocked` | Blocked by another MR |
+
+**`head_pipeline.status` values:** `created`, `waiting_for_resource`, `preparing`, `pending`, `running`, `success`, `failed`, `canceled`, `skipped`, `manual`, `scheduled`
+
+**Draft filtering:** Pass `wip=yes` to return only draft MRs, or `wip=no` for non-draft. `wip=yes` on the URL filter; the `draft` field on each MR object is the authoritative boolean.
+
+### Pagination
+
+GitLab uses offset-based pagination via `page` and `per_page` (max 100). Response headers include `X-Total-Pages` and `X-Total`. For projects with >100 open MRs, the backend must page through all results.
+
+The existing `GitLabClient.get()` handles individual API calls. A pagination helper (similar to the project-scanner pattern in v1.4) should be added as a utility function.
+
+### No New Package
+
+The existing `GitLabClient.get<T>()` with typed TypeScript interfaces is sufficient. Model the MR response shape with hand-written interfaces:
+
+```typescript
+interface GitLabMR {
+  id: number;
+  iid: number;
+  title: string;
+  draft: boolean;
+  author: { username: string; name: string; avatar_url: string };
+  description: string | null;
+  detailed_merge_status: string;
+  head_pipeline: { id: number; status: string; web_url: string } | null;
+  web_url: string;
+  created_at: string;
+  updated_at: string;
+}
+```
+
+**Confidence: HIGH** — fields verified from official GitLab API docs.
+
+---
+
+## Capability 3: MR Approval Status
+
+### Free Tier vs. Premium Tier Reality
+
+The GitLab Merge Request Approvals API (`GET /projects/:id/merge_requests/:iid/approvals`) is **Premium/Ultimate only** — it is not available on GitLab Community Edition or the Free self-managed tier.
+
+This means the app **cannot reliably fetch formal approval counts** for all deployments.
+
+### Recommended Approach: Degrade Gracefully
+
+1. **Use `detailed_merge_status`** from the MR list response as the primary merge-readiness signal. The `mergeable` value means all configured requirements are met (including any CE-level optional approvals).
+
+2. **Optionally call the approvals API** and display `approved_by` list if the call succeeds (200), and silently omit it if it fails with 403/404 (non-Premium instance).
+
+```typescript
+async function getMRApprovals(projectId: number, mrIid: number): Promise<ApprovalInfo | null> {
+  try {
+    return await gitlabClient.get<ApprovalInfo>(
+      `/projects/${projectId}/merge_requests/${mrIid}/approvals`
+    );
+  } catch (err) {
+    if (err instanceof GitLabApiError && (err.status === 403 || err.status === 404)) {
+      return null; // not available on this tier
+    }
+    throw err;
+  }
+}
+```
+
+This avoids a mandatory N+1 call per MR on every load while still enriching the display when the API is available.
+
+**Do not add `approvals_before_merge` dependency** — this field was deprecated in GitLab 16.0 and is scheduled for removal in API v5.
+
+**Confidence: HIGH** — tier requirements confirmed from GitLab official docs; degradation pattern is standard for multi-tier GitLab deployments.
+
+---
+
+## Capability 4: Identifying Renovate MRs
+
+### The Challenge
+
+There is no explicit "is automated" flag in the GitLab MR API. Renovate MRs are identified by their author username.
+
+### How Renovate Authenticates on GitLab
+
+Renovate on GitLab uses either:
+- A personal access token (PAT) for a dedicated account — username is whatever that account is named (common: `renovate-bot`, `renovate.bot`, `renovatebot`, or a company-specific name)
+- A Project Access Token or Group Access Token — GitLab auto-generates a bot account name (e.g., `project_12345_bot_abc123`)
+
+**There is no universal default Renovate username.** The Renovate docs explicitly state that with access tokens, the bot identity depends on the token configuration.
+
+### Recommended Approach: Configurable Username Pattern
+
+The admin configures a list of "automated bot usernames" in the app config (`config.yaml`). The MR monitoring feature uses this to classify MRs:
+
+```yaml
+mr_monitoring:
+  renovate_bot_usernames:
+    - "renovate-bot"
+    - "renovate.bot"
+```
+
+If the list is empty or absent, the feature shows all MRs ungrouped.
+
+This is a config value — no API call, no heuristic, no library.
+
+**Alternative heuristic (not recommended as primary):** Check if the MR title matches `^(chore|fix|build)\(deps\):` (Renovate's default commit message format). Fragile — custom `commitMessagePrefix` breaks it. Use only as a fallback UI hint, not as the classification engine.
+
+**Confidence: HIGH** — Renovate docs confirm no universal default username; configurable list is the correct pattern.
+
+---
+
+## Capability 5: JIRA Ticket Reference Extraction
+
+### Requirement
+
+For non-Renovate MRs, extract JIRA ticket references from the MR description and display them as links.
+
+### JIRA Key Format
+
+JIRA issue keys follow the format `[A-Z]+-[0-9]+`: one or more uppercase letters, a dash, one or more digits. Examples: `PROJ-1234`, `INFRA-56`, `AB-7`.
+
+### Extraction Regex
+
+```typescript
+const JIRA_KEY_PATTERN = /\b([A-Z][A-Z0-9]+-[0-9]+)\b/g;
+
+function extractJiraReferences(text: string): string[] {
+  return [...text.matchAll(JIRA_KEY_PATTERN)].map(m => m[1]);
+}
+```
+
+The `\b` word boundaries prevent false-positive matching inside longer strings (e.g., `FOO-BAR-123` only matches if it's a valid key).
+
+**Known false positive:** Project codes like `CI-CD` could match if there happened to be a numeric suffix. Acceptable for this use case — users can see the extracted key and verify.
+
+### Where Extraction Runs
+
+Run on the **backend** in the MR aggregation route, not in the browser. The raw description text from the GitLab API is processed server-side; the frontend receives a pre-computed `jiraKeys: string[]` array. This keeps the frontend simple and avoids sending full MR descriptions to the browser.
+
+### JIRA URL Construction
+
+JIRA ticket URLs follow: `https://<jira-host>/browse/<KEY>`. The JIRA host needs to be configurable:
+
+```yaml
+mr_monitoring:
+  jira_base_url: "https://jira.company.com"
+```
+
+If `jira_base_url` is not configured, display the key as plain text (no link).
+
+### No New Package
+
+The regex is ~3 lines. No dedicated JIRA parsing library exists that would add value at this scale.
+
+**Confidence: HIGH** — JIRA key format is a well-defined standard. Regex pattern is widely used and confirmed by Atlassian's own documentation examples.
+
+---
+
+## Capability 6: MR Monitoring View (Frontend)
+
+### New Frontend Route and State
+
+The MR monitoring view is a new top-level navigation item. It needs:
+- A new page component at `frontend/src/pages/MRMonitoring.tsx`
+- A new Zustand store `mrMonitoringStore` for MR list state, loading state, and filter state
+- A polling mechanism (interval-based, similar to `instanceHealthStore`) — **not SSE** (MR state changes are low-frequency; SSE overhead is not justified)
+
+### Polling vs SSE
+
+| Approach | When Appropriate | For MR Monitoring |
+|---|---|---|
+| SSE | High-frequency events, server pushes changes proactively | Overkill — MR state changes happen at human timescales (approvals, CI completions) |
+| Polling | Periodic checks acceptable, client controls cadence | Correct — 30-60 second poll interval is sufficient |
+| WebSocket | Bidirectional, truly real-time | Not needed |
+
+The existing `instanceHealthStore` pattern (polling with start/stop lifecycle) is the reference implementation for the `mrMonitoringStore`.
+
+### Filter and Grouping State
+
+The view needs client-side filtering by:
+- Project (all vs. specific project)
+- Type (all / Renovate / non-Renovate)
+- Draft status (include / exclude drafts)
+
+This is UI state — managed in the Zustand store's slice alongside the MR data. No router query params needed (this is a dashboard view, not a deep-linkable search page).
+
+### No New Frontend Library
+
+The existing shadcn/ui components (Table, Badge, Tooltip, Select), Tailwind CSS, Zustand, and React Router cover the full MR monitoring UI. Specifically:
+- MR list: `Table` from shadcn/ui (not virtualized — open MR counts are typically < 200)
+- CI status badges: `Badge` component with color mapping from `head_pipeline.status`
+- JIRA links: standard `<a>` tags
+- Draft indicator: `Badge` variant or icon from lucide-react (already in project)
+
+**Virtual scrolling (@tanstack/react-virtual) is not needed** — the Artifact Explorer needed virtualization for thousands of rows. Open MR counts are bounded at < 200 for the target team size.
+
+**Confidence: HIGH** — all components are present in the existing stack.
+
+---
+
+## What NOT to Add for v1.5
+
+| Do Not Add | Why | Use Instead |
+|---|---|---|
+| `remark` / `marked` / any Markdown parser | Renovate dashboard is a fixed-format template; string splitting on `## ` headings and `- [ ]` patterns is 40 lines | Inline string parsing utilities |
+| `@octokit/rest` or any GitLab SDK | The existing `GitLabClient` with typed `get`/`post`/`put` methods is sufficient; a full SDK adds 500+ kB and opinionated abstractions over what is a simple REST proxy | Extend `GitLabClient.put()` |
+| `jira.js` or any JIRA client library | JIRA ticket extraction is a single regex; display is a constructed URL — no JIRA API calls are needed | Inline regex |
+| SSE for MR status | MR state changes are low-frequency human-scale events; 30s polling is sufficient and simpler | `setInterval` polling in Zustand store |
+| GitLab webhooks | Would require exposing a public endpoint to GitLab; contradicts the single-VM isolated deployment model | Polling |
+| TanStack Query for MR data | Already using Zustand stores for all shared async state in this app (instanceHealthStore, cleanupStore pattern) | Zustand store + polling |
+| GraphQL for MR listing | GitLab's REST MR API returns all needed fields; GraphQL would require building queries and type-gen for marginal gain | `GitLabClient.get()` REST |
+| `axios` or `node-fetch` | Node.js 18+ built-in `fetch` (undici) already used throughout the backend | Existing `fetch` |
+
+---
+
+## Integration Points with Existing Architecture
+
+| New Feature | Integrates With | Integration Pattern |
+|---|---|---|
+| Dependency Dashboard editing | `GitLabClient` (add `put` method) | New backend route `/api/renovate/projects/:id/dashboard` |
+| MR listing | `GitLabClient.get()` with pagination helper | New backend routes under `/api/mr-monitoring/` |
+| MR monitoring state | Existing Zustand store pattern | New `mrMonitoringStore` following `instanceHealthStore` shape |
+| Bot username identification | `config.yaml` + existing config loader | Add `mr_monitoring` section to config schema |
+| JIRA URL construction | `config.yaml` + existing config loader | `jira_base_url` in `mr_monitoring` config section |
+| Non-admin access | Existing session auth + access control | Configurable flag `mr_monitoring.allow_non_admin: true` |
+
+---
+
+## Version Compatibility (v1.5 — No New Packages)
+
+No new packages means no new compatibility concerns. Existing package compatibility table from v1.4 is unchanged.
+
+The only code additions are:
+1. `GitLabClient.put<T>()` — extends existing class
+2. New TypeScript interfaces for GitLab MR and Issue API responses
+3. New parsing utilities (inline — no dependencies)
+4. New Fastify routes under `/api/mr-monitoring/` and `/api/renovate/`
+5. New frontend page and Zustand store
+
+---
+
+## Sources (v1.5)
+
+- GitLab Issues REST API docs (read + edit): https://docs.gitlab.com/api/issues/ (HIGH confidence — official docs)
+  - `GET /projects/:id/issues/:issue_iid` returns `description` as raw Markdown
+  - `PUT /projects/:id/issues/:issue_iid` accepts `description` string up to 1,048,576 chars
+- GitLab Merge Requests REST API: https://docs.gitlab.com/api/merge_requests/ (HIGH confidence — official docs)
+  - `draft` field confirmed as boolean
+  - `detailed_merge_status` enum values verified
+  - `head_pipeline` included conditionally based on project pipeline visibility permissions
+  - `wip=yes/no` filter parameter confirmed
+  - Pagination via `page` + `per_page` (max 100)
+- GitLab MR Approvals API tier: https://docs.gitlab.com/api/merge_request_approvals/ (HIGH confidence — official docs)
+  - Confirmed Premium/Ultimate only; CE/Free tier does not have the API
+- Renovate Dependency Dashboard source code: https://github.com/renovatebot/renovate/blob/main/lib/workers/repository/dependency-dashboard.ts (HIGH confidence — official source)
+  - Section headings verified: `## Rate-Limited`, `## Awaiting Schedule`, `## Pending Approval`, `## Errored`, `## PR Edited (Blocked)`, `## Open`
+  - Checkbox directive format: `<!-- unlimit-branch=name -->`, `<!-- unschedule-branch=name -->`, `<!-- retry-branch=name -->`, `<!-- rebase-branch=name -->`, `<!-- approve-branch=name -->`
+- Renovate GitLab platform docs: https://docs.renovatebot.com/modules/platform/gitlab/ (HIGH confidence — official docs)
+  - No universal default bot username; depends on token type
+- JIRA issue key format: https://support.atlassian.com/jira/ regex `[A-Z]+-[0-9]+` (HIGH confidence — Atlassian standard)
+- GitLab MR approvals on CE/Free: https://www.w3tutorials.net/blog/merge-request-approvals-in-gitlab-ce/ (MEDIUM confidence — community article, consistent with official docs)
+
+---
+
+*Stack research for: GitLab Helper v1.5 milestone (Renovate rate limiting, MR monitoring, JIRA references)*
+*Researched: 2026-03-27*
 
 ---
 
@@ -506,48 +950,6 @@ A shell script at `scripts/build-deployment-zip.sh` that:
 - ZIP is universally extractable on Windows, macOS, Linux without additional tools
 - Operators on Windows can use the built-in File Explorer to unzip
 
-**Script skeleton (illustrative):**
-
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-
-PORT="${PORT:-80}"
-IMAGE_TAG="${IMAGE_TAG:-latest}"
-REGISTRY="${REGISTRY:-}"
-VERSION=$(git describe --tags --always 2>/dev/null || echo "dev")
-
-DIST_DIR="dist"
-PACKAGE_NAME="gitlab-helper-deployment-${VERSION}"
-WORK_DIR="${DIST_DIR}/${PACKAGE_NAME}"
-
-mkdir -p "${WORK_DIR}/secrets"
-
-# Generate production docker-compose.yml (no ldap service)
-cat > "${WORK_DIR}/docker-compose.yml" << EOF
-services:
-  backend:
-    image: ${REGISTRY:+${REGISTRY}/}gitlab-helper-backend:${IMAGE_TAG}
-    ...
-  frontend:
-    image: ${REGISTRY:+${REGISTRY}/}gitlab-helper-frontend:${IMAGE_TAG}
-    ports:
-      - "${PORT}:80"
-    ...
-EOF
-
-# Copy support files
-cp config.yaml.example "${WORK_DIR}/config.yaml.example"
-cp .env.example "${WORK_DIR}/.env.example"
-touch "${WORK_DIR}/secrets/.gitkeep"
-
-# Package
-(cd "${DIST_DIR}" && zip -r "${PACKAGE_NAME}.zip" "${PACKAGE_NAME}")
-rm -rf "${WORK_DIR}"
-
-echo "Created: ${DIST_DIR}/${PACKAGE_NAME}.zip"
-```
-
 ### No New npm Dependencies
 
 `zip` is available on macOS (built-in), Ubuntu/Debian (`apt-get install zip`), and Alpine (`apk add zip`). For CI (GitHub Actions, GitLab CI), it is pre-installed on all major runner images.
@@ -589,26 +991,6 @@ export default defineConfig({
 });
 ```
 
-`git describe --tags --always --dirty` behavior:
-- Tagged commit: `v1.1.0`
-- Untagged commit after a tag: `v1.0.0-3-g3a4b5c1` (3 commits after v1.0.0, short SHA `3a4b5c1`)
-- No tags at all: short SHA `3a4b5c1`
-- Uncommitted changes present: appends `-dirty`
-
-**TypeScript declaration (add to `frontend/src/vite-env.d.ts`):**
-
-```typescript
-declare const __APP_VERSION__: string;
-```
-
-This satisfies the TypeScript compiler without importing anything at runtime.
-
-**Usage in footer component:**
-
-```tsx
-<footer>v{__APP_VERSION__}</footer>
-```
-
 ### Why Not Alternatives
 
 | Alternative | Why Not |
@@ -616,41 +998,7 @@ This satisfies the TypeScript compiler without importing anything at runtime.
 | `VITE_APP_VERSION` env var in `.env` | Requires someone to manually update `.env` before each build. Error-prone. |
 | `vite-plugin-package-version` | Reads from `package.json` version, which is `0.0.0`. Would require syncing package version with git tags — extra maintenance. The plugin is also an unnecessary dependency when `execSync` is two lines. |
 | Backend API endpoint (`/api/version`) | Requires a network round-trip on every page load just to show a static string. Adds a route, adds a React query, adds latency. The string is known at build time — inject it there. |
-| `import.meta.env.VITE_APP_VERSION` from `.env.local` | Same problem as env var — manual update required; not git-tag-driven. |
 | `vite-plugin-git-revision` | Introduces a dependency for what is a 5-line `execSync` call. Adds a package to maintain and audit. |
-
-### Integration: AppLayout Footer
-
-The AppLayout (`frontend/src/components/layout/AppLayout.tsx`) currently has no footer. Add one inside the existing `min-h-screen flex flex-col` div, after the `<main>`:
-
-```tsx
-<footer className="border-t border-border py-3 text-center text-xs text-muted-foreground">
-  GitLab Helper {__APP_VERSION__}
-</footer>
-```
-
-No new component file needed. `__APP_VERSION__` is a global constant replaced at build time — it does not need to be imported.
-
-### Docker Build Integration
-
-The `vite build` command runs inside the frontend Docker build stage. The `.git` directory must be available in the Docker build context for `git describe` to work.
-
-**Check:** Verify `.dockerignore` (if present) does not exclude `.git`. During `docker build`, the build context is sent to the daemon — `.git` adds ~1-2MB for this repo size, which is acceptable.
-
-**If `.git` is excluded in `.dockerignore`:** Pass the version as a build arg instead:
-
-```dockerfile
-ARG APP_VERSION=dev
-ENV VITE_APP_VERSION=${APP_VERSION}
-```
-
-```bash
-docker build --build-arg APP_VERSION=$(git describe --tags --always) .
-```
-
-Then use `import.meta.env.VITE_APP_VERSION` instead of `__APP_VERSION__`. The `define` approach is simpler if `.git` is available; the build arg is the fallback.
-
-**Recommendation:** Try `define` + execSync first. If `.git` is excluded, switch to build arg. Check `.dockerignore` during implementation.
 
 ### Confidence: HIGH
 
@@ -705,5 +1053,5 @@ The following is unchanged from v1.0 and does not need re-validation:
 
 ---
 
-*Stack research for: GitLab Helper v1.4 milestone (instance monitoring, artifact cleanup, GraphQL, virtual scroll, charts, IndexedDB history)*
-*Researched: 2026-03-13*
+*Stack research for: GitLab Helper v1.5 milestone (Renovate rate limiting, MR monitoring, JIRA references)*
+*Researched: 2026-03-27*

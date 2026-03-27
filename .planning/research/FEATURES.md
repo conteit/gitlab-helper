@@ -1,14 +1,14 @@
-# Feature Research — v1.4 Milestone
+# Feature Research — v1.5 Milestone
 
-**Domain:** GitLab Instance Monitoring & Artifact Cleanup — Admin PWA Extension
-**Researched:** 2026-03-13
-**Confidence:** HIGH — Feature set is fully specified in `gitlab-monitoring-spec.md`. GitLab APIs are well-documented and stable. Complexity assessments are grounded in the existing codebase patterns and known GitLab API constraints.
+**Domain:** Renovate Rate Limiting & MR Monitoring — GitLab Helper Extension
+**Researched:** 2026-03-27
+**Confidence:** HIGH — GitLab MR API and approvals API are well-documented and stable. Renovate Dependency Dashboard mechanics verified against source code (`dependency-dashboard.ts`) and official docs. JIRA regex patterns are industry-standard.
 
 ---
 
 ## Scope
 
-This document covers only the **new** features for v1.4. The v1.0/v1.1 feature landscape is in prior research files. These features are additive — a new admin section, a persistent ambient bar, and supporting GraphQL/REST integrations — with no changes to the existing pipeline triggering system.
+This document covers only the **new** features for v1.5. Existing features (pipeline triggering, SSE status, admin UI, user management, audit logging, storage monitoring, artifact cleanup, health bar) are unchanged. These features are additive — a new MR Monitoring view and Renovate dashboard integration — with no changes to the existing pipeline or storage systems.
 
 ---
 
@@ -16,141 +16,130 @@ This document covers only the **new** features for v1.4. The v1.0/v1.1 feature l
 
 ### Table Stakes (Users Expect These)
 
-Features the admin will expect in any storage monitoring and cleanup tool. Missing these = the tool feels unfinished or creates operational risk.
+Features the target users will expect in any MR monitoring tool embedded in a developer-facing dashboard. Missing these = the feature feels incomplete or requires users to stay in GitLab anyway.
 
 | Feature | Why Expected | Complexity | Notes |
 |---------|--------------|------------|-------|
-| **Instance-wide storage breakdown** | Any monitoring tool must show where disk is going. Aggregate view by storage type (artifacts, repos, LFS, packages) is the minimum viable orientation | MEDIUM | REST: `GET /api/v4/projects?statistics=true` paginated. For large instances (500+ projects), this is expensive — scan must be on-demand with caching and a staleness indicator. The `application/statistics` endpoint does NOT return storage totals (only user/project counts) — all storage data must come from project-level API pagination |
-| **Top projects by artifact size** | The admin needs to know which projects are biggest consumers to decide where to act. A ranked list is table stakes for triage | LOW | Derived from project statistics scan. Sort by `job_artifacts_size`. Show top 10-20 with absolute sizes. Already specified in the spec — horizontal bar chart, clickable to drill into Artifact Explorer |
-| **Sidekiq health status** | Sidekiq health is fundamental operational awareness for any self-managed GitLab instance. High backlog = pipelines stalling. This is ambient infrastructure hygiene | LOW | REST: `GET /api/v4/sidekiq/compound_metrics` — returns queue backlog, latency per queue, worker busy/concurrency, processed/failed stats. Lightweight enough to poll every 30s. Requires admin token (already present) |
-| **Per-project artifact list with filtering** | Before deleting anything, the admin must be able to see what exists. Filtering by age and size is minimum — this is what GitLab's own UI provides but with a 100-item UI cap | HIGH | GraphQL paginated: `project.jobs` with cursor pagination. Each job includes artifacts with size and expiry. Must stream incrementally because large projects have thousands of jobs. Client-side filtering after full load is the correct pattern |
-| **Selection and cleanup preview (size before/after)** | Any destructive action requires showing the user what will change. Displaying projected size after deletion is a non-negotiable safety gate | MEDIUM | Pure client-side calculation: sum of selected artifact sizes subtracted from current total. "Select all matching" must respect filter state and locked-artifact exclusions |
-| **Bulk deletion with progress tracking** | Single-item deletion is not viable for artifact cleanup — hundreds to thousands of artifacts need to go at once. Progress visibility is required for operations that take minutes | HIGH | GraphQL `bulkDestroyJobArtifacts` mutation. Batch size of 20 is a GitLab hard limit per mutation call. Must track confirmed deletes vs requested deletes (mutation returns `destroyedCount` and `destroyedIds`). Live log per batch is expected |
-| **Abort capability for running cleanup** | Long operations must be stoppable. Admin may have selected wrong project or triggered cleanup before reviewing the list | LOW | Stop dispatching new batches. Already-processed batches cannot be rolled back — this is expected and must be communicated clearly in the UI. Implemented as a boolean flag in Zustand store |
-| **Pre-deletion confirmation modal** | Artifact deletion is irreversible. A confirmation gate with summary statistics (count + size) is the minimum safety check | LOW | Standard modal pattern. The spec adds a checkbox nudging export-before-delete — advisory, not blocking. Consistent with the existing pattern in this app (audit-first philosophy) |
-| **Locked artifact indicator** | GitLab protects artifacts from the most recent successful pipeline per ref. Attempting to delete these fails silently (mutation returns errors). The admin must understand why certain artifacts can't be selected | MEDIUM | No GitLab API field explicitly flags "locked" — must be heuristically determined: exclude most recent successful job per (ref, job-name) tuple. Mutation errors on locked artifacts are reported as "skipped (locked)" not "error" |
-| **Post-deletion verification** | GitLab processes artifact deletion asynchronously — statistics take ~90 minutes to fully converge. The admin needs to see the actual size decreasing and understand why it may lag behind the expected value | MEDIUM | Poll `GET /api/v4/projects/:id?statistics=true` at 60s intervals. Auto-stop when actual ≈ expected (within 5%), two consecutive polls show no change, or 15-minute timeout. Clearly communicate the async nature in the UI |
-| **Cleanup history / audit log** | Any destructive bulk operation in an admin tool must have an audit trail. Admins in regulated environments need to answer "what did you delete, when, and how much did you reclaim?" | MEDIUM | IndexedDB for local-first persistence (consistent with PWA approach). Each record: timestamps, project, counts (requested/confirmed/skipped/failed), sizes (before/expected/actual), verification status. Reverse-chronological list view |
+| **Open MR list across monitored projects** | Any MR monitoring view must show all open MRs. Without cross-project aggregation, users must tab-hop between GitLab projects — the primary pain point being solved | MEDIUM | `GET /api/v4/projects/:id/merge_requests?state=opened` per configured project. The app already has a project list in SQLite — iterate those projects. No group-level MR API needed if projects are individually configured. Response includes `draft`, `head_pipeline`, `detailed_merge_status`, `approvals_before_merge` |
+| **Draft / WIP status indicator** | Developers expect to immediately see whether an MR is ready for review. Draft = "not ready" is the most fundamental merge readiness signal | LOW | GitLab REST API returns `draft: boolean` directly on the MR object. Display as a badge/label on each MR card. No additional API call needed |
+| **Pipeline / CI status per MR** | CI status (passing, failing, running, blocked) is the second most fundamental readiness signal. Users won't trust a monitoring view that omits it | LOW | `head_pipeline.status` on the MR API response: `created`, `pending`, `running`, `success`, `failed`, `canceled`, `skipped`, `manual`. `detailed_merge_status` enriches this: `ci_must_pass`, `ci_still_running`. No extra API call — embedded in MR response |
+| **Approval status indicator** | Merge readiness depends on approvals. Users expect to see "N of M approvals" or "approved / needs approval" without opening each MR | MEDIUM | Requires a separate `GET /projects/:id/merge_requests/:iid/approvals` call per MR — not embedded in the MR list response. Returns `approved`, `approvals_required`, `approvals_left`, `approved_by[]`. This adds N API calls (one per MR) — must batch with care given the 2000 req/10 min rate limit budget |
+| **Link to MR in GitLab** | Users must be able to act on MRs (review, approve, merge). The monitoring view is read-only — a direct link to the GitLab MR is required for every entry | LOW | `web_url` is returned directly on the MR API response. Render as clickable MR title |
+| **Renovate vs non-Renovate MR breakdown** | The core v1.5 requirement is distinguishing automated (Renovate) MRs from manual developer MRs. Users expect separate counts and ideally separate list sections | MEDIUM | Identify Renovate MRs by `author.username` matching a configured Renovate bot account, or by detecting the `renovate/` branch prefix (configurable). Both signals should be used together. Count badges for each category in the view header |
+| **Renovate Dependency Dashboard rate-limit status** | If Renovate is rate-limited, the team needs to know. Visibility into which dependency updates are blocked (and why) is the primary pain point the milestone addresses | HIGH | Must fetch the Renovate Dependency Dashboard issue from the configured project. Parse the issue body for the `## Rate-Limited` section. Each rate-limited entry has the format `- [ ] <!-- unlimit-branch=renovate/[branch] -->Package update description`. Count of blocked MRs is a critical ambient signal |
+| **Force-unlock rate-limited MRs via checkbox** | The "force-unlock" action — checking a Rate-Limited checkbox on the Dependency Dashboard issue — is the primary action users need. Without this, they must navigate to the raw GitLab issue | HIGH | Mechanism: read current issue body from GitLab API, replace `- [ ] <!-- unlimit-branch=renovate/[branch]` with `- [x] <!-- unlimit-branch=renovate/[branch]`, PUT the updated body back via `PUT /projects/:id/issues/:iid` with `description` field. Renovate picks up the checked state on its next scheduled run. Important caveat: detection is not instant — Renovate must poll the issue. In OSS Renovate (not Mend commercial), there is no webhook — must wait for next scheduled run |
+| **Non-admin access to MR monitoring** | Unlike the v1.4 storage admin section, MR monitoring is useful to all developers on the team. Access must be configurable (all users vs. admin-only) | LOW | Follow existing permission model: a configurable flag (`mrMonitoringAllUsers: boolean`) in the app's project/global settings. If false (default), same admin-only access as storage section. If true, all authenticated users see the MR view. No per-user grants needed — this is view-only data |
 
 ### Differentiators (Competitive Advantage)
 
-Features that set this tool above GitLab's native admin UI and community CLI scripts.
+Features that set this tool above simply bookmarking each project's MR list in GitLab.
 
 | Feature | Value Proposition | Complexity | Notes |
 |---------|-------------------|------------|-------|
-| **Persistent ambient health bar** | GitLab's native admin area requires navigation to a monitoring section. A persistent strip visible across all views gives ambient awareness of storage pressure without interrupting workflow — the admin sees storage at 72% while triggering a pipeline and can decide to act | HIGH | Must live outside the router tree — portal or layout-level component. Fixed positioning, 48-56px height. Three information zones: storage gauge (stacked bar), Sidekiq summary (text + status dot), cleanup quick-action (button or active progress ring). Expand toggle to see breakdown overlay |
-| **Stacked storage gauge by type** | A single percentage is less useful than knowing "72% = 8 GB artifacts, 3 GB repos, 3 GB LFS." The breakdown guides where to act | MEDIUM | Render the gauge fill as colored segments proportional to each storage type. Color coding: green/amber/red overall threshold. Segment colors from a consistent palette matching the admin dashboard donut chart |
-| **Cross-project ranking in the health bar (expanded)** | Top 3 projects by artifact size visible directly from the expanded health bar — no navigation needed | LOW | Read from the same cached storage scan. Tap a project row → navigate to that project's Artifact Explorer with the project pre-selected |
-| **CSV export before deletion** | Before a destructive action, export the full selection list (job ID, artifact name, size, created date, pipeline ref). This is the single most useful feature for regulated environments and post-incident review | LOW | Client-side CSV generation from selected artifact objects. No server round-trip needed. The download is triggered in the browser. Critical for audit-in-regulated-environments use case |
-| **Virtual scrolling for large artifact lists** | GitLab's artifact page caps selection at 100 items. Projects with 2000+ jobs require virtual scrolling to remain usable | MEDIUM | `@tanstack/react-virtual` or `react-virtuoso`. The list data is held in memory after the full GraphQL scan. Filter state drives the visible subset. Virtual scrolling renders only the DOM nodes in view |
-| **"Select all matching filter" with size counter** | GitLab's native UI: select visible items only (max 100). This tool: "select all 892 artifacts older than 30 days" as a single action, with live size counter | LOW | Filter + select all is a client-side operation on in-memory data. The size sum updates instantly. This is the core UX advantage over GitLab's native batch delete |
-| **Real-time cleanup phase mirrored in health bar** | During an active cleanup, the health bar's quick-action button transforms into a mini progress ring showing "Cleaning… 47/320." No need to navigate to the cleanup view to check status | MEDIUM | Shared Zustand store between HealthBar component and CleanupExecution component. The health bar reads `cleanupStore.currentOperation.progress` and renders the progress ring conditionally |
-| **Verification convergence display** | Show the actual post-deletion storage value as it converges toward the expected value over time, with explicit communication that GitLab statistics are async. This is more honest and useful than "done" with a stale number | MEDIUM | Poll loop with explicit "last checked X seconds ago" timestamp. Display actual vs expected with a converging progress bar. Auto-stop conditions clearly explained in the UI. A significant improvement over GitLab's fire-and-forget 202 response |
-| **Configurable batch delay and verification timeout** | Self-managed instances vary widely in size and load. Admins managing a 500-project instance during business hours need different throttling than someone running cleanup on a small dev instance at midnight | LOW | Zustand-persisted settings: `batchDelay` (default 500ms), `verificationTimeout` (default 15 min), `verificationInterval` (default 60s). Exposed in admin settings panel |
+| **JIRA ticket references parsed from MR descriptions** | Non-Renovate MRs often reference a JIRA ticket in the description or branch name. Surfacing the JIRA key (e.g., `PROJ-123`) with a link directly in the MR monitoring view saves a tab-switch to JIRA to understand what a pending MR is for | LOW | Parse with regex `[A-Z][A-Z0-9_]{1,9}-\d+` applied to `description` and `source_branch`. First match wins. Construct JIRA URL using a configured base URL (`jiraBaseUrl` in app settings). Display as a small badge alongside the MR title for non-Renovate MRs only |
+| **Renovate Dependency Dashboard section summary** | Surface all Dependency Dashboard sections (Pending Approval, Awaiting Schedule, Rate-Limited, Errored) as counts with at-a-glance color coding. This gives a complete picture of Renovate's state beyond just rate-limiting | MEDIUM | Parse the full dashboard issue body. Each section header is a known string (e.g., `## Rate-Limited`, `## Pending Approval`, `## Awaiting Schedule`, `## Errored`). Count checkboxes per section. Render as a status grid on the Renovate sub-panel |
+| **Trigger Renovate cycle via configured action** | Allow users to trigger a Renovate run directly from the MR view by pressing an existing pipeline action button (the Renovate trigger action, already configured in the app). No context switch — "I see rate-limited MRs, unlock them, then trigger Renovate here" | LOW | Reuse the existing pipeline action trigger system. The Renovate trigger action must already be configured as a pipeline action in the app. The MR view shows a "Run Renovate" button that dispatches that configured action. This is purely UI wiring — no new backend logic |
+| **Merge readiness at a glance (composite indicator)** | Combine draft, CI, and approval signals into a single "ready / blocked / needs attention" status per MR. Users scan a list quickly — a composite traffic-light indicator is faster than reading three separate badges | LOW | Client-side computation from already-fetched data: ready = not draft AND CI success AND approvals satisfied; blocked = draft OR CI failed; needs attention = CI pending OR approvals missing. Render as a colored dot or badge. No extra API calls |
+| **Navigation: action card → project MR list** | Allow users to navigate from an existing pipeline action card (on the main dashboard) directly to that project's filtered MR list in the MR monitoring view. Context: "I triggered the deploy action for Project X — now show me its open MRs" | LOW | Add a small MR count badge on the action card if the project has open MRs. Clicking it navigates to the MR view pre-filtered to that project. Requires the MR data to already be fetched (which the MR view will maintain in a Zustand store with TTL) |
+| **Renovate rate-limit count in the nav badge** | Show a badge count on the MR monitoring nav item indicating how many Renovate MRs are rate-limited. This is the ambient signal that pulls users into the view without them having to navigate there first | LOW | Derive from the Dependency Dashboard parsing result. Store in a Zustand store that survives navigation. The nav badge reads from this store. Parallels the existing health bar approach for storage pressure awareness |
 
 ### Anti-Features (Commonly Requested, Often Problematic)
 
 | Feature | Why Requested | Why Problematic | Alternative |
 |---------|---------------|-----------------|-------------|
-| **Auto-expiry policy management (set `artifacts:expire_in` globally)** | "While I'm here managing artifacts, let me set retention policies too" | Policy management touches CI configuration and pipeline behavior — a separate concern from cleanup execution. Mixing it in creates scope and testing complexity. GitLab already has CI/CD settings for global artifact expiry | Link to GitLab's native Admin > Settings > CI/CD artifact expiry settings from the overview dashboard |
-| **Scheduled automatic cleanup (cron-style)** | "Run cleanup every night for projects > X GB" | Unattended destructive operations on a PWA that may be closed, on a machine that may sleep, without proper locking for concurrent sessions. Race conditions with GitLab's own housekeeping jobs. High liability for accidental mass deletion | The tool models cleanup as a deliberate, attended operation. Automate with GitLab's built-in artifact expiry policies instead |
-| **Container registry cleanup** | "While we're cleaning up, also clean the registry" | Registry uses a different deletion API (tag-by-tag with separate garbage collection pass required). Mixing it in increases complexity significantly. Registry cleanup has additional risks around image mutability expectations | Separate feature if ever needed. Explicitly out of scope for this milestone |
-| **Cross-project batch cleanup (select artifacts from multiple projects at once)** | "Delete all artifacts older than 90 days across ALL projects" | `bulkDestroyJobArtifacts` is scoped to a single `projectId` per mutation. Cross-project cleanup requires iterating projects serially — much harder to show progress, much harder to abort cleanly, much higher blast radius | Per-project cleanup with the Top 10 ranking as the navigation entry point. Admins can run cleanup on project-by-project basis starting from the biggest offenders |
-| **Cleanup operation rollback** | "Undo the last cleanup" | Artifact deletion in GitLab is permanent and irreversible. A "rollback" button would create false safety expectations. GitLab explicitly states artifacts cannot be recovered after deletion | Pre-deletion CSV export is the correct mitigation. Make this highly visible in the confirmation modal |
-| **Real-time storage statistics (force recalculation)** | "Add a button to force GitLab to update statistics now" | There is no public API endpoint to trigger `UpdateProjectStatisticsWorker` externally. This is a Rails console-only operation. Promising this in the UI would require undocumented internal API calls | Clearly communicate the ~90-minute staleness in the UI. Show "Last updated: X ago" with a refresh button that re-fetches the cached value from GitLab's API (which returns whatever GitLab last calculated) |
-| **Pipeline artifact download via this tool** | "Show artifact files and let me download them" | This tool's security model keeps the GitLab token server-side. Streaming artifact downloads through the proxy would require large memory buffers and turn this into a bandwidth proxy. The token is admin-scoped — allowing downloads via this proxy would bypass GitLab's project-level download permissions | Link to the artifact directly in GitLab UI (the project-level jobs page) rather than proxying downloads |
+| **Merge or approve MRs from within this tool** | "While I'm here, let me approve and merge without going to GitLab" | Approval requires user-level GitLab tokens, but this app's architecture uses a single super-user token. Approving as the super-user account is wrong — it removes the individual audit trail. Merging via super-user bypasses per-user GitLab permissions | The MR monitoring view is read-only. Link directly to the MR in GitLab for approval and merge actions |
+| **Real-time MR updates via SSE** | "Push new MRs to me as they're opened" | GitLab webhooks would be needed for real-time push. The app has no webhook receiver, and adding one requires a public endpoint and per-project webhook configuration — significant operational complexity. SSE polling of the MR API on a timer is not efficient at scale | Polled refresh on a configurable interval (e.g., 60s) with a manual refresh button. Most users check the view intentionally rather than expecting live updates |
+| **Writing comments or notes to MRs** | "Let me leave a review comment from this dashboard" | Requires user-identifying context that the single super-user token model cannot provide correctly. Comments would appear as the service account, not the actual user | Link to the MR in GitLab for all interaction beyond read-only monitoring |
+| **Full MR diff view** | "Show me the code changes inline" | Streaming large diffs through the proxy, rendering diff syntax highlighting, handling binary files — this is a substantial sub-product. GitLab's diff view is already excellent | Link to the GitLab MR diff view directly |
+| **Force-merge blocked MRs** | "Merge it even if CI is failing" | Force-merging via the super-user token bypasses pipeline protection rules and approvals. This is a dangerous action that the app's security model explicitly avoids | Not supported. Users who need to force-merge must do so in GitLab with appropriate permissions |
+| **Renovate auto-configuration or onboarding** | "Help me set up Renovate for a new project" | Renovate configuration is complex, YAML-based, and project-specific. This is out of scope for a monitoring/action dashboard | Link to Renovate's official onboarding documentation |
+| **Dependency update details (changelog, diff)** | "Show me what changed in this package update" | Fetching and rendering changelogs requires external registry API calls (npm, PyPI, etc.) or parsing Renovate's PR description HTML — significant complexity for marginal value in this tool | Link to the Renovate MR in GitLab where the description already contains changelog content |
 
 ---
 
 ## Feature Dependencies
 
 ```
-[Instance Health Bar]
-    └──depends on──> [StorageScanner service] (project stats pagination + caching)
-    └──depends on──> [SidekiqMonitor service] (compound_metrics polling)
-    └──reads from──> [CleanupStore] (for active operation progress display)
-    └──depends on──> [Layout-level portal] (must live outside router tree)
+[MR Monitoring View]
+    └──depends on──> [GitLab MR List API] (per configured project)
+    └──depends on──> [GitLab MR Approvals API] (per-MR, batched)
+    └──depends on──> [MRStore (Zustand)] (TTL cache, polling interval)
+    └──reads from──> [Project config in SQLite] (which projects to monitor)
+    └──reads from──> [App settings] (mrMonitoringAllUsers flag, jiraBaseUrl)
+    └──enables──> [Nav badge: rate-limited count]
+    └──enables──> [Action card MR count badges]
 
-[Storage Overview Dashboard]
-    └──depends on──> [StorageScanner service] (same data as health bar, shared cache)
-    └──reads from──> [CleanupStore.history] (recent cleanup summary)
-    └──navigates to──> [Artifact Explorer] (clickable project bars)
+[Renovate Dashboard Integration]
+    └──depends on──> [MR Monitoring View] (displayed as sub-panel)
+    └──depends on──> [GitLab Issues API: GET issue by title "Dependency Dashboard"]
+    └──depends on──> [Renovate Dashboard Parser] (regex parsing of issue body sections)
+    └──enables──> [Force-unlock rate-limited MRs]
+    └──enables──> [Rate-limited count in nav badge]
 
-[Artifact Explorer]
-    └──depends on──> [ArtifactExplorer service] (GraphQL paginated job listing)
-    └──depends on──> [Virtual scrolling library] (@tanstack/react-virtual or react-virtuoso)
-    └──depends on──> [GitLab GraphQL client] (new — not present in v1.0/v1.1)
-    └──depends on──> [Locked artifact heuristic] (most recent successful job per ref)
-    └──enables──> [Cleanup Execution] (selection flows into CleanupExecutor)
-    └──enables──> [CSV Export] (pure client-side, no additional dep)
+[Force-Unlock Rate-Limited MRs]
+    └──depends on──> [Renovate Dashboard Integration] (must have parsed issue body + issue IID)
+    └──depends on──> [GitLab Issues API: PUT /projects/:id/issues/:iid] (update description)
+    └──NOTE: effect is not immediate — Renovate detects on next scheduled run (OSS Renovate)
 
-[Cleanup Execution]
-    └──depends on──> [Artifact Explorer selection] (selected artifact IDs)
-    └──depends on──> [CleanupExecutor service] (GraphQL bulkDestroyJobArtifacts batching)
-    └──depends on──> [CleanupStore] (Zustand — phase state machine, progress)
-    └──writes to──> [CleanupStore.history] → [IndexedDB]
-    └──triggers──> [Cleanup Verification] (auto-starts on batch completion)
+[JIRA Reference Parsing]
+    └──depends on──> [MR Monitoring View] (MR description + source_branch already fetched)
+    └──depends on──> [App settings: jiraBaseUrl]
+    └──NO extra API calls — pure client-side regex on already-fetched data
 
-[Cleanup Verification]
-    └──depends on──> [VerificationPoller service] (REST polling)
-    └──depends on──> [CleanupStore.currentOperation.verification]
-    └──writes final result to──> [CleanupStore.history] → [IndexedDB]
+[Trigger Renovate Action Button]
+    └──depends on──> [MR Monitoring View] (rendered in Renovate sub-panel)
+    └──depends on──> [Existing pipeline action system] (action must be pre-configured)
+    └──reuses──> [Existing trigger API: POST /api/actions/:id/trigger]
+    └──NO new backend logic — pure UI wiring to existing action
 
-[Cleanup History]
-    └──depends on──> [IndexedDB via idb library] (new dep — not in v1.0/v1.1)
-    └──reads from──> [CleanupStore.history]
-    └──enables──> [Export Report] (client-side CSV, same pattern as artifact export)
+[Action Card MR Count Badge]
+    └──depends on──> [MRStore] (TTL-cached MR data)
+    └──depends on──> [Existing action card components]
+    └──reads from──> [MRStore] (project-scoped MR counts)
+    └──navigates to──> [MR Monitoring View] (filtered to project)
 
-[GitLab GraphQL Client]
-    └──new shared utility (gitlabGraphql.ts)
-    └──used by──> [ArtifactExplorer service]
-    └──used by──> [CleanupExecutor service]
-    └──all calls proxied through backend] (token never exposed to client)
-
-[Zustand State Management]
-    └──new dependency (if not already in v1.0/v1.1 — needs verification)
-    └──InstanceHealthStore + CleanupStore
-    └──shared between HealthBar and all cleanup views
+[Non-Admin Access]
+    └──depends on──> [App settings: mrMonitoringAllUsers flag]
+    └──depends on──> [Existing session-based auth middleware]
+    └──reuses──> [Existing per-route permission check pattern]
 ```
 
 ### Dependency Notes
 
-- **GraphQL client is new.** v1.0/v1.1 uses REST-only. The GraphQL client (proxied through the Fastify backend) is a new service layer. This is a genuine new dependency — needs careful design to ensure the token stays server-side.
-- **Zustand may be new.** The existing codebase uses React Context for auth state. A Zustand store is specified in the spec for the cleanup state machine. Needs a dependency decision: adopt Zustand, or extend existing Context patterns. Given the complexity of the cleanup phase state machine (7 phases, cross-component sharing), Zustand is the right call.
-- **IndexedDB is new.** The existing app stores all state in SQLite on the server or browser session/localStorage. IndexedDB for cleanup history is local-first (appropriate for audit log of client-initiated actions). `idb` is the correct thin wrapper.
-- **Virtual scrolling library is new.** Artifact lists for large projects can reach 2,000+ jobs. This is the one place where DOM node count without virtualization causes measurable perf degradation.
-- **Health bar requires layout-level placement.** The current `AppLayout.tsx` has `<header>` + `<main>`. The health bar must be added as a third top-level element, rendered unconditionally regardless of route. This is a structural change to the layout shell.
-- **StorageScanner results are shared** between the Health Bar and the Overview Dashboard. A single Zustand store with TTL-cached scan results prevents double-fetching and ensures both views show consistent data.
+- **MR Approvals API is a separate call.** `GET /projects/:id/merge_requests` does not include approval state. A second call to `/merge_requests/:iid/approvals` is needed per MR. With 20-50 open MRs across projects, this is 20-50 extra requests per refresh cycle — must be aware of the 2000 req/10 min rate limit already shared with storage scanning (v1.4 decision).
+- **Renovate Dashboard issue must be discoverable.** The app needs either a configured "Renovate project + issue IID" or a search: `GET /projects/:id/issues?search=Dependency+Dashboard`. The latter adds latency but avoids manual configuration. Recommend: configurable issue IID per project with a "discover" button that searches automatically.
+- **Force-unlock is not instant.** OSS Renovate polls the issue on a schedule (typically every few hours unless triggered manually or via CI). The Mend Renovate commercial product has webhook support for instant detection. The UI must communicate this delay clearly — "Checkbox set. Renovate will process on its next scheduled run."
+- **JIRA parsing requires configured base URL.** Without `jiraBaseUrl`, the JIRA key can be displayed but cannot be linked. The feature degrades gracefully (show key as text if no URL configured).
+- **Renovate bot username must be configured.** To distinguish Renovate MRs from developer MRs, the app needs the Renovate bot's GitLab username (e.g., `renovate-bot`, `dependency-update-bot`). This is instance-specific. Fall back to branch prefix detection (`renovate/`) if username not configured.
+- **MRStore polling must suspend during active cleanup.** v1.4 established the pattern of suspending storage scanning during artifact cleanup (shared token rate-limit budget). MR polling should follow the same pattern — suspend during active cleanup execution.
 
 ---
 
 ## MVP Definition for This Milestone
 
-### Launch With (v1.4.0)
+### Launch With (v1.5.0)
 
-All items below are required to deliver the "ambient monitoring → informed action → verified outcome" philosophy from the spec.
+Minimum set to deliver the core "monitor MRs + manage Renovate rate-limiting" value.
 
-- [ ] **Instance Health Bar (collapsed state)** — Storage gauge + Sidekiq status + cleanup button. The persistent ambient signal. Without this, the whole monitoring premise falls flat.
-- [ ] **Storage Overview Dashboard** — Donut chart, top 10 projects, Sidekiq panel, recent cleanups. This is the "informed action" entry point.
-- [ ] **Artifact Explorer** — Project selection, job/artifact listing with GraphQL pagination, filtering (age/size/type), "select all matching," locked artifact indicators, cleanup preview panel.
-- [ ] **Cleanup Execution** — Batched `bulkDestroyJobArtifacts`, progress tracking, live log, abort capability, pre-flight confirmation modal.
-- [ ] **CSV Export (pre-deletion)** — Export selection before cleanup. Low complexity, high value for audit-conscious admins.
-- [ ] **Cleanup Verification** — Post-deletion polling with convergence display and async-delay communication.
-- [ ] **Cleanup History (IndexedDB)** — Reverse-chronological audit log with status badges and expandable detail.
-- [ ] **Health Bar: active cleanup phase display** — Progress ring in the health bar during active cleanup. Completes the "ambient awareness during action" experience.
+- [ ] **MR Monitoring view (top-nav)** — Open MRs per configured project, Renovate vs non-Renovate breakdown with counts, draft/CI/approval indicators, links to GitLab MRs — because this is the foundational view all other features depend on
+- [ ] **Renovate Dependency Dashboard parsing** — Find and parse the Dependency Dashboard issue, display section counts (Rate-Limited, Pending Approval, Awaiting Schedule, Errored) — because rate-limit visibility is the primary user pain point
+- [ ] **Force-unlock rate-limited MRs** — Check the unlimit-branch checkbox via GitLab Issues API, with clear UI communication of the deferred-effect caveat — because this is the primary action the milestone exists to enable
+- [ ] **JIRA reference extraction for non-Renovate MRs** — Regex parse description and branch name, display linked JIRA key badge if `jiraBaseUrl` is configured — because this is low complexity and high value for non-Renovate MR triage
+- [ ] **Non-admin access (configurable)** — `mrMonitoringAllUsers` setting, enforced in middleware — because developer-team access is explicitly required in the milestone requirements
+- [ ] **Trigger Renovate action button** — UI button in Renovate sub-panel that dispatches the configured Renovate trigger action — because completing the loop (force-unlock → trigger run) is required by the milestone spec
 
-### Add After Validation (v1.4.x)
+### Add After Validation (v1.5.x)
 
-- [ ] **Health Bar expanded state** — Storage breakdown + top 3 projects + active operation detail. The collapsed state delivers most of the value. The expanded view is a quality-of-life addition.
-- [ ] **Sidekiq queue sparkline** — Historical backlog over last hour. Requires storing Sidekiq poll results locally (IndexedDB or in-memory ring buffer). Adds observability but not actionability.
-- [ ] **Configurable cleanup settings panel** — Batch delay, verification timeout, verification interval. Defaults are reasonable for most self-managed instances. Only needed if admins hit rate-limit issues.
-- [ ] **Export Cleanup Report (post-verification)** — Full report CSV including actual storage reclaimed. The pre-deletion CSV export covers most audit needs; this is a completeness addition.
+- [ ] **Nav badge: rate-limited count** — Ambient signal that pulls users into the view. Lower priority than the view itself being functional.
+- [ ] **Action card MR count badge + navigation** — Contextual navigation from pipeline cards to the filtered MR view. Nice UX addition once core view is stable.
+- [ ] **Merge readiness composite indicator** — Traffic-light combining draft + CI + approvals. Easy to add once all three data points are reliably fetched.
+- [ ] **Renovate sub-panel: all section counts** — Expand beyond rate-limited to show Awaiting Schedule, Pending Approval, Errored as a summary grid.
 
 ### Future Consideration (v2+)
 
-- [ ] **Group-level storage scoping** — Filter storage scan to a specific namespace/group before scanning. Only needed for very large instances (1000+ projects) where a full scan is cost-prohibitive.
-- [ ] **Container registry cleanup** — Separate feature scope, different API model, significantly more complexity. Defer indefinitely unless explicit demand.
-- [ ] **LFS object cleanup** — LFS has its own cleanup semantics (orphaned objects, repository-scoped). Separate concern from job artifacts.
+- [ ] **Auto-discover Renovate Dashboard issue** — Search by title instead of configured IID. Useful for teams with many repos but adds API call complexity.
+- [ ] **MR aging / staleness indicators** — "Open for X days" per MR. Requires no extra API calls but adds visual complexity to the list.
+- [ ] **Renovate run history** — Show recent Renovate pipeline runs and their outcomes. Would require cross-referencing pipeline data with MR data.
 
 ---
 
@@ -158,73 +147,91 @@ All items below are required to deliver the "ambient monitoring → informed act
 
 | Feature | User Value | Implementation Cost | Priority |
 |---------|------------|---------------------|----------|
-| Artifact Explorer with filtering | HIGH | HIGH | P1 |
-| Cleanup Execution (batched GraphQL) | HIGH | HIGH | P1 |
-| Cleanup Verification with polling | HIGH | MEDIUM | P1 |
-| Instance Health Bar (collapsed) | HIGH | HIGH | P1 |
-| Storage Overview Dashboard | HIGH | MEDIUM | P1 |
-| Cleanup History (IndexedDB) | HIGH | MEDIUM | P1 |
-| CSV Export (pre-deletion) | HIGH | LOW | P1 |
-| Locked artifact indicators | MEDIUM | MEDIUM | P1 |
-| Health Bar expanded state | MEDIUM | MEDIUM | P2 |
-| Health Bar: active cleanup display | MEDIUM | MEDIUM | P2 |
-| Configurable batch/verification settings | LOW | LOW | P2 |
-| Export Cleanup Report (post-verification) | LOW | LOW | P2 |
-| Sidekiq sparkline (historical) | LOW | MEDIUM | P3 |
-| Group-level scan scoping | LOW | HIGH | P3 |
+| MR Monitoring view (list + breakdown) | HIGH | MEDIUM | P1 |
+| Renovate Dashboard parsing | HIGH | MEDIUM | P1 |
+| Force-unlock rate-limited MRs | HIGH | MEDIUM | P1 |
+| Non-admin access (configurable) | HIGH | LOW | P1 |
+| JIRA reference extraction | MEDIUM | LOW | P1 |
+| Trigger Renovate action button | MEDIUM | LOW | P1 |
+| Draft / CI / approval indicators | HIGH | LOW | P1 |
+| Nav badge: rate-limited count | MEDIUM | LOW | P2 |
+| Merge readiness composite indicator | MEDIUM | LOW | P2 |
+| Action card MR count badge | LOW | LOW | P2 |
+| Renovate Dashboard section summary grid | LOW | LOW | P2 |
+| Auto-discover Renovate Dashboard issue | LOW | MEDIUM | P3 |
+| MR aging / staleness display | LOW | LOW | P3 |
 
 **Priority key:**
-- P1: Required for v1.4.0 — delivers the core "ambient monitoring → informed action → verified outcome" loop
-- P2: Add in v1.4.x point releases once the core loop is validated
-- P3: Future consideration, not planned
+- P1: Must have for v1.5.0 — delivers the core "monitor + act on Renovate + JIRA context" value loop
+- P2: Add in v1.5.x once core loop is validated
+- P3: Future consideration, not planned for v1.5
 
 ---
 
-## Competitor / Native GitLab Feature Comparison
+## Domain-Specific Complexity Notes
 
-| Capability | GitLab Native Admin UI | Community CLI Scripts | This Tool (v1.4) |
-|------------|----------------------|----------------------|------------------|
-| Instance-wide artifact ranking | No cross-project view | Yes (API scripts) | Yes — ranked dashboard |
-| Artifact filtering (age/size/type) | Basic, 100-item page limit | Yes (scriptable) | Yes — full filter + virtual scroll |
-| "Select all matching" | No — visible page only | Yes (select by filter) | Yes — all matching in-memory |
-| Size preview (before/after) | No | No | Yes — real-time calculated |
-| Pre-deletion CSV export | No | Not standard | Yes |
-| Batch deletion progress | Fire-and-forget 202 | Silent unless scripted | Yes — live log per batch |
-| Post-deletion verification | No | No | Yes — polling with convergence display |
-| Audit history | No | No | Yes — IndexedDB with export |
-| Ambient monitoring | Requires navigation | N/A | Yes — persistent health bar |
-| Sidekiq monitoring | Admin > Monitoring section | Via API scripts | Yes — embedded in health bar |
-| Abort in-progress cleanup | N/A | Ctrl-C | Yes — graceful batch stop |
-| Locked artifact awareness | No visual indicator | Handled by API errors | Yes — heuristic pre-filter + error reporting |
+### Renovate Dashboard Checkbox Mechanism (HIGH complexity, HIGH importance)
+
+The Dependency Dashboard issue body uses HTML comments as machine-readable metadata embedded in Markdown checkboxes. The format is:
+
+```
+- [ ] <!-- unlimit-branch=renovate/some-package-1.x -->Package upgrade description
+- [x] <!-- unlimit-branch=renovate/other-package-2.x -->Another package (already unlocked)
+```
+
+Renovate's `parseDashboardIssue()` function reads the issue body and looks for `[x]` items via regex. To force-unlock a rate-limited MR, the app must:
+
+1. `GET /projects/:id/issues?search=Dependency+Dashboard&author_username=<renovate-bot>` — find the issue IID
+2. Read the current issue `description` field (the full markdown body)
+3. Replace `- [ ] <!-- unlimit-branch=<target-branch>` with `- [x] <!-- unlimit-branch=<target-branch>`
+4. `PUT /projects/:id/issues/:iid` with the updated `description`
+
+**Critical caveat (confirmed by Renovate maintainers):** OSS Renovate only detects checkbox changes on its next scheduled run. There is no immediate feedback. The commercial Mend Renovate product supports webhooks for instant detection, but this app targets OSS Renovate. The UI must display: "Unlock queued. Renovate will process this on its next scheduled run."
+
+**GitLab-specific issue:** There have been reports of Renovate resetting checked checkboxes back to unchecked if it happens to be running at the same moment the user checks a box (race condition during the same run). This is a known Renovate issue (#7071). Mitigation: inform users to check the box between runs, not while a run is in progress.
+
+### GitLab MR Approval API — Extra Calls Required (MEDIUM complexity)
+
+The `GET /projects/:id/merge_requests` list endpoint does NOT include approval state. A separate `GET /projects/:id/merge_requests/:iid/approvals` call is required per MR. With a typical load of 20-50 open MRs:
+
+- 20-50 additional API calls per refresh cycle
+- These share the same rate-limit budget as storage scanning (v1.4: 2000 req/10 min)
+- Recommendation: fetch approval state lazily (on-demand per visible MR or via batched background refresh with backoff), not eagerly for all MRs on initial load
+
+### JIRA Regex — Standard Pattern (LOW complexity)
+
+JIRA issue key format is `[A-Z][A-Z0-9_]{1,9}-\d+` (e.g., `PROJ-123`, `MYAPP-4567`). Apply to:
+- `source_branch` (e.g., `feature/PROJ-123-add-login`)
+- `description` first 500 characters (avoid scanning huge descriptions)
+
+The regex is case-sensitive (JIRA keys are uppercase by convention). Extract the first match. If `jiraBaseUrl` is configured, construct `${jiraBaseUrl}/browse/${key}` as the link URL.
 
 ---
 
 ## Integration with Existing Features
 
-This milestone integrates with the existing PWA in the following ways:
-
-- **Admin navigation** — A new "Storage & Cleanup" section is added to the admin nav alongside existing Audit Log, Users, Projects, and Actions sections. No change to existing nav items.
-- **Auth model** — The existing super-user GitLab token (already used for pipeline triggering) doubles as the artifact management token. It must have `api` scope and admin access. No new token, no new auth mechanism.
-- **Backend proxy pattern** — All new GitLab API calls (REST and GraphQL) follow the same server-side proxy pattern as pipeline triggering. The token never reaches the client. New Fastify route handlers are needed for the storage scan, Sidekiq poll, and GraphQL proxy.
-- **No changes to pipeline triggering** — The existing pipeline action system, SSE connections, audit log, and user/permission management are untouched by this milestone.
-- **PWA / service worker** — The service worker caches static assets only. No change needed. History data in IndexedDB persists across service worker updates automatically.
+- **Backend proxy pattern** — All new GitLab API calls (MR list, MR approvals, issues API) follow the same server-side proxy pattern. The super-user token never reaches the client. New Fastify route handlers needed: `GET /api/mrs`, `GET /api/mrs/:projectId/:mrIid/approvals`, `GET /api/renovate/dashboard/:projectId`, `PUT /api/renovate/dashboard/:projectId/unlock`.
+- **No changes to pipeline triggering** — Renovate trigger action reuses the existing `POST /api/actions/:id/trigger` endpoint. No new backend logic.
+- **Rate-limit budget** — MR polling + approvals calls share the 2000 req/10 min GitLab token budget with v1.4 storage scanning. The polling interval for MRs should be configurable (default 60s) and should suspend during active artifact cleanup execution (same pattern as v1.4 storage scanner suspension).
+- **Project configuration** — The existing project config in SQLite (project ID, GitLab URL) provides the project list for MR monitoring. New fields needed: `renovateBotUsername` (optional), `renovateDashboardIssueIid` (optional, discoverable), `jiraBaseUrl` (optional global setting).
+- **Auth and permissions** — MR monitoring access follows the `mrMonitoringAllUsers` flag. The existing session-based auth middleware handles this. Admin users always have access (existing bypass model).
+- **Navigation** — MR monitoring is a new top-nav item alongside the existing action dashboard. Does not replace or modify existing nav.
 
 ---
 
 ## Sources
 
-- GitLab documentation: [Jobs artifacts administration](https://docs.gitlab.com/administration/cicd/job_artifacts/) — artifact deletion behavior, expiry worker
-- GitLab documentation: [Automate storage management](https://docs.gitlab.com/user/storage_management_automation/) — API patterns, staleness warning ("Artifact deletion can take several minutes or hours")
-- GitLab documentation: [Sidekiq Metrics API](https://docs.gitlab.com/api/sidekiq_metrics/) — `compound_metrics` endpoint fields
-- GitLab documentation: [Application statistics API](https://docs.gitlab.com/api/statistics/) — MEDIUM confidence; confirmed the endpoint returns user/project counts only, NOT storage totals
-- GitLab documentation: [Projects API](https://docs.gitlab.com/api/projects/) — `statistics=true` parameter, `job_artifacts_size` and related fields
-- GitLab issue tracker: [API to bulk delete artifacts #223793](https://gitlab.com/gitlab-org/gitlab/-/issues/223793) — `bulkDestroyJobArtifacts` confirmation and 20-ID batch limit
-- GitLab MR: [Add artifacts bulk delete !121900](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/121900) — feature flag removal confirming GA status
-- Community tools analyzed for gap analysis: [gitlab-artifact-cleanup (Python)](https://github.com/sciapp/gitlab-artifact-cleanup), [gitlab-artifacts-cleaner (Go)](https://github.com/ankitcharolia/gitlab-artifacts-cleaner)
-- Specification: `gitlab-monitoring-spec.md` — primary requirements source (HIGH confidence — project-authored)
-- Project context: `.planning/PROJECT.md` — existing feature inventory and constraints (HIGH confidence — project-authored)
+- Renovate Dependency Dashboard docs: [Key Concepts — Dashboard](https://docs.renovatebot.com/key-concepts/dashboard/) — dashboard overview and approval workflow description
+- Renovate source code: [dependency-dashboard.ts](https://github.com/renovatebot/renovate/blob/main/lib/workers/repository/dependency-dashboard.ts) — authoritative source for section headers, checkbox format (`<!-- unlimit-branch=... -->`), and `parseDashboardIssue()` regex patterns (HIGH confidence — direct source code inspection)
+- Renovate GitHub discussion: [Dependency dashboard checkboxes not working on GitLab #29508](https://github.com/renovatebot/renovate/discussions/29508) — confirms OSS Renovate requires scheduled run to detect changes; commercial product has webhook support (HIGH confidence — maintainer-confirmed)
+- Renovate GitHub issue: [Bot marks checkbox as incomplete when ticked during run #7071](https://github.com/renovatebot/renovate/issues/7071) — race condition when checking box during an active run (MEDIUM confidence — issue tracker)
+- GitLab documentation: [Merge Requests API](https://docs.gitlab.com/api/merge_requests/) — `draft`, `head_pipeline`, `detailed_merge_status`, `web_url` fields; project and group MR list endpoints (HIGH confidence — official docs)
+- GitLab documentation: [Merge Request Approvals API](https://docs.gitlab.com/api/merge_request_approvals/) — separate `/approvals` endpoint requirement, `approved`, `approvals_required`, `approved_by` fields (HIGH confidence — official docs)
+- GitLab documentation: [Issues API](https://docs.gitlab.com/api/issues/) — `PUT /projects/:id/issues/:iid` with `description` field for checkbox editing (HIGH confidence — official docs)
+- JIRA regex reference: [iHateRegex — Jira Ticket](https://ihateregex.io/expr/jira-ticket/) — standard `[A-Z][A-Z0-9_]*-\d+` pattern (HIGH confidence — widely-used standard)
+- Project context: `.planning/PROJECT.md` — existing feature inventory, constraints, tech stack (HIGH confidence — project-authored)
 
 ---
 
-*Feature research for: GitLab Helper v1.4 — Instance Monitoring & Artifact Cleanup*
-*Researched: 2026-03-13*
+*Feature research for: GitLab Helper v1.5 — Renovate Rate Limiting & MR Monitoring*
+*Researched: 2026-03-27*
