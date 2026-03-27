@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.5
 milestone_name: Renovate Rate Limiting & MR Monitoring
-status: planning
-stopped_at: Completed 16-01-PLAN.md
-last_updated: "2026-03-27T15:53:50.087Z"
-last_activity: 2026-03-27 — Roadmap created; phases 16-19 defined; ready to plan Phase 16
+status: executing
+stopped_at: Completed 16-02-PLAN.md
+last_updated: "2026-03-27T15:55:43.680Z"
+last_activity: "2026-03-27 — Completed 16-01: SQL migration, Drizzle schema, and GitLabClient.put()"
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 3
-  completed_plans: 1
-  percent: 0
+  completed_plans: 2
+  percent: 33
 ---
 
 # Project State
@@ -45,6 +45,8 @@ Key decisions for v1.5 work:
 - Dependency Dashboard write: always re-read issue body immediately before PUT; never use frontend-supplied body as base; per-issue in-memory write lock; 900K char ceiling check
 - [Phase 16]: Singleton row seeded at migration time via INSERT OR IGNORE to avoid runtime seeding complexity
 - [Phase 16]: GitLabClient.put() mirrors post() exactly except method: PUT — no new error handling pattern needed
+- [Phase 16]: Admin bypass in requireMrMonitoring: is_admin check runs before DB query to avoid unnecessary reads
+- [Phase 16]: DELETE /projects/:id uses result.changes===0 for 404 detection, avoiding pre-flight SELECT
 
 ### Pending Todos
 
@@ -66,6 +68,6 @@ Key decisions for v1.5 work:
 
 ## Session Continuity
 
-Last session: 2026-03-27T15:53:50.085Z
-Stopped at: Completed 16-01-PLAN.md
+Last session: 2026-03-27T15:55:43.678Z
+Stopped at: Completed 16-02-PLAN.md
 Resume file: None

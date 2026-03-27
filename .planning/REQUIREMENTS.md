@@ -32,7 +32,7 @@ Requirements for Renovate Rate Limiting & MR Monitoring milestone. Each maps to 
 
 ### Access Control
 
-- [ ] **ACCS-01**: Non-admin users can access MR Monitoring view when enabled via configurable setting (admin always has access)
+- [x] **ACCS-01**: Non-admin users can access MR Monitoring view when enabled via configurable setting (admin always has access)
 
 ### Configuration
 
@@ -85,7 +85,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | RENOV-04 | Phase 18 | Pending |
 | RENOV-05 | Phase 19 | Pending |
 | JIRA-01 | Phase 18 | Pending |
-| ACCS-01 | Phase 16 | Pending |
+| ACCS-01 | Phase 16 | Complete |
 | CONF-01 | Phase 16 | Complete |
 | CONF-02 | Phase 16 | Complete |
 | CONF-03 | Phase 16 | Complete |
