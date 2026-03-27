@@ -17,6 +17,9 @@ import { StorageScanner } from './services/storage-scanner.js';
 import { SidekiqMonitor } from './services/sidekiq-monitor.js';
 import { CleanupExecutor } from './services/cleanup-executor.js';
 import { ArtifactLoader } from './services/artifact-loader.js';
+import { MrService } from './services/mr-service.js';
+import { DependencyDashboardService } from './services/dependency-dashboard-service.js';
+import { mrRoutes } from './routes/mr/index.js';
 
 // Extend Fastify session type (active once @fastify/session is registered below)
 declare module 'fastify' {
@@ -140,6 +143,19 @@ export async function buildServer(
     prefix: '/api/actions',
     gitLabClient,
   });
+
+  // Register MR monitoring routes (prefix /api/mr) — guarded by requireMrMonitoring inside plugin
+  // Only available when gitLabClient is configured
+  if (gitLabClient) {
+    const mrService = new MrService(gitLabClient);
+    const dependencyDashboardService = new DependencyDashboardService(gitLabClient);
+    await fastify.register(mrRoutes, {
+      prefix: '/api/mr',
+      gitLabClient,
+      mrService,
+      dependencyDashboardService,
+    });
+  }
 
   // Start pipeline poller when server is ready; stop it when server closes.
   // startPipelinePoller returns a stop() function that clears both the poll
