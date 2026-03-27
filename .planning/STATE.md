@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.5
 milestone_name: Renovate Rate Limiting & MR Monitoring
 status: executing
-stopped_at: Completed 16-02-PLAN.md
-last_updated: "2026-03-27T15:55:43.680Z"
-last_activity: "2026-03-27 — Completed 16-01: SQL migration, Drizzle schema, and GitLabClient.put()"
+stopped_at: Completed 16-03-PLAN.md
+last_updated: "2026-03-27T16:01:00.000Z"
+last_activity: "2026-03-27 — Completed 16-03: MrService, DependencyDashboardService, and /api/mr Fastify plugin"
 progress:
   total_phases: 4
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 3
-  completed_plans: 2
-  percent: 33
+  completed_plans: 3
+  percent: 100
 ---
 
 # Project State
@@ -25,12 +25,12 @@ See: .planning/PROJECT.md (updated 2026-03-27)
 
 ## Current Position
 
-Phase: 16 of 19 in v1.5 (0/4 phases complete this milestone)
-Plan: 1 of 3 in current phase (16-01 complete)
-Status: In progress
-Last activity: 2026-03-27 — Completed 16-01: SQL migration, Drizzle schema, and GitLabClient.put()
+Phase: 16 of 19 in v1.5 (1/4 phases complete this milestone)
+Plan: 3 of 3 in current phase (16-01, 16-02, 16-03 complete — phase 16 DONE)
+Status: Phase 16 complete — ready for Phase 17
+Last activity: 2026-03-27 — Completed 16-03: MrService, DependencyDashboardService, and /api/mr Fastify plugin
 
-Progress: [███░░░░░░░] 33% (v1.5 milestone — 1/3 plans in phase 16)
+Progress: [██████████] 100% (v1.5 phase 16 — 3/3 plans complete)
 
 ## Accumulated Context
 
@@ -47,6 +47,9 @@ Key decisions for v1.5 work:
 - [Phase 16]: GitLabClient.put() mirrors post() exactly except method: PUT — no new error handling pattern needed
 - [Phase 16]: Admin bypass in requireMrMonitoring: is_admin check runs before DB query to avoid unnecessary reads
 - [Phase 16]: DELETE /projects/:id uses result.changes===0 for 404 detection, avoiding pre-flight SELECT
+- [Phase 16]: DependencyDashboardService write lock: Promise chain pattern (each caller chains onto previous lock's release promise) — no external concurrency library needed
+- [Phase 16]: BodySizeLimitError exported as named class for instanceof-check in route handler, avoiding brittle string matching
+- [Phase 16]: mrMonitoredProjects rows override action-derived defaults when the same project_id appears in both tables (explicit wins principle)
 
 ### Pending Todos
 
@@ -68,6 +71,6 @@ Key decisions for v1.5 work:
 
 ## Session Continuity
 
-Last session: 2026-03-27T15:55:43.678Z
-Stopped at: Completed 16-02-PLAN.md
+Last session: 2026-03-27T16:01:00.000Z
+Stopped at: Completed 16-03-PLAN.md
 Resume file: None

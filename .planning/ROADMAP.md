@@ -46,7 +46,7 @@
 
 **Milestone Goal:** Enable users to monitor merge request status across projects, manage Renovate bot rate-limiting via Dependency Dashboard integration, and provide a unified MR overview with navigation to GitLab and JIRA context.
 
-- [ ] **Phase 16: Configuration & Backend Foundation** — Config schema, access control, GitLabClient.put(), MrService, DependencyDashboardService, and /api/mr plugin
+- [x] **Phase 16: Configuration & Backend Foundation** — Config schema, access control, GitLabClient.put(), MrService, DependencyDashboardService, and /api/mr plugin (completed 2026-03-27)
 - [ ] **Phase 17: MR Monitoring View** — Frontend Zustand store, MR Monitoring page, project sections, MR cards with draft/CI status, nav item, Renovate vs standard breakdown
 - [ ] **Phase 18: MR Enrichment & Renovate Dashboard** — Approval status, JIRA references, composite merge readiness, Dependency Dashboard panel with force-unlock and trigger action
 - [ ] **Phase 19: Ambient Signals** — Nav badge for rate-limited count, action card MR count badge with filtered view navigation
@@ -62,7 +62,7 @@
   2. Non-admin users can access the MR monitoring view when the configurable setting is enabled; admin always has access
   3. Backend responds to GET /api/mr/summary and GET /api/mr/projects/:id/mrs with correct MR data aggregated across configured projects
   4. Backend responds to PUT /api/mr/dependency-dashboard by reading the issue body immediately before writing, enforcing the size limit guard, and writing an audit log entry
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 Plans:
 - [ ] 16-01-PLAN.md — SQL migration, Drizzle schema, and GitLabClient.put() method
 - [ ] 16-02-PLAN.md — requireMrMonitoring middleware and admin MR settings CRUD routes
@@ -119,7 +119,7 @@ Plans:
 | 13. Artifact Explorer | v1.4 | 4/4 | Complete | 2026-03-14 |
 | 14. Cleanup Execution & Verification | v1.4 | 3/3 | Complete | 2026-03-14 |
 | 15. Cleanup History | v1.4 | 3/3 | Complete | 2026-03-14 |
-| 16. Configuration & Backend Foundation | 2/3 | In Progress|  | - |
+| 16. Configuration & Backend Foundation | 3/3 | Complete   | 2026-03-27 | - |
 | 17. MR Monitoring View | v1.5 | 0/? | Not started | - |
 | 18. MR Enrichment & Renovate Dashboard | v1.5 | 0/? | Not started | - |
 | 19. Ambient Signals | v1.5 | 0/? | Not started | - |
