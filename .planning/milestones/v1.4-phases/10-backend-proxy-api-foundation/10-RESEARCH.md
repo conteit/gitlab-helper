@@ -669,8 +669,8 @@ interface CleanupAbortedEvent {
 |----------|-------|
 | Framework | Vitest ^3.2.4 |
 | Config file | `backend/vitest.config.ts` (exists — `include: ['src/**/*.test.ts']`) |
-| Quick run command | `cd /Users/conteit/Code/gitlab-helper/backend && npm test 2>&1 \| tail -20` |
-| Full suite command | `cd /Users/conteit/Code/gitlab-helper/backend && npm test 2>&1 \| tail -30` |
+| Quick run command | `cd backend && npm test 2>&1 \| tail -20` |
+| Full suite command | `cd backend && npm test 2>&1 \| tail -30` |
 
 ### Phase Requirements → Test Map
 
@@ -683,8 +683,8 @@ interface CleanupAbortedEvent {
 | API-01, API-04 | Route auth: non-admin session receives 403 on all `/api/admin/monitoring/*` | integration/manual | Manual: test with non-admin session cookie | N/A — covered by existing `requireAdmin` middleware tests |
 
 ### Sampling Rate
-- **Per task commit:** `cd /Users/conteit/Code/gitlab-helper/backend && npm test 2>&1 | tail -20`
-- **Per wave merge:** `cd /Users/conteit/Code/gitlab-helper/backend && npm test 2>&1 | tail -30`
+- **Per task commit:** `cd backend && npm test 2>&1 | tail -20`
+- **Per wave merge:** `cd backend && npm test 2>&1 | tail -30`
 - **Phase gate:** Full suite green before `/gsd:verify-work`
 
 ### Wave 0 Gaps

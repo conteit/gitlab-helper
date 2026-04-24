@@ -35,5 +35,8 @@ config.yaml
 .idea/
 *.iml
 
+# Claude Code local settings (may contain machine-specific paths)
+.claude/settings.local.json
+
 # Logs
 *.log

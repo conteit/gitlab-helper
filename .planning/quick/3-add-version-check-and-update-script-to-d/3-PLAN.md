@@ -42,8 +42,8 @@ build-release.sh that copies it into the archive.
 </objective>
 
 <execution_context>
-@/Users/conteit/.claude/get-shit-done/workflows/execute-plan.md
-@/Users/conteit/.claude/get-shit-done/templates/summary.md
+@~/.claude/get-shit-done/workflows/execute-plan.md
+@~/.claude/get-shit-done/templates/summary.md
 </execution_context>
 
 <context>

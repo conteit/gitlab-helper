@@ -38,8 +38,8 @@ Output: New backend proxy endpoint + RefSearch component in action form.
 </objective>
 
 <execution_context>
-@/Users/conteit/.claude/get-shit-done/workflows/execute-plan.md
-@/Users/conteit/.claude/get-shit-done/templates/summary.md
+@~/.claude/get-shit-done/workflows/execute-plan.md
+@~/.claude/get-shit-done/templates/summary.md
 </execution_context>
 
 <context>
@@ -108,7 +108,7 @@ Add a new endpoint in gitlabProxyRoutes following the exact same pattern as the 
 3. Keep the response flat and simple — the frontend will render branch/tag indicators from the `type` field.
   </action>
   <verify>
-    <automated>cd /Users/conteit/Code/gitlab-helper && npx tsc --noEmit --project backend/tsconfig.json 2>&1 | head -20</automated>
+    <automated>cd . && npx tsc --noEmit --project backend/tsconfig.json 2>&1 | head -20</automated>
   </verify>
   <done>New endpoint compiles, follows existing error handling pattern, returns branches and tags with type indicators.</done>
 </task>
@@ -168,7 +168,7 @@ Create a `RefSearch` sub-component in AdminActionFormPage.tsx (right after the e
 6. Allow typing a custom ref that is not in the dropdown (the input should still be editable as free text, similar to CategoryCombobox behavior) — the dropdown is a suggestion aid, not a strict picker. Update `onChange` on every keystroke so `form.gitlab_ref` stays in sync with what the user types.
   </action>
   <verify>
-    <automated>cd /Users/conteit/Code/gitlab-helper && npx tsc --noEmit --project frontend/tsconfig.json 2>&1 | head -20</automated>
+    <automated>cd . && npx tsc --noEmit --project frontend/tsconfig.json 2>&1 | head -20</automated>
   </verify>
   <done>
 - RefSearch component renders with autocomplete dropdown for branches/tags

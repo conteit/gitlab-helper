@@ -423,8 +423,8 @@ const STATUS_COLOR: Record<string, string> = {
 |----------|-------|
 | Framework | Vitest ^3.2.4 |
 | Config file | `frontend/vitest.config.ts` (jsdom environment) |
-| Quick run command | `cd /Users/conteit/Code/gitlab-helper/frontend && npx vitest run src/stores/health-helpers.test.ts` |
-| Full suite command | `cd /Users/conteit/Code/gitlab-helper/frontend && npx vitest run` |
+| Quick run command | `cd frontend && npx vitest run src/stores/health-helpers.test.ts` |
+| Full suite command | `cd frontend && npx vitest run` |
 
 ### Phase Requirements → Test Map
 | Req ID | Behavior | Test Type | Automated Command | File Exists? |
@@ -455,16 +455,16 @@ const STATUS_COLOR: Record<string, string> = {
 ## Sources
 
 ### Primary (HIGH confidence)
-- Direct code read of `/Users/conteit/Code/gitlab-helper/frontend/src/stores/health-helpers.ts` — confirmed existing helper functions, types, and top-3 limit
-- Direct code read of `/Users/conteit/Code/gitlab-helper/frontend/src/stores/useInstanceHealthStore.ts` — confirmed store shape, selectors, polling lifecycle
-- Direct code read of `/Users/conteit/Code/gitlab-helper/frontend/src/components/health-bar/HealthBarExpanded.tsx` — confirmed `TYPE_LABELS`, `STATUS_COLOR`, rendering patterns
-- Direct code read of `/Users/conteit/Code/gitlab-helper/frontend/src/pages/admin/AdminLayout.tsx` — confirmed navItems structure and `<Outlet>` routing pattern
-- Direct code read of `/Users/conteit/Code/gitlab-helper/frontend/src/App.tsx` — confirmed router structure and how to add admin sub-routes
-- Direct code read of `/Users/conteit/Code/gitlab-helper/frontend/vite.config.ts` and `vitest.config.ts` — confirmed test framework
-- Direct code read of `/Users/conteit/Code/gitlab-helper/frontend/package.json` — confirmed dependency versions
-- Direct code read of `/Users/conteit/Code/gitlab-helper/backend/src/config/schema.ts` — confirmed no `STORAGE_LIMIT_GB` in current schema (needs adding)
-- Direct code read of `/Users/conteit/Code/gitlab-helper/docker-compose.yml` — confirmed no `STORAGE_LIMIT_GB` environment key (needs adding)
-- Direct code read of `/Users/conteit/Code/gitlab-helper/.planning/phases/12-storage-overview-dashboard/12-CONTEXT.md` — locked decisions and discretion areas
+- Direct code read of `frontend/src/stores/health-helpers.ts` — confirmed existing helper functions, types, and top-3 limit
+- Direct code read of `frontend/src/stores/useInstanceHealthStore.ts` — confirmed store shape, selectors, polling lifecycle
+- Direct code read of `frontend/src/components/health-bar/HealthBarExpanded.tsx` — confirmed `TYPE_LABELS`, `STATUS_COLOR`, rendering patterns
+- Direct code read of `frontend/src/pages/admin/AdminLayout.tsx` — confirmed navItems structure and `<Outlet>` routing pattern
+- Direct code read of `frontend/src/App.tsx` — confirmed router structure and how to add admin sub-routes
+- Direct code read of `frontend/vite.config.ts` and `vitest.config.ts` — confirmed test framework
+- Direct code read of `frontend/package.json` — confirmed dependency versions
+- Direct code read of `backend/src/config/schema.ts` — confirmed no `STORAGE_LIMIT_GB` in current schema (needs adding)
+- Direct code read of `docker-compose.yml` — confirmed no `STORAGE_LIMIT_GB` environment key (needs adding)
+- Direct code read of `.planning/phases/12-storage-overview-dashboard/12-CONTEXT.md` — locked decisions and discretion areas
 
 ### Secondary (MEDIUM confidence)
 - MDN SVG stroke-dasharray pattern for donut charts — standard technique, widely documented
