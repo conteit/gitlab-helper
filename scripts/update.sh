@@ -199,6 +199,11 @@ cmd_update() {
   echo ""
   echo "Images validated. Proceeding with update..."
 
+  # Stop running containers first (before changing .env)
+  echo ""
+  echo "Stopping current services..."
+  ./deploy.sh down
+
   # Record version history
   local timestamp
   timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
@@ -209,10 +214,9 @@ cmd_update() {
   sed -i.bak "s/^TAG=.*/TAG=${target_tag}/" .env && rm -f .env.bak
   echo "TAG updated in .env: ${current_tag} -> ${target_tag}"
 
-  # Restart services
+  # Start services with new version
   echo ""
-  echo "Restarting services..."
-  ./deploy.sh down
+  echo "Starting services..."
   ./deploy.sh up
 
   echo ""
@@ -254,6 +258,11 @@ cmd_rollback() {
   echo ""
   echo "Images validated. Proceeding with rollback..."
 
+  # Stop running containers first (before changing .env)
+  echo ""
+  echo "Stopping current services..."
+  ./deploy.sh down
+
   # Record rollback in history
   local timestamp
   timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
@@ -267,10 +276,9 @@ cmd_rollback() {
   sed -i.bak "s/^TAG=.*/TAG=${previous_tag}/" .env && rm -f .env.bak
   echo "TAG updated in .env: ${current_tag} -> ${previous_tag}"
 
-  # Restart services
+  # Start services with previous version
   echo ""
-  echo "Restarting services..."
-  ./deploy.sh down
+  echo "Starting services..."
   ./deploy.sh up
 
   echo ""
